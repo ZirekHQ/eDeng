@@ -1,0 +1,29 @@
+[workspace]
+members = ["."]
+resolver = "2"
+
+[workspace.package]
+version = "0.0.0"
+
+[package]
+name = "edeng"
+version.workspace = true
+edition = "2021"
+rust-version = "1.85"
+description = "Text to phonemes for speech engines, with language rules in plain data files"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ZirekHQ/eDeng"
+homepage = "https://zirekhq.github.io/"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"

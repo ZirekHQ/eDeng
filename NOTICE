@@ -1,0 +1,12 @@
+eDeng is licensed under GPL-3.0-or-later (see COPYING).
+
+eDeng starts from the work of these projects. Their copyright notices stay with any code or data
+that eDeng copies or converts from them.
+
+- eSpeak NG (https://github.com/espeak-ng/espeak-ng), GPL-3.0-or-later.
+  Copyright the eSpeak NG authors, and Jonathan Duddington for the original eSpeak.
+  Language rules, dictionaries and phoneme data that eDeng converts come from this project.
+- espeak-ng-rs (https://github.com/eugenehp/espeak-ng-rs), Rust port of eSpeak NG.
+  Copyright Eugene Hauptmann. The ZirekHQ/espeak-ng-oxide repository derives from it, and eDeng
+  starts from that repository's history. Its repository carries no licence file, so any code
+  taken from it stays under the eSpeak NG licence above.

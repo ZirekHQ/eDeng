@@ -1,0 +1,30 @@
+reviews:
+  path_filters:
+    - "!**/*.lock"
+    - "!**/*.wav"
+    - "!**/*.svg"
+
+  path_instructions:
+    - path: "**"
+      instructions: |
+        - Flag silent error discards, unwrap()/expect()/panics and unchecked indexing on reachable paths.
+        - Flag docs drift: when behaviour, crate names, features, flags or commands change, README.md, CHANGELOG.md, AGENTS.md and doc comments must change in the same PR.
+        - Keep comments concise: state the root cause and a targeted fix. Skip style nitpicks.
+
+    - path: "src/**"
+      instructions: |
+        - The library is forbid(unsafe_code).
+        - Treat language data files as untrusted input: validate every field and report the file and line on error.
+
+    - path: ".github/workflows/**"
+      instructions: |
+        - Actions stay pinned to commit SHAs. Flag secrets echoed to logs and untrusted input interpolated into run: blocks.
+
+    - path: "**/*.md"
+      instructions: |
+        - Verify crate names, commands and links against the code.
+
+  auto_review:
+    drafts: false
+    base_branches:
+      - main

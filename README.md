@@ -31,5 +31,3 @@ The workspace holds the four crates under `crates/`. `cargo xtask check` runs ev
 ## Licence
 
 GPL-3.0-or-later. See [`COPYING`](https://github.com/ZirekHQ/eDeng/blob/main/COPYING) and [`NOTICE`](https://github.com/ZirekHQ/eDeng/blob/main/NOTICE) for the projects eDeng builds on.
-
-Contributions need the [Contributor License Agreement](https://github.com/ZirekHQ/eDeng/blob/main/CLA.md).

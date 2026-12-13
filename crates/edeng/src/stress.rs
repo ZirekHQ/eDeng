@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 use crate::boundary::{cut_keeping_vowel, Boundary, Cut};
 use crate::fold::{fold, Classes};
+use crate::letters::{joined, Applied};
 use crate::load::format::{self, BoundaryName, Manifest};
 use crate::token::TokenFormat;
 use crate::{Phoneme, Stress};
@@ -119,7 +120,8 @@ fn word_set(list: Option<&format::List>, tokens: &TokenFormat) -> HashSet<String
         .collect()
 }
 
-/// How many vowels a word has, and how many of them its suffixes hold.
+/// How many vowel sounds a word has, and how many of them come from rules
+/// that start in its suffixes.
 #[derive(Clone, Copy)]
 struct Shape {
     vowels: usize,
@@ -165,29 +167,31 @@ impl Shape {
     }
 }
 
-/// Marks the vowels of `word`, a folded word that reads as `phonemes`.
+/// Marks the vowels of `word`, a folded word that the rules read as `applied`.
 pub(crate) fn assign_stress(
     word: &str,
-    mut phonemes: Vec<Phoneme>,
+    applied: Vec<Applied>,
     pass: &StressPass,
     clause_final: bool,
 ) -> (Vec<Phoneme>, StressRule) {
     let cut = cut_keeping_vowel(word, &pass.boundary);
     let rule = pass.rule(word, cut, clause_final);
-    let suffixed = pass.boundary.vowels_from(word, cut.end);
-    mark_vowels(&mut phonemes, pass, suffixed, rule);
-    (phonemes, rule)
+    (marked(applied, pass, cut, rule), rule)
 }
 
 /// Marks the vowels of `word` as if no word list of the pass had it.
-pub(crate) fn default_stress(
-    word: &str,
-    mut phonemes: Vec<Phoneme>,
-    pass: &StressPass,
-) -> Vec<Phoneme> {
+pub(crate) fn default_stress(word: &str, applied: Vec<Applied>, pass: &StressPass) -> Vec<Phoneme> {
     let cut = cut_keeping_vowel(word, &pass.boundary);
-    let suffixed = pass.boundary.vowels_from(word, cut.end);
-    mark_vowels(&mut phonemes, pass, suffixed, StressRule::Default);
+    marked(applied, pass, cut, StressRule::Default)
+}
+
+/// A sound belongs to the part of the word where its rule starts to read.
+fn marked(applied: Vec<Applied>, pass: &StressPass, cut: Cut, rule: StressRule) -> Vec<Phoneme> {
+    let suffix = applied.iter().filter(|one| one.at.start >= cut.end);
+    let sounds = suffix.flat_map(|one| &one.phonemes);
+    let suffixed = sounds.filter(|phoneme| pass.is_vowel(phoneme)).count();
+    let mut phonemes = joined(applied);
+    mark_vowels(&mut phonemes, pass, suffixed, rule);
     phonemes
 }
 

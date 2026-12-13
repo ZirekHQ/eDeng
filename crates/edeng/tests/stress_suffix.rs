@@ -43,13 +43,47 @@ out = "ˈa"
 rule = "default"
 "#;
 
+fn said(pack: &str, word: &str) -> Result<String, Box<dyn Error>> {
+    let engine = Phonemizer::from_toml_named("x.toml", pack)?;
+    let out = engine.phonemize(&Input::text(word));
+    Ok(out.sentences.iter().map(Sentence::text).collect())
+}
+
+/// [`PACK`] with one more letter rule.
+fn with_rule(letters: &str, sounds: &str) -> String {
+    let rule = format!(
+        "[[pass.rule]]\nmatch = \"{letters}\"\nsounds = \"{sounds}\"\n\
+         examples = [[\"{letters}\", \"{sounds}\"]]\n[[pass]]\ntype = \"stress\""
+    );
+    PACK.replace("[[pass]]\ntype = \"stress\"", &rule)
+}
+
 #[test]
 fn the_stem_ends_before_the_vowels_of_the_suffix() -> Result<(), Box<dyn Error>> {
-    let engine = Phonemizer::from_toml_named("x.toml", PACK)?;
-    for (word, said) in [("aaee", "aˈaee."), ("aat", "aˈat.")] {
-        let out = engine.phonemize(&Input::text(word));
-        let got: String = out.sentences.iter().map(Sentence::text).collect();
-        assert_eq!(got, said, "{word}");
+    for (word, expected) in [("aaee", "aˈaee."), ("aat", "aˈat.")] {
+        assert_eq!(said(PACK, word)?, expected, "{word}");
     }
+    Ok(())
+}
+
+#[test]
+fn a_suffix_that_sounds_one_vowel_leaves_the_stem_its_own() -> Result<(), Box<dyn Error>> {
+    assert_eq!(said(&with_rule("ee", "e"), "aaee")?, "aˈae.");
+    Ok(())
+}
+
+#[test]
+fn a_vowel_sound_of_a_consonant_suffix_is_not_in_the_stem() -> Result<(), Box<dyn Error>> {
+    let pack = PACK.replace(
+        "sounds = \"t\"\nexamples = [[\"t\", \"t\"]]",
+        "sounds = \"e\"\nexamples = [[\"t\", \"e\"]]",
+    );
+    assert_eq!(said(&pack, "aat")?, "aˈae.");
+    Ok(())
+}
+
+#[test]
+fn a_sound_read_across_the_stem_end_belongs_to_the_stem() -> Result<(), Box<dyn Error>> {
+    assert_eq!(said(&with_rule("at", "a"), "aat")?, "aˈa.");
     Ok(())
 }

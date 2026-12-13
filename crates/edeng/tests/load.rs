@@ -940,6 +940,18 @@ fn a_first_letter_has_a_context_cost_of_at_most_4096() {
     assert_eq!(rejected_line(&context_pack(&rules)), at(line));
 }
 
+#[test]
+fn a_rule_without_context_costs_one() {
+    let rule = |n| {
+        format!("[[pass.rule]]\nmatch = \"p{n}\"\nsounds = \"p\"\nexamples = [[\"p\", \"p\"]]\n")
+    };
+    let mut rules: Vec<String> = (0..4096).map(rule).collect();
+    assert_eq!(rejected_line(&context_pack(&rules)), None);
+    rules.push(rule(4096));
+    let line = FIRST_RULE + 4 * 4096;
+    assert_eq!(rejected_line(&context_pack(&rules)), at(line));
+}
+
 /// 63 distinct rules of cost 65: the last item can start at 31 places.
 fn rules_that_spread_wide() -> Vec<String> {
     let ends = format!("[\"a\", \"{}\"]", "a".repeat(16));

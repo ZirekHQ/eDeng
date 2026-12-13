@@ -209,6 +209,11 @@ impl Atom {
     }
 }
 
+/// The sounds of the rules that fired, in order.
+pub(crate) fn joined(applied: Vec<Applied>) -> Vec<Phoneme> {
+    applied.into_iter().flat_map(|one| one.phonemes).collect()
+}
+
 /// Reads `word` from left to right. A scoped rule that starts before byte
 /// `context_end` sees right context up to it only. A letter without a rule is
 /// silent.

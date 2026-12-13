@@ -7,9 +7,10 @@ use toml::Spanned;
 use crate::fold::lower;
 use crate::load::format::{Item, Rule};
 
-/// The cost of both sides of `rule`, each walked in matching order.
+/// The cost of both sides of `rule`, each walked in matching order, and 1
+/// for a rule without context.
 pub(super) fn context(rule: &Rule) -> usize {
-    side(rule.left.iter().rev()) + side(&rule.right)
+    (side(rule.left.iter().rev()) + side(&rule.right)).max(1)
 }
 
 /// An item costs one for each alternative and each place it can start at.

@@ -303,7 +303,9 @@ impl Phonemizer {
     ///
     /// Another engine may have parsed `lexicon`. It is refused when an IPA
     /// entry uses a symbol that this engine's inventory lacks, or a respelling
-    /// has a letter or digit that this engine cannot read.
+    /// has a letter or digit that this engine cannot read. The list keeps
+    /// matching written words by the letter folding of the engine that parsed
+    /// it.
     pub fn with_lexicon(mut self, lexicon: Lexicon) -> Result<Self, ForeignSymbol> {
         match self.foreign_symbol(&lexicon) {
             Some(symbol) => Err(ForeignSymbol { symbol }),

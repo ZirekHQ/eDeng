@@ -3,7 +3,7 @@ use unicode_normalization::char::is_combining_mark;
 use crate::acronym::{clause_allows_acronyms, Acronym};
 use crate::boundary::{cut, Boundary};
 use crate::fold::{fold, Classes};
-use crate::letters::{apply_letters, Applied, LettersPass};
+use crate::letters::{apply_letters, joined, Applied, LettersPass};
 use crate::lexicon::{pack_fault, read_say, Lexicon, Say, WORD_LIST};
 use crate::load::format::Manifest;
 use crate::load::{self, LoadError, Pack};
@@ -135,16 +135,11 @@ impl Phonemizer {
 
     /// A folded word as the passes read it, without their word lists.
     fn default_stressed(&self, word: &str) -> Vec<Phoneme> {
-        let phonemes = self.sounded(word);
+        let applied = self.apply_folded(word);
         match &self.stress {
-            Some(pass) => default_stress(word, phonemes, pass),
-            None => phonemes,
+            Some(pass) => default_stress(word, applied, pass),
+            None => joined(applied),
         }
-    }
-
-    fn sounded(&self, word: &str) -> Vec<Phoneme> {
-        let applied = self.apply_folded(word).into_iter();
-        applied.flat_map(|one| one.phonemes).collect()
     }
 
     fn token_format(manifest: &Manifest) -> TokenFormat {
@@ -209,11 +204,11 @@ impl Phonemizer {
         clause_final: bool,
     ) -> (Vec<Phoneme>, Option<StressRule>) {
         let word = fold(piece, self.format.fold_table());
-        let phonemes = self.sounded(&word);
+        let applied = self.apply_folded(&word);
         let Some(pass) = &self.stress else {
-            return (phonemes, None);
+            return (joined(applied), None);
         };
-        let (phonemes, rule) = assign_stress(&word, phonemes, pass, clause_final);
+        let (phonemes, rule) = assign_stress(&word, applied, pass, clause_final);
         (phonemes, Some(rule))
     }
 

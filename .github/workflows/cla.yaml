@@ -1,7 +1,7 @@
 name: CLA
 
-# Posts a "CLA" commit status on every PR into main: success once each commit author and committer,
-# and the opener of every open PR with the same head, have agreed to CLA.md, failure otherwise.
+# Posts a "CLA" commit status on every PR into main: success once each commit author, co-author and
+# committer, and the opener of every open PR with the same head, have agreed to CLA.md.
 # Make "CLA" a required status check on main. An agreement is a PR comment holding only the
 # sentence from .github/CONTRIBUTING.md. It is recorded once per person and agreement version as
 # signatures/<version>/<user id>.json on the orphan `cla-signatures` branch, so later PRs pass
@@ -67,27 +67,47 @@ jobs:
             echo "$1: $2"
           }
 
-          # The PR commits endpoint stops at 250, so later authors would go unchecked.
+          # A PR commit list stops at 250, so later authors would go unchecked.
           commit_count=$(jq -er .commits <<<"$pull")
           if (( commit_count > 250 )); then
             post_status failure "Over 250 commits, so not every author can be checked. Squash or split this pull request."
             exit 0
           fi
 
-          commits=$(gh api --paginate "repos/${REPO}/pulls/${PR}/commits" | jq -s 'add // []')
+          # GraphQL, not REST: `authors` also holds the people named in Co-authored-by trailers.
+          query=$(cat <<'GRAPHQL'
+          query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+            repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+              commits(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { commit {
+                oid
+                committer { email user { databaseId login } }
+                authors(first: 100) { pageInfo { hasNextPage } nodes { email user { databaseId login } } }
+              } } }
+            } }
+          }
+          GRAPHQL
+          )
+          commits=$(gh api graphql --paginate -f query="$query" -f owner="${REPO%/*}" -f name="${REPO#*/}" -F number="$PR" \
+            | jq -s 'map(.data.repository.pullRequest.commits.nodes[].commit)')
           # A push between the two reads would post the result of other commits on head_sha.
-          if ! jq -e --arg sha "$head_sha" 'any(.sha == $sha)' <<<"$commits" >/dev/null; then
+          if ! jq -e --arg sha "$head_sha" 'any(.oid == $sha)' <<<"$commits" >/dev/null; then
             echo "::error::The head moved while the commits were read. Post no status."
             exit 1
           fi
+          if jq -e 'any(.authors.pageInfo.hasNextPage)' <<<"$commits" >/dev/null; then
+            post_status failure "A commit names over 100 authors, so not every one can be checked."
+            exit 0
+          fi
 
-          # One line per commit author and per committer: "<user id> <login>", or "email:<address>"
-          # when the email is not linked to a GitHub account. web-flow is skipped: it commits edits
-          # made in the web editor, and the author line already names that person.
+          # One line per author, co-author and committer: "<user id> <login>", or "email:<address>"
+          # when the email is not linked to a GitHub account. A bot cannot sign, so bot co-authors
+          # are skipped. The noreply committer is GitHub itself, committing a web editor change.
           authors_raw=$(jq -r '
-            def who(user; email): if user then "\(user.id) \(user.login)" else "email:" + email end;
-            .[] | who(.author; .commit.author.email),
-                  (select(.committer.login != "web-flow") | who(.committer; .commit.committer.email))' \
+            def who: if .user then "\(.user.databaseId) \(.user.login)" else "email:" + .email end;
+            def bot: (.user.login // "" | endswith("[bot]")) or (.email | endswith("[bot]@users.noreply.github.com"));
+            .[] | (.authors.nodes[0] | who),
+                  (.authors.nodes[1:][] | select(bot | not) | who),
+                  (.committer | select(.email != "noreply@github.com") | who)' \
             <<<"$commits")
 
           # Commit emails can be forged, so each human who opened a PR with this head must agree too.

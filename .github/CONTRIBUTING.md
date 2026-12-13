@@ -11,8 +11,8 @@ by adding a comment to the PR that holds only this sentence:
 
 > I have read the Zirek Individual Contributor License Agreement, version 1.0, and I agree to it.
 
-The `CLA` check on the PR turns green once every commit author, every committer and the person who
-opened the PR have agreed. You sign once per repository: the check records it, so your later eDeng
+The `CLA` check on the PR turns green once every commit author, every person in a `Co-authored-by`
+line, every committer and the person who opened the PR have agreed. You sign once per repository: the check records it, so your later eDeng
 PRs pass without a new comment. If it lists an email instead of your name, that commit's email
 isn't linked to your GitHub account. Amend the commit and push again, or add the email to your
 account and post the agreement comment again to re-run the check.

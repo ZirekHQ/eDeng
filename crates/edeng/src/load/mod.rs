@@ -217,6 +217,9 @@ fn symbol_fault(text: &str, sounds: &Sounds<'_>) -> Option<String> {
     if text.len() > MAX_SYMBOL_BYTES {
         return Some(format!("longer than {MAX_SYMBOL_BYTES} bytes"));
     }
+    if text.contains(['ˈ', 'ˌ']) {
+        return Some("it has a stress mark".to_string());
+    }
     match sounds.segment(text) {
         Ok(read) if matches!(read.as_slice(), [one] if one.symbol == text) => None,
         Ok(_) => Some("it is not one phoneme".to_string()),

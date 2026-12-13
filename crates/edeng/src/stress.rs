@@ -119,17 +119,17 @@ fn word_set(list: Option<&format::List>, tokens: &TokenFormat) -> HashSet<String
         .collect()
 }
 
-/// How many vowels a word has, and how many suffixes it lost.
+/// How many vowels a word has, and how many of them its suffixes hold.
 #[derive(Clone, Copy)]
 struct Shape {
     vowels: usize,
-    removed: usize,
+    suffixed: usize,
 }
 
 impl Shape {
-    fn of(phonemes: &[Phoneme], pass: &StressPass, removed: usize) -> Self {
+    fn of(phonemes: &[Phoneme], pass: &StressPass, suffixed: usize) -> Self {
         let vowels = phonemes.iter().filter(|p| pass.is_vowel(p)).count();
-        Self { vowels, removed }
+        Self { vowels, suffixed }
     }
 
     /// The mark of the vowel at `index`.
@@ -144,7 +144,7 @@ impl Shape {
     }
 
     fn stem(self) -> usize {
-        self.vowels.saturating_sub(self.removed)
+        self.vowels.saturating_sub(self.suffixed)
     }
 
     fn initial(self, index: usize) -> Option<Stress> {
@@ -174,7 +174,8 @@ pub(crate) fn assign_stress(
 ) -> (Vec<Phoneme>, StressRule) {
     let cut = cut_keeping_vowel(word, &pass.boundary);
     let rule = pass.rule(word, cut, clause_final);
-    mark_vowels(&mut phonemes, pass, cut.removed, rule);
+    let suffixed = pass.boundary.vowels_from(word, cut.end);
+    mark_vowels(&mut phonemes, pass, suffixed, rule);
     (phonemes, rule)
 }
 
@@ -185,12 +186,13 @@ pub(crate) fn default_stress(
     pass: &StressPass,
 ) -> Vec<Phoneme> {
     let cut = cut_keeping_vowel(word, &pass.boundary);
-    mark_vowels(&mut phonemes, pass, cut.removed, StressRule::Default);
+    let suffixed = pass.boundary.vowels_from(word, cut.end);
+    mark_vowels(&mut phonemes, pass, suffixed, StressRule::Default);
     phonemes
 }
 
-fn mark_vowels(phonemes: &mut [Phoneme], pass: &StressPass, removed: usize, rule: StressRule) {
-    let shape = Shape::of(phonemes, pass, removed);
+fn mark_vowels(phonemes: &mut [Phoneme], pass: &StressPass, suffixed: usize, rule: StressRule) {
+    let shape = Shape::of(phonemes, pass, suffixed);
     let vowels = phonemes.iter_mut().filter(|p| pass.is_vowel(p));
     for (index, vowel) in vowels.enumerate() {
         vowel.stress = shape.mark(rule, index);

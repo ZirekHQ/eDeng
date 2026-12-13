@@ -85,6 +85,41 @@ fn a_list_of_another_engine_with_known_symbols_is_read() -> Result<(), Box<dyn E
     Ok(())
 }
 
+#[test]
+fn a_list_of_another_engine_with_a_lost_letter_is_refused() -> Result<(), Box<dyn Error>> {
+    let richer = PACK.replace("q = \"k\"", "q = \"k\", \"ß\" = \"k\"");
+    let richer = load_pack(&richer, PACK_WORDS.as_bytes())?;
+    assert!(synthetic()?.parse_lexicon(&source("x\tßa\n")).is_err());
+    let list = richer.parse_lexicon(&source("x\tßa\n"));
+    let list = list.map_err(|all| format!("{all:?}"))?;
+    let lost = synthetic()?.with_lexicon(list).err().map(|e| e.symbol);
+    assert_eq!(lost, Some("ß".to_owned()));
+    Ok(())
+}
+
+const UNLESS_FINAL: &str = r#"] }, { type = "stress", strategy = "suffix-final", boundary = "stress",
+  unless_final = ["ta"], example = [{ word = "ka", out = "kˈa", rule = "default" }] }]
+
+[classes]
+V = ["a", "e"]
+
+[boundary.stress]
+suffixes = ["e"]
+min_vowels = 2
+repeat = false
+"#;
+
+#[test]
+fn a_respelling_of_several_words_is_not_clause_final() -> Result<(), Box<dyn Error>> {
+    let pack = PACK.replace("] }]\n", UNLESS_FINAL);
+    let engine = load_pack(&pack, b"written\tsay\tnote\n")?;
+    assert_eq!(say(&engine, "ta"), "tˈa.");
+    let list = engine.parse_lexicon(&source("x\tka ta\n"));
+    let list = list.map_err(|all| format!("{all:?}"))?;
+    assert_eq!(say(&engine.with_lexicon(list)?, "x"), "kˈa ta.");
+    Ok(())
+}
+
 fn synthetic() -> Result<Phonemizer, LoadError> {
     load(PACK_WORDS.as_bytes())
 }

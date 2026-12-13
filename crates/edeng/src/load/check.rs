@@ -99,7 +99,7 @@ impl Checker<'_, '_> {
         }
         let mut members = members.get_ref().iter();
         members.try_for_each(|member| {
-            if member.get_ref().chars().count() == 1 {
+            if lower(member.get_ref()).chars().count() == 1 {
                 return Ok(());
             }
             let message = format!("class `{name}` needs one letter in each member");

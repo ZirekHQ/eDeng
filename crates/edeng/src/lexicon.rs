@@ -60,11 +60,12 @@ impl fmt::Display for LexiconError {
 
 impl Error for LexiconError {}
 
-/// A word list that uses a symbol the engine does not have.
+/// A word list that uses a symbol or a letter the engine does not have.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ForeignSymbol {
-    /// The missing symbol, the first in code point order.
+    /// The first missing IPA symbol in code point order. Without one, a letter
+    /// or digit of a respelling that the engine cannot read.
     pub symbol: String,
 }
 
@@ -92,10 +93,22 @@ impl Lexicon {
         found.map(|entry| &entry.say)
     }
 
+    fn says(&self) -> impl Iterator<Item = &Say> {
+        let entries = self.exact.values().chain(self.folded.values());
+        entries.map(|entry| &entry.say)
+    }
+
+    /// The texts of the respelling entries.
+    fn respellings(&self) -> impl Iterator<Item = &str> {
+        self.says().filter_map(|say| match say {
+            Say::Respelling(text) => Some(text.as_str()),
+            Say::Phonemes(_) => None,
+        })
+    }
+
     /// The symbols of the IPA entries.
     fn symbols(&self) -> impl Iterator<Item = &str> {
-        let entries = self.exact.values().chain(self.folded.values());
-        let parts = entries.flat_map(|entry| match &entry.say {
+        let parts = self.says().flat_map(|say| match say {
             Say::Phonemes(parts) => parts.as_slice(),
             Say::Respelling(_) => &[],
         });
@@ -289,7 +302,8 @@ impl Phonemizer {
     /// It replaces an earlier caller list.
     ///
     /// Another engine may have parsed `lexicon`. It is refused when an IPA
-    /// entry uses a symbol that this engine's inventory lacks.
+    /// entry uses a symbol that this engine's inventory lacks, or a respelling
+    /// has a letter or digit that this engine cannot read.
     pub fn with_lexicon(mut self, lexicon: Lexicon) -> Result<Self, ForeignSymbol> {
         match self.foreign_symbol(&lexicon) {
             Some(symbol) => Err(ForeignSymbol { symbol }),
@@ -304,7 +318,11 @@ impl Phonemizer {
         let inventory = self.inventory();
         let sounds = Sounds::new(&inventory);
         let foreign = lexicon.symbols().filter(|symbol| !sounds.has(symbol));
-        foreign.min().map(str::to_string)
+        let table = self.format().fold_table();
+        let respellings = lexicon.respellings();
+        let lost = respellings.filter_map(|say| lost_character(say, table));
+        let symbol = foreign.min().map(str::to_string);
+        symbol.or_else(|| lost.min().map(String::from))
     }
 
     /// The parts of a whole token that the caller lists.
@@ -338,11 +356,11 @@ impl Phonemizer {
 
     fn respelled(&self, text: &str, clause_final: bool) -> Vec<Part> {
         let camel_split = self.format().camel_split;
-        let mut words = text.split_whitespace().peekable();
+        let lone = text.split_whitespace().nth(1).is_none();
         let mut parts = Vec::new();
-        while let Some(word) = words.next() {
+        for word in text.split_whitespace() {
             let spoken = self.format().spoken(word);
-            let last = words.peek().is_none() && is_single(&spoken, camel_split);
+            let last = lone && is_single(&spoken, camel_split);
             let sounds = |piece: &str| self.respelled_piece(piece, clause_final && last);
             parts.extend(part::read(&spoken, camel_split, sounds));
         }

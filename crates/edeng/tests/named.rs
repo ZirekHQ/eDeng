@@ -3,7 +3,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, Phonemizer};
+use edeng::{Input, Note, Phonemizer, Span};
 
 const PACK: &str = r#"schema = 1
 min_engine = "0.1.0-alpha.1"
@@ -53,6 +53,16 @@ EUR = { sign = "€", word = "a" }
 [numbers.fixed]
 "%" = "a"
 "#;
+
+#[test]
+fn a_replaced_amount_adds_no_unit_word_without_number_words() -> Result<(), Box<dyn Error>> {
+    let plain = Phonemizer::from_toml_named("language.toml", PACK)?;
+    let listed = Phonemizer::from_toml_named("language.toml", &format!("{PACK}{NUMBERS}"))?;
+    let note = Note::Respell("a".to_owned());
+    let input = Input::text("5 ab").with_note(Span::new(0, 1), note)?;
+    assert_eq!(listed.phonemize(&input), plain.phonemize(&input));
+    Ok(())
+}
 
 #[test]
 fn listed_names_and_signs_change_nothing_that_is_heard() -> Result<(), Box<dyn Error>> {

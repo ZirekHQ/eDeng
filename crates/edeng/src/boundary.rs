@@ -52,6 +52,12 @@ impl Boundary {
         found.map_or(0, |(at, c)| at + c.len_utf8())
     }
 
+    /// The number of vowels of `word` from byte `start` on.
+    pub(crate) fn vowels_from(&self, word: &str, start: usize) -> usize {
+        let tail = word.get(start..).unwrap_or_default().chars();
+        tail.filter(|c| self.vowels.contains(c)).count()
+    }
+
     fn has_enough_vowels(&self, word: &str) -> bool {
         let vowels = word.chars().filter(|c| self.vowels.contains(c));
         vowels.take(self.min_vowels).count() == self.min_vowels

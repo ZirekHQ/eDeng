@@ -82,7 +82,8 @@ fn part<'a>(words: &'a NumberWords, amount: &Amount) -> Option<(usize, &'a str)>
     };
     let integer = amount.integer.as_str();
     let plain = integer == "0" || !integer.starts_with('0');
-    let number = words::number(&amount.integer).filter(|_| plain)?;
+    let readable = plain && !word.is_empty();
+    let number = words::number(&amount.integer).filter(|_| readable)?;
     Some((number, word.as_str()))
 }
 

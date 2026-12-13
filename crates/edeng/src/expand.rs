@@ -5,7 +5,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::spoken::speaks;
 use crate::token::{tokenize, Token, TokenFormat, TokenKind};
-use crate::visible::is_invisible;
+use crate::visible::{is_invisible, Visible};
 use crate::{Break, Span};
 
 /// The tokens of `line` as the engine reads them.
@@ -50,27 +50,39 @@ fn signs<'a>(line: &str, tokens: Vec<Token<'a>>, data: &NumberData) -> Vec<Token
 }
 
 fn between(line: &str, gap: Span, data: &NumberData, out: &mut Vec<Token<'_>>) {
-    let mut rest = line.get(gap.start..gap.end).unwrap_or_default();
+    let visible = Visible::new(line.get(gap.start..gap.end).unwrap_or_default());
+    let mut rest = &*visible.text;
     while let Some(c) = rest.chars().next() {
         let found = symbol(rest, data);
         let len = found.as_ref().map_or(c.len_utf8(), |(_, len)| *len);
-        let start = gap.end - rest.len();
-        let span = Span::new(start, start + len);
+        let start = visible.text.len() - rest.len();
+        let inner = visible.original(Span::new(start, start + len));
+        let span = Span::new(gap.start + inner.start, gap.start + inner.end);
         out.extend(found.map(|(kind, _)| Token { kind, span }));
         rest = rest.get(len..).unwrap_or_default();
     }
 }
 
-/// The longest listed sign at the start of `text`, and its bytes.
+/// The byte length of `sign` without its invisible characters, if that is not
+/// empty and `text` starts with it. `text` holds no invisible characters.
+fn met(text: &str, sign: &str) -> Option<usize> {
+    let sign = Visible::new(sign).text;
+    (!sign.is_empty() && text.starts_with(&*sign)).then_some(sign.len())
+}
+
+/// The longest listed sign at the start of `text`, and its byte length there.
+/// A currency sign whose code has no word is skipped.
 fn symbol<'a>(text: &str, data: &NumberData) -> Option<(TokenKind<'a>, usize)> {
-    let starts = |sign: &str| !sign.is_empty() && text.starts_with(sign);
-    let signs = data.signs.iter().filter(|(sign, _)| starts(sign));
+    let signs = data.signs.iter();
     let currencies = signs.filter_map(|(sign, code)| {
+        let len = met(text, sign)?;
         let word = data.currencies.get(code)?.clone();
-        Some((TokenKind::Currency(word), sign.len()))
+        Some((TokenKind::Currency(word), len))
     });
-    let fixed = data.fixed.iter().filter(|sign| starts(sign));
-    let fixed = fixed.map(|sign| (TokenKind::Fixed(sign.clone()), sign.len()));
+    let fixed = data.fixed.iter().filter_map(|sign| {
+        let len = met(text, sign)?;
+        Some((TokenKind::Fixed(sign.clone()), len))
+    });
     currencies.chain(fixed).max_by_key(|(_, len)| *len)
 }
 
@@ -230,6 +242,7 @@ mod tests {
         Zz = "zed"
         [fixed]
         "%" = "a"
+        "**" = "a"
         "$" = "a"
         "/" = "a"
     "#;
@@ -357,6 +370,11 @@ mod tests {
             ("€€ ab €", "c:eu c:eu w:ab c:eu"),
             ("€. 5", "c:eu FullStop 5"),
         ])
+    }
+
+    #[test]
+    fn an_invisible_character_does_not_split_a_symbol() -> Outcome {
+        assert_expanded(&[("*\u{200b}*", "f:**"), ("*\u{200b}* 5", "f:** 5")])
     }
 
     #[test]

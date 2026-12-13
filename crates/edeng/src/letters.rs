@@ -142,7 +142,7 @@ impl Rule {
             word.len()
         };
         let before = word.get(..at)?;
-        let after = word.get(end..limit).unwrap_or_default();
+        let after = word.get(end..limit)?;
         let left = walk(before, self.left.iter().rev(), Atom::before);
         (left && walk(after, &self.right, Atom::after)).then_some(end)
     }
@@ -303,6 +303,17 @@ camel_split = true
     fn contexts_read_classes_anchors_and_alternatives() -> Result<(), LoadError> {
         let engine = toy()?;
         assert_eq!(read(&engine, "ate aoe kxyyo koy"), "et ao siio koi.");
+        Ok(())
+    }
+
+    #[test]
+    fn a_scoped_match_past_the_stem_end_does_not_fire() -> Result<(), LoadError> {
+        let rule = r#"{ match = "kk", right = ["$"], scope = "context", sounds = "t", examples = [["kk", "t"]] },
+  { match = "k", sounds"#;
+        let pack = PACK.replacen(r#"{ match = "k", sounds"#, rule, 1);
+        let engine = Phonemizer::from_toml_named("language.toml", &pack)?;
+        assert_eq!(read(&engine, "akk"), read(&toy()?, "at"));
+        assert_eq!(read(&engine, "akkxy"), read(&toy()?, "akkxy"));
         Ok(())
     }
 

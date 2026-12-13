@@ -333,6 +333,60 @@ fn a_trace_lists_the_rules_of_the_spoken_words() -> Outcome {
 }
 
 #[test]
+fn a_note_on_a_sign_is_heard_where_the_sign_is_read() -> Outcome {
+    let out = noted("€2,5", 3, Note::Respell("do".to_owned()))?;
+    assert_eq!(said(&out), said(&read("2,5 do")?));
+    Ok(())
+}
+
+#[test]
+fn a_note_that_covers_more_than_a_moved_sign_is_heard_where_it_starts() -> Outcome {
+    let cases = [
+        ("bb €2,5", 6, "do 2,5"),
+        ("bb € 2,5", 7, "do 2,5"),
+        ("€ €2,5", 7, "do 2,5"),
+        ("€-2,5", 4, "do 2,5"),
+    ];
+    for (text, end, typed) in cases {
+        let out = noted(text, end, Note::Respell("do".to_owned()))?;
+        assert_eq!(said(&out), said(&read(typed)?), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_note_on_a_sign_skips_the_invisible_character_after_it() -> Outcome {
+    let out = noted("€\u{200b}2,5", 3, Note::Respell("do".to_owned()))?;
+    assert_eq!(said(&out), said(&read("2,5 do")?));
+    Ok(())
+}
+
+#[test]
+fn a_listed_sign_with_an_invisible_character_is_met() -> Outcome {
+    let pack = PACK.replace(r#""%" = "bo""#, "\"*\u{200b}\" = \"bo\"");
+    let engine = Phonemizer::from_toml_named("language.toml", &pack)?;
+    for text in ["2 *", "2 *\u{200b}"] {
+        let out = engine.phonemize(&Input::text(text));
+        assert_eq!(said(&out), said(&read("2 %")?), "{text:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_number_mark_holds_no_invisible_character() {
+    let pack = PACK.replace(r#"group = ".""#, "group = \"\u{200b}\"");
+    assert!(Phonemizer::from_toml_named("language.toml", &pack).is_err());
+}
+
+#[test]
+fn a_trace_reads_each_line_alone() -> Outcome {
+    let engine = engine()?;
+    let apart = [engine.trace("5"), engine.trace("dd")].concat();
+    assert_eq!(engine.trace("5\ndd"), apart);
+    Ok(())
+}
+
+#[test]
 fn a_note_over_a_number_flags_its_words() -> Outcome {
     let loud = noted("1:15", 4, Note::Emphasis)?;
     assert!(words(&loud).iter().all(|w| w.emphasis));

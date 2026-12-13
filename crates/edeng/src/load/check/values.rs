@@ -10,7 +10,10 @@ use super::super::format::{
     Tokens, Words,
 };
 use super::Checker;
+use crate::expand::key;
 use crate::lexicon::MAX_SAY_CHARS;
+use crate::token::{tokenize, TokenFormat};
+use crate::visible::{is_invisible, Visible};
 use crate::LoadError;
 
 impl Checker<'_, '_> {
@@ -44,7 +47,8 @@ impl Checker<'_, '_> {
         };
         self.spoken(numbers)?;
         self.written(numbers)?;
-        self.named(numbers)
+        self.named(numbers)?;
+        self.signs(numbers, manifest.tokens.as_ref())
     }
 
     fn spoken(&self, numbers: &Numbers) -> Result<(), LoadError> {
@@ -103,19 +107,27 @@ impl Checker<'_, '_> {
         if let Some(titles) = &numbers.titles {
             self.names(titles, "titles")?;
         }
-        self.currencies(numbers)
+        Ok(())
     }
 
-    /// Words, each under a name of letters only, so that it can be read.
+    /// Words, each under its own name, a word that can be met in the text.
     fn names(&self, list: &Words, key: &str) -> Result<(), LoadError> {
         self.words(list, key)?;
         list.values()
             .try_for_each(|word| self.unspaced(word, key))?;
-        let letter = |c: char| c.is_alphabetic() || is_combining_mark(c);
-        let bad = list.iter().find(|(name, _)| !name.chars().all(letter));
-        bad.map_or(Ok(()), |(name, word)| {
-            let message = format!("`{name}` in `{key}` is not a word");
-            Err(self.source.reject(word, message))
+        self.distinct_names(list, key)
+    }
+
+    /// Each name is a word, and no two share a `key` form.
+    fn distinct_names(&self, list: &Words, key: &str) -> Result<(), LoadError> {
+        let mut all: Vec<_> = list.iter().collect();
+        all.sort_by_key(|(_, word)| word.span().start);
+        let mut seen = HashSet::new();
+        all.into_iter().try_for_each(|(name, word)| {
+            name_fault(name, &mut seen).map_or(Ok(()), |fault| {
+                let message = format!("`{name}` in `{key}` {fault}");
+                Err(self.source.reject(word, message))
+            })
         })
     }
 
@@ -128,21 +140,52 @@ impl Checker<'_, '_> {
         Ok(())
     }
 
-    /// Signs have no letter or digit, and each belongs to one currency.
-    fn currencies(&self, numbers: &Numbers) -> Result<(), LoadError> {
+    /// Every listed sign can be met in the text, and no two match once their
+    /// invisible characters are removed.
+    fn signs(&self, numbers: &Numbers, tokens: Option<&Tokens>) -> Result<(), LoadError> {
+        let format = TokenFormat::new(tokens, None);
         let mut seen = HashSet::new();
+        let mut fixed: Vec<_> = numbers.fixed.iter().flatten().collect();
+        fixed.sort_by_key(|(_, reading)| reading.span().start);
+        fixed.into_iter().try_for_each(|(sign, reading)| {
+            if readable(sign, &format) && seen.insert(visible(sign)) {
+                return Ok(());
+            }
+            let message = format!("`{sign}` cannot be a fixed symbol");
+            Err(self.source.reject(reading, message))
+        })?;
+        self.currencies(numbers, &format, seen)
+    }
+
+    /// A currency sign belongs to one currency and is no fixed symbol.
+    fn currencies(
+        &self,
+        numbers: &Numbers,
+        format: &TokenFormat,
+        mut seen: HashSet<String>,
+    ) -> Result<(), LoadError> {
         let mut currencies = numbers.currencies.iter().flatten();
         currencies.try_for_each(|(_, currency)| {
             self.spoken_text(&currency.sign, "sign")?;
             self.spoken_text(&currency.word, "word")?;
             self.unspaced(&currency.word, "word")?;
-            let sign = currency.sign.get_ref();
-            if sign.chars().any(char::is_alphanumeric) || !seen.insert(sign) {
-                let message = format!("`{sign}` cannot be the sign of this currency");
-                return Err(self.source.reject(&currency.sign, message));
-            }
-            Ok(())
+            self.own_sign(&currency.sign, format, &mut seen)
         })
+    }
+
+    /// The sign can be met and is not in `seen`, which then records it.
+    fn own_sign(
+        &self,
+        sign: &Spanned<String>,
+        format: &TokenFormat,
+        seen: &mut HashSet<String>,
+    ) -> Result<(), LoadError> {
+        let text = sign.get_ref();
+        if readable(text, format) && seen.insert(visible(text)) {
+            return Ok(());
+        }
+        let message = format!("`{text}` cannot be the sign of this currency");
+        Err(self.source.reject(sign, message))
     }
 
     fn number_sounds(&self, sounds: &NumberSounds) -> Result<(), LoadError> {
@@ -165,11 +208,25 @@ impl Checker<'_, '_> {
     }
 
     fn number_format(&self, format: &NumberFormat) -> Result<(), LoadError> {
-        self.mark(&format.group, "group")?;
-        self.mark(&format.decimal, "decimal")?;
+        self.separator(&format.group, "group")?;
+        self.separator(&format.decimal, "decimal")?;
         if format.group.get_ref() == format.decimal.get_ref() {
             let message = "`decimal` is the same mark as `group`";
             return Err(self.source.reject(&format.decimal, message));
+        }
+        Ok(())
+    }
+
+    /// A mark inside a number has at most [`MAX_SAY_CHARS`] characters, none of
+    /// them numeric or invisible.
+    fn separator(&self, value: &Spanned<String>, key: &str) -> Result<(), LoadError> {
+        self.mark(value, key)?;
+        let mark = value.get_ref();
+        let long = mark.chars().count() > MAX_SAY_CHARS;
+        let unmet = |c: char| c.is_numeric() || is_invisible(c);
+        if long || mark.chars().any(unmet) {
+            let message = format!("`{key}` is too long or has a digit or an invisible character");
+            return Err(self.source.reject(value, message));
         }
         Ok(())
     }
@@ -236,6 +293,31 @@ impl Checker<'_, '_> {
         let mut items = list.get_ref().iter();
         items.try_for_each(|item| self.spoken_text(item, key))
     }
+}
+
+/// Why `name` cannot be listed. `seen` holds the `key` form of each name so far.
+fn name_fault(name: &str, seen: &mut HashSet<String>) -> Option<&'static str> {
+    let letter = |c: char| c.is_alphabetic() || is_combining_mark(c);
+    if !name.starts_with(char::is_alphabetic) || !name.chars().all(letter) {
+        Some("is not a word")
+    } else if !seen.insert(key(name)) {
+        Some("is listed twice")
+    } else {
+        None
+    }
+}
+
+/// `sign` as it is looked for in the text.
+fn visible(sign: &str) -> String {
+    Visible::new(sign).text.into_owned()
+}
+
+/// Whether `sign` can be met: its visible form is not empty, has no whitespace
+/// or ASCII digit, and yields no token.
+fn readable(sign: &str, format: &TokenFormat) -> bool {
+    let sign = visible(sign);
+    let taken = |c: char| c.is_ascii_digit() || c.is_whitespace();
+    !sign.is_empty() && !sign.chars().any(taken) && tokenize(&sign, format).is_empty()
 }
 
 /// What `[numbers.words]` cannot do without, and whether the pack has it.

@@ -65,7 +65,8 @@ impl Phonemizer {
     /// different in [`Phonemizer::phonemize`].
     pub fn trace(&self, text: &str) -> Vec<TraceStep> {
         let format = self.format();
-        let words = texts(&listen(text, format), format).into_iter();
+        let lines = text.split_inclusive('\n');
+        let words = lines.flat_map(|line| texts(&listen(line, format), format));
         words.flat_map(|word| self.trace_word(&word)).collect()
     }
 

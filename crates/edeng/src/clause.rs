@@ -1,5 +1,7 @@
 use std::collections::VecDeque;
+use std::iter::{once, Peekable};
 use std::mem;
+use std::vec::IntoIter;
 
 use edeng_normalize::Piece as Reading;
 
@@ -7,7 +9,7 @@ use crate::expand::listen;
 use crate::lexicon::Say;
 use crate::note::Notes;
 use crate::part;
-use crate::spoken::readings;
+use crate::spoken::{readings, speaks};
 use crate::token::{strays, Token, TokenFormat, TokenKind};
 use crate::visible::is_invisible;
 use crate::{Break, Clause, Note, Part, Phonemizer, ReadAs, Sentence, Span, Word};
@@ -54,6 +56,14 @@ type Seen<'a> = (Token<'a>, usize, Vec<Reading>);
 
 /// The span of a note that replaces text, and what it says.
 type Said = (Span, Say);
+
+/// A sign that is read after its amount. `room` reaches from the end of the
+/// token written before the sign, or the start of the line, to the start of the
+/// one written after it.
+struct Moved {
+    sign: Span,
+    room: Span,
+}
 
 /// A word token about to be read.
 struct Written<'t> {
@@ -141,7 +151,9 @@ pub(crate) fn pieces(line: &str, at: usize, engine: &Phonemizer, notes: &Notes) 
     let mut builder = Builder::new(at, engine, notes);
     let said = builder.judge(line.len(), &in_order(tokens.iter().filter_map(whole)));
     let replaced: Vec<Span> = said.iter().map(|(span, _)| *span).collect();
-    unmeasure(&mut tokens, &replaced, at);
+    if speaks(&format.numbers) {
+        unmeasure(&mut tokens, &replaced, at);
+    }
     builder.strays = unreplaced_strays(line, at, engine, &replaced);
     builder.drop_spoken_strays(&tokens);
     builder.read(tokens, said, &replaced);
@@ -210,6 +222,21 @@ fn within(replaced: &[Span], span: Span) -> bool {
     let after = replaced.partition_point(|note| note.start <= span.start);
     let before = after.checked_sub(1).and_then(|last| replaced.get(last));
     before.is_some_and(|note| span.end <= note.end)
+}
+
+/// The notes read at their own place, then the notes that wait for a moved sign.
+fn by_turn(said: Vec<Said>, signs: &[Moved]) -> [Peekable<IntoIter<Said>>; 2] {
+    let parts = said.into_iter().partition(|(span, _)| !holds(signs, *span));
+    let (soon, late): (Vec<Said>, Vec<Said>) = parts;
+    [soon, late].map(|notes| notes.into_iter().peekable())
+}
+
+/// Whether `note` covers one of the moved `signs` and no other token.
+fn holds(signs: &[Moved], note: Span) -> bool {
+    let first = signs.partition_point(|moved| moved.sign.start < note.start);
+    signs.get(first).is_some_and(|Moved { sign, room }| {
+        room.start <= note.start && sign.end <= note.end && note.end <= room.end
+    })
 }
 
 /// The bytes of a token that a note may not cut, if it has any.
@@ -281,17 +308,59 @@ impl<'e> Builder<'e> {
 
     /// Takes the tokens in order, with each replacing note at its place.
     fn read(&mut self, tokens: Vec<Seen<'_>>, said: Vec<Said>, replaced: &[Span]) {
-        let mut pending = said.into_iter().peekable();
-        for (token, end, said) in tokens {
-            let whole = (!said.is_empty()).then_some(token.span.start);
-            let start = whole.unwrap_or_else(|| token.start());
-            let seen = self.shift(Span::new(start, end));
-            while let Some((span, say)) = pending.next_if(|(s, _)| s.start <= seen.start) {
-                self.replace(span, say);
+        let [mut soon, mut late] = by_turn(said, &self.moved_signs(&tokens));
+        let mut last = 0;
+        for next in tokens {
+            let moved = mem::replace(&mut last, next.0.span.start) > next.0.span.start;
+            let seen = self.seen_span(&next);
+            self.replace_up_to(&mut soon, seen.start);
+            if moved {
+                self.replace_up_to(&mut late, seen.start);
             }
-            self.take((token, end, said), seen, replaced);
+            self.take(next, seen, replaced);
         }
-        pending.for_each(|(span, say)| self.replace(span, say));
+        soon.chain(late)
+            .for_each(|(span, say)| self.replace(span, say));
+    }
+
+    /// The bytes a token covers in the whole text.
+    fn seen_span(&self, (token, end, said): &Seen<'_>) -> Span {
+        let whole = (!said.is_empty()).then_some(token.span.start);
+        let start = whole.unwrap_or_else(|| token.start());
+        self.shift(Span::new(start, *end))
+    }
+
+    fn replace_up_to(&mut self, pending: &mut Peekable<IntoIter<Said>>, start: usize) {
+        while let Some((span, say)) = pending.next_if(|(s, _)| s.start <= start) {
+            self.replace(span, say);
+        }
+    }
+
+    /// Where each sign that is read after its amount starts in the whole text,
+    /// in rising order.
+    fn moved_starts(&self, tokens: &[Seen<'_>]) -> Vec<usize> {
+        let pairs = tokens.windows(2).filter_map(|pair| match pair {
+            [(amount, ..), (sign, ..)] => {
+                (sign.span.start < amount.span.start).then_some(self.at + sign.span.start)
+            }
+            _ => None,
+        });
+        pairs.collect()
+    }
+
+    /// Each sign that is read after its amount, in the order written.
+    fn moved_signs(&self, tokens: &[Seen<'_>]) -> Vec<Moved> {
+        let moved = self.moved_starts(tokens);
+        let trimmed = |(token, end, _): &Seen<'_>| self.shift(Span::new(token.span.start, *end));
+        let written = in_order(tokens.iter().map(trimmed));
+        let ends = once(self.at).chain(written.iter().map(|span| span.end));
+        let around = ends.zip(written.iter().zip(written.iter().skip(1)));
+        let around = around.filter(|(_, (sign, _))| moved.binary_search(&sign.start).is_ok());
+        let room = |(start, (&sign, next)): (usize, (&Span, &Span))| {
+            let room = Span::new(start, next.start);
+            Moved { sign, room }
+        };
+        around.map(room).collect()
     }
 
     fn take(&mut self, (token, _, said): Seen<'_>, seen: Span, replaced: &[Span]) {

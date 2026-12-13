@@ -141,7 +141,8 @@ impl<'a> Reading<'a> {
     fn lone_and(&mut self, next: &str) {
         let and = &self.sounds.and;
         let late = self.digits.len() > 4 && !self.starts_stressed(next);
-        let stressed = self.first_vowel(and).filter(|_| late);
+        let marked = and.contains([PRIMARY, SECONDARY]);
+        let stressed = self.first_vowel(and).filter(|_| late && !marked);
         let parts = stressed.and_then(|at| and.split_at_checked(at));
         let word = parts.map(|(onset, rest)| format!("{onset}{SECONDARY}{rest}"));
         self.push(word.unwrap_or_else(|| and.clone()));

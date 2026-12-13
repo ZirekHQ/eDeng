@@ -258,6 +258,67 @@ fn bad_section_values_are_rejected_by_line() {
 }
 
 #[test]
+fn a_number_mark_is_short_and_has_no_digit() {
+    let long = "x".repeat(129);
+    for group in ["9", " 1", &long] {
+        let section = format!("[numbers.format]\ngroup = \"{group}\"\ndecimal = \",\"\n");
+        let toml = format!("{MINIMAL}{section}");
+        assert_eq!(rejected_line(&toml), at(12), "{group}");
+    }
+    let section = "[numbers.format]\ngroup = \".\"\ndecimal = \"0\"\n";
+    assert_eq!(rejected_line(&format!("{MINIMAL}{section}")), at(13));
+}
+
+/// Values that could never be read, or would hide one another.
+const UNREADABLE: &[(&str, usize)] = &[
+    ("[numbers.fixed]\n\"ab\" = \"a\"", 12),
+    ("[numbers.fixed]\n\"1\" = \"a\"", 12),
+    ("[numbers.fixed]\n\"% %\" = \"a\"", 12),
+    ("[numbers.currencies]\nEUR = { sign = \"e u\", word = \"a\" }", 12),
+    (
+        "[numbers.currencies]\nEUR = { sign = \"€\", word = \"a\" }\n[numbers.fixed]\n\"€\" = \"a\"",
+        12,
+    ),
+    ("[classes]\nV = [\"İ\"]", 12),
+    ("[numbers.units]\n\"e\u{301}\" = \"a\"\n\"é\" = \"a\"", 13),
+    ("[numbers.titles]\n\"é\" = \"a\"\n\"e\u{301}\" = \"a\"", 13),
+    ("[numbers.units]\n\"\u{301}\" = \"a\"", 12),
+];
+
+#[test]
+fn unreadable_values_are_rejected_by_line() {
+    for &(section, line) in UNREADABLE {
+        let toml = format!("{MINIMAL}{section}\n");
+        assert_eq!(rejected_line(&toml), at(line), "{section}");
+    }
+}
+
+#[test]
+fn a_sign_is_not_a_clause_mark() {
+    let tokens = "[tokens]\njoiners = \"-'\"\ncomma = \",\"\ncolon = \":\"\nquestion = \"?\"\n\
+                  exclamation = \"!\"\nfull_stop = \".\"\nellipsis = []\ndashes = \"–\"\n\
+                  brackets = \"()\"\nminus = \"−\"\nhyphen_minus = \"-\"\nminus_after = \"(\"\n\
+                  lowercase_continues = true\ncamel_split = true\n";
+    let fixed = |sign: &str| format!("{MINIMAL}{tokens}[numbers.fixed]\n\"{sign}\" = \"a\"\n");
+    for sign in [",", ":", "?", "!", ".", "–", "°.", "a!", "5", "\\u200B"] {
+        assert_eq!(rejected_line(&fixed(sign)), at(27), "{sign}");
+    }
+    for sign in ["%", "(", "−", "½", "²", "!=", "?%"] {
+        assert_eq!(rejected_line(&fixed(sign)), None, "{sign}");
+    }
+    let twice = format!("{}\"%\\u200B\" = \"a\"\n", fixed("%"));
+    assert_eq!(rejected_line(&twice), at(28));
+}
+
+#[test]
+fn a_symbol_holds_no_stress_mark() {
+    for symbol in ["pˈ", "pˌ"] {
+        let toml = MINIMAL.replace("\"pʰ\"", &format!("\"{symbol}\""));
+        assert_eq!(rejected_line(&toml), at(10), "{symbol}");
+    }
+}
+
+#[test]
 fn number_sounds_are_checked_against_the_inventory() {
     let ten = ["\"a\""; 10].join(", ");
     let eight = ["\"a\""; 8].join(", ");

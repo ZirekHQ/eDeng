@@ -238,6 +238,29 @@ fn money_names_the_currency_after_the_number() -> Outcome {
 }
 
 #[test]
+fn a_half_without_its_word_is_read_as_digits() -> Outcome {
+    let mut data = NumberData::default();
+    data.sounds.units = numbered("s", 0..=9);
+    for text in ["0.5", "0.50", "3.25"] {
+        assert_ne!(speak(&cardinal(text)?, &data), [], "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_stressed_and_gets_no_second_stress_mark() -> Outcome {
+    let mut data = NumberData::default();
+    data.sounds.units = numbered("u", 0..=9);
+    data.sounds.tens = numbered("t", 2..=9);
+    data.sounds.thousand = "T".into();
+    data.sounds.and = "ˈe".into();
+    data.sounds.vowels = vec!["e".into()];
+    let pieces = speak(&cardinal("20002")?, &data);
+    assert!(pieces.iter().any(|p| short(p) == "/ˈe/"), "{pieces:?}");
+    Ok(())
+}
+
+#[test]
 fn a_unit_stands_between_the_number_and_its_fraction() -> Outcome {
     assert_spoken(&[
         (unit("5", "km")?, "[kilo]"),

@@ -1,11 +1,11 @@
 //! Checks of the letter names and of the acronym limits.
 
 use toml::Spanned;
+use unicode_normalization::char::is_combining_mark;
 
 use super::super::format::{Acronym, LetterNames, List, Manifest, Spelling};
 use super::Checker;
 use crate::fold::{fold, FoldTable};
-use crate::token::is_letter;
 use crate::LoadError;
 
 const NAME_PHONEMES: usize = 8;
@@ -65,7 +65,8 @@ impl Checker<'_, '_> {
 
     /// Words are spelled by their folded letters, so a key is one of them.
     fn letter(&self, letter: &str, name: &List, table: &FoldTable) -> Result<(), LoadError> {
-        let one = letter.chars().count() == 1 && letter.chars().all(is_letter);
+        let kept = |c: char| c.is_alphabetic() || is_combining_mark(c);
+        let one = letter.chars().count() == 1 && letter.chars().all(kept);
         if one && fold(letter, table) == letter {
             return Ok(());
         }

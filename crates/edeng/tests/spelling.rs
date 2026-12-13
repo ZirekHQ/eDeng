@@ -139,8 +139,18 @@ fn a_caller_respelling_is_spelled() -> Outcome {
     Ok(())
 }
 
-const FAULTS: [(&str, &str, &str); 11] = [
-    ("k = [\"k\"]", "\"\\u0345\" = [\"k\"]", "not a letter"),
+#[test]
+fn a_named_combining_mark_is_spelled() -> Outcome {
+    let plain = say(&load(SPELLING)?, "bk");
+    for (key, mark) in [("\\u0345", '\u{345}'), ("\\u094D", '\u{94d}')] {
+        let names = format!("k = [\"k\"], \"{key}\" = [\"k\"]");
+        let engine = load(&SPELLING.replace("k = [\"k\"]", &names))?;
+        assert_eq!(say(&engine, &format!("b{mark}")), plain, "{key}");
+    }
+    Ok(())
+}
+
+const FAULTS: [(&str, &str, &str); 10] = [
     ("group = 2", "group = 0", "`group` is 0"),
     ("max_unsplit = 3", "max_unsplit = 1", "less than `group`"),
     ("k = [\"k\"]", "k = [\"z\"]", "bad sounds"),

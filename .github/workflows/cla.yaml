@@ -1,14 +1,8 @@
 name: CLA
 
-# Posts a "CLA" commit status on every PR into main: success once each commit author, co-author and
-# committer, and the opener of every open PR with the same head, have agreed to CLA.md.
-# Make "CLA" a required status check on main. An agreement is a PR comment holding only the
-# sentence from .github/CONTRIBUTING.md. It is recorded once per person and agreement version as
-# signatures/<version>/<user id>.json on the orphan `cla-signatures` branch, so later PRs pass
-# without a new comment; the maintainer can also add a file there by hand.
-#
-# pull_request_target and issue_comment give a write token on fork PRs too. The job never checks
-# out or runs PR code, and comment text is only compared inside jq, never expanded by the shell.
+# Posts the "CLA" status on PRs into main. Agreements are kept in
+# signatures/<version>/<user id>.json on the `cla-signatures` branch; a file added by hand counts.
+# Both triggers give fork PRs a write token: never check out or run PR code, or expand comment text.
 
 on:  # zizmor: ignore[dangerous-triggers] the job never checks out or runs PR code
   pull_request_target:

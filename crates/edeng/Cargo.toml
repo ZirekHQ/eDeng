@@ -1,0 +1,24 @@
+[package]
+name = "edeng"
+description = "Text to phonemes for speech engines, with language rules in plain data files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+include = ["/src/**", "/COPYING", "/NOTICE"]
+
+[lints]
+workspace = true
+
+[features]
+schema = ["dep:schemars"]
+
+[dependencies]
+edeng-normalize = { workspace = true }
+schemars = { version = "1.2.3", features = ["derive"], optional = true }
+serde = { version = "1.0.230", features = ["derive"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
+unicode-normalization = "0.1.25"

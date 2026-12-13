@@ -1,0 +1,34 @@
+input	type	fields	spoken
+7	cardinal	integer=7	سبعة
+3 سيارات	cardinal	integer=3 gender=feminine	ثلاث
+-12	cardinal	negative=true integer=12	سالب اثنا عشر
+الـ1	ordinal	value=1 form=الـ gender=masculine	الأول
+الـ2	ordinal	value=2 form=الـ gender=feminine	الثانية
+الـ3	ordinal	value=3 form=الـ gender=masculine case=genitive	الثالث
+28/10/2026	date	day=28 month=10 year=2026	الثامن والعشرون من أكتوبر ألفان وستة وعشرون
+2/3/2026	date	day=2 month=3 year=2026	الثاني من مارس ألفان وستة وعشرون
+5/5	date	day=5 month=5	الخامس من مايو
+3:30 م	clock	hour=3 minute=30 period=pm	الثالثة والنصف مساءً
+9:05 ص	clock	hour=9 minute=5 period=am	التاسعة وخمس دقائق صباحًا
+12:10:15	clock	hour=12 minute=10 second=15	الثانية عشرة وعشر دقائق وخمس عشرة ثانية
+1999	year	value=1999	ألف وتسعمائة وتسعة وتسعون
+2005	year	value=2005	ألفان وخمسة
+1066	year	value=1066	ألف وستة وستون
+1/2	fraction	numerator=1 denominator=2	نصف
+3/4	fraction	numerator=3 denominator=4	ثلاثة أرباع
+2/3	fraction	numerator=2 denominator=3	ثلثان
+5-10	range	from=5 to=10	من خمسة إلى عشرة
+1.5-2	range	from=1.5 to=2	من واحد فاصلة خمسة إلى اثنين
+20-30	range	from=20 to=30	من عشرين إلى ثلاثين
+د.	abbreviation	text=د.	دكتور
+أ.د.	abbreviation	text=أ.د.	أستاذ دكتور
+إلخ	abbreviation	text=إلخ	إلى آخره
+$5.25	money	currency=USD integer=5 fraction=25	خمسة دولارات وخمسة وعشرون سنتًا
+€1	money	currency=EUR integer=1	يورو واحد
+£20	money	currency=GBP integer=20	عشرون جنيهًا
+2 كم	unit	integer=2 unit=km	كيلومتران
+5 كم	unit	integer=5 unit=km	خمسة كيلومترات
+11 كم	unit	integer=11 unit=km	أحد عشر كيلومترًا
+&	symbol	symbol=&	و
+%	symbol	symbol=%	بالمئة
+@	symbol	symbol=@	آت

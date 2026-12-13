@@ -1,0 +1,47 @@
+use std::error::Error;
+use std::fmt;
+
+/// Why a language pack did not load.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadError {
+    /// Name of the file at fault.
+    pub file: String,
+    /// Line at fault, counted from 1. It is 1 when the whole file is at fault.
+    pub line: usize,
+    /// What is wrong.
+    pub message: String,
+}
+
+impl LoadError {
+    pub(crate) fn new(file: &str, line: usize, message: impl Into<String>) -> Self {
+        Self {
+            file: file.to_string(),
+            line,
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for LoadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}: {}", self.file, self.line, self.message)
+    }
+}
+
+impl Error for LoadError {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SegmentError {
+    Unknown(usize),
+    Stress(usize),
+}
+
+impl fmt::Display for SegmentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unknown(at) => write!(f, "unknown symbol at byte {at}"),
+            Self::Stress(at) => write!(f, "stress mark without a vowel at byte {at}"),
+        }
+    }
+}

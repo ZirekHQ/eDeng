@@ -1,0 +1,198 @@
+use std::collections::HashSet;
+
+#[cfg(feature = "schema")]
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+use crate::boundary::{cut_keeping_vowel, Boundary, Cut};
+use crate::fold::{fold, Classes};
+use crate::load::format::{self, BoundaryName, Manifest};
+use crate::token::TokenFormat;
+use crate::{Phoneme, Stress};
+
+/// The `suffix-final` stress pass, compiled.
+#[derive(Debug)]
+pub(crate) struct StressPass {
+    boundary: Boundary,
+    vowels: HashSet<String>,
+    plural: Option<String>,
+    unstressed: HashSet<String>,
+    unless_final: HashSet<String>,
+    initial: HashSet<String>,
+}
+
+/// The branch that placed the stress of a word, in the order they are tried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum StressRule {
+    Unstressed,
+    ListedSuffix,
+    ListedPlural,
+    Initial,
+    Default,
+}
+
+impl StressPass {
+    /// `None` if the manifest has no complete stress pass.
+    pub(crate) fn new(
+        manifest: &Manifest,
+        classes: &Classes,
+        tokens: &TokenFormat,
+    ) -> Option<Self> {
+        let spec = manifest.passes.get(1)?;
+        let name = spec.boundary.as_ref()?.get_ref();
+        let boundary = Boundary::new(named_boundary(manifest, name)?, classes);
+        let vowels = manifest.inventory.vowels.iter();
+        let vowels = vowels.map(|v| v.get_ref().clone()).collect();
+        Some(Self::compile(spec, boundary, vowels, tokens))
+    }
+
+    fn compile(
+        spec: &format::Pass,
+        boundary: Boundary,
+        vowels: HashSet<String>,
+        tokens: &TokenFormat,
+    ) -> Self {
+        Self {
+            boundary,
+            vowels,
+            plural: Self::folded_plural(spec, tokens),
+            unstressed: word_set(spec.unstressed.as_ref(), tokens),
+            unless_final: word_set(spec.unless_final.as_ref(), tokens),
+            initial: word_set(spec.initial.as_ref(), tokens),
+        }
+    }
+
+    fn folded_plural(spec: &format::Pass, tokens: &TokenFormat) -> Option<String> {
+        let plural = spec.plural.as_ref();
+        plural.map(|p| fold(p.get_ref(), tokens.fold_table()))
+    }
+
+    fn listed(&self, word: &str, clause_final: bool) -> bool {
+        self.unstressed.contains(word) || (!clause_final && self.unless_final.contains(word))
+    }
+
+    fn without_plural<'w>(&self, word: &'w str) -> Option<&'w str> {
+        word.strip_suffix(self.plural.as_deref()?)
+    }
+
+    fn starts_initial(&self, stem: &str) -> bool {
+        let singular = self.without_plural(stem);
+        self.initial.contains(stem) || singular.is_some_and(|s| self.initial.contains(s))
+    }
+
+    /// The first branch that matches `word`.
+    fn rule(&self, word: &str, cut: Cut, clause_final: bool) -> StressRule {
+        let stem = word.get(..cut.end).unwrap_or(word);
+        let listed = |word: &str| self.listed(word, clause_final);
+        if listed(word) {
+            StressRule::Unstressed
+        } else if cut.removed == 1 && listed(stem) {
+            StressRule::ListedSuffix
+        } else if self.without_plural(word).is_some_and(listed) {
+            StressRule::ListedPlural
+        } else if self.starts_initial(stem) {
+            StressRule::Initial
+        } else {
+            StressRule::Default
+        }
+    }
+
+    fn is_vowel(&self, phoneme: &Phoneme) -> bool {
+        self.vowels.contains(&phoneme.symbol)
+    }
+}
+
+fn named_boundary<'m>(manifest: &'m Manifest, name: &BoundaryName) -> Option<&'m format::Boundary> {
+    let boundaries = manifest.boundary.as_ref()?;
+    match name {
+        BoundaryName::Context => boundaries.context.as_ref(),
+        BoundaryName::Stress => boundaries.stress.as_ref(),
+    }
+}
+
+fn word_set(list: Option<&format::List>, tokens: &TokenFormat) -> HashSet<String> {
+    let words = list.into_iter().flat_map(|list| list.get_ref());
+    words
+        .map(|word| fold(word.get_ref(), tokens.fold_table()))
+        .collect()
+}
+
+/// How many vowels a word has, and how many suffixes it lost.
+#[derive(Clone, Copy)]
+struct Shape {
+    vowels: usize,
+    removed: usize,
+}
+
+impl Shape {
+    fn of(phonemes: &[Phoneme], pass: &StressPass, removed: usize) -> Self {
+        let vowels = phonemes.iter().filter(|p| pass.is_vowel(p)).count();
+        Self { vowels, removed }
+    }
+
+    /// The mark of the vowel at `index`.
+    fn mark(self, rule: StressRule, index: usize) -> Option<Stress> {
+        match rule {
+            StressRule::Unstressed => None,
+            StressRule::ListedSuffix => (index == 0).then_some(Stress::Secondary),
+            StressRule::ListedPlural => (index + 1 == self.vowels).then_some(Stress::Secondary),
+            StressRule::Initial => self.initial(index),
+            StressRule::Default => self.last(index),
+        }
+    }
+
+    fn stem(self) -> usize {
+        self.vowels.saturating_sub(self.removed)
+    }
+
+    fn initial(self, index: usize) -> Option<Stress> {
+        let marked = index < self.stem() && index % 2 == 0;
+        marked.then_some(if index == 0 {
+            Stress::Primary
+        } else {
+            Stress::Secondary
+        })
+    }
+
+    /// Primary on the last stem vowel, secondary on every second one before.
+    fn last(self, index: usize) -> Option<Stress> {
+        if index == self.stem().saturating_sub(1) {
+            return Some(Stress::Primary);
+        }
+        (index % 2 == 0 && index + 2 < self.stem()).then_some(Stress::Secondary)
+    }
+}
+
+/// Marks the vowels of `word`, a folded word that reads as `phonemes`.
+pub(crate) fn assign_stress(
+    word: &str,
+    mut phonemes: Vec<Phoneme>,
+    pass: &StressPass,
+    clause_final: bool,
+) -> (Vec<Phoneme>, StressRule) {
+    let cut = cut_keeping_vowel(word, &pass.boundary);
+    let rule = pass.rule(word, cut, clause_final);
+    mark_vowels(&mut phonemes, pass, cut.removed, rule);
+    (phonemes, rule)
+}
+
+/// Marks the vowels of `word` as if no word list of the pass had it.
+pub(crate) fn default_stress(
+    word: &str,
+    mut phonemes: Vec<Phoneme>,
+    pass: &StressPass,
+) -> Vec<Phoneme> {
+    let cut = cut_keeping_vowel(word, &pass.boundary);
+    mark_vowels(&mut phonemes, pass, cut.removed, StressRule::Default);
+    phonemes
+}
+
+fn mark_vowels(phonemes: &mut [Phoneme], pass: &StressPass, removed: usize, rule: StressRule) {
+    let shape = Shape::of(phonemes, pass, removed);
+    let vowels = phonemes.iter_mut().filter(|p| pass.is_vowel(p));
+    for (index, vowel) in vowels.enumerate() {
+        vowel.stress = shape.mark(rule, index);
+    }
+}

@@ -1,0 +1,263 @@
+# eDeng design note
+
+Status: approved 2026-12-12. It describes the target design. Much of it is not built yet.
+
+## 1. Intent
+
+eDeng is a pure-Rust text-to-phonemes library for speech engines. The first users are `dengjen` and `dengjen-nvda`. Kurmanji is the flagship language.
+
+Priorities, in order:
+
+1. Be better than eSpeak and close its shortcomings.
+2. Be easy to contribute to and easy to maintain.
+3. Stay open to new features, with a strong testing pyramid.
+4. Replace eSpeak (secondary).
+
+Large work is acceptable when it lowers later maintenance.
+
+### Non-goals
+
+- Audio synthesis. A formant synthesizer is a planned second project (section 14).
+- Byte-exact compatibility with C eSpeak NG, or a `speak_lib.h` interface.
+- eSpeak's sound sets for English, Spanish and Arabic.
+- An importer for eSpeak data.
+
+### eSpeak shortcomings and the answer to each
+
+| Shortcoming | Answer |
+|---|---|
+| Homographs | Context rules, caller hints, tagger |
+| Weak text normalization | Own part with its own tests |
+| Unpredictable rule scores | Longest match, then file order, plus a rule trace |
+| Stress cannot be switched off | Each language lists its own passes |
+| No full data validation | Published schema and load errors with line numbers |
+| Thin language tests | Testing pyramid (section 11) |
+| Language behavior in C code | Data files; a new strategy still needs Rust |
+| Global state | Read-only engine, `Send + Sync` |
+| Memory errors | No `unsafe`, no panics, fuzzing |
+| Output words do not match input | Source offsets on every word |
+| Arabic text without vowel marks | Vowel model (section 7) |
+| Partial SSML | Text notes and an SSML package |
+| Uneven language quality | Published accuracy score per language |
+| Audio quality | Outside eDeng: neural voices, later the synthesizer |
+
+## 2. Constraints
+
+- GPL-3.0-or-later, with a planned App Store permission (section 12).
+- `#![forbid(unsafe_code)]`. No panics on reachable paths. Errors name the file and line.
+- Run time grows linearly with input length.
+- The engine builds for `wasm32`.
+- crates.io accepts at most 10 MB compressed per package by default.
+
+## 3. Packages
+
+One repository, one package per part.
+
+| Package | Content |
+|---|---|
+| `edeng` | Engine: output tree, passes, word list, text notes, model interface. No language data |
+| `edeng-normalize` | Number, date, money and unit types, filled from language data |
+| `edeng-ssml` | Translates SSML into text notes |
+| `edeng-testkit` | Test runners for language files |
+| Model packages | Homograph tagger, Arabic vowel marks |
+| `edeng-kmr`, `edeng-eng`, `edeng-spa`, `edeng-ara` | One language each |
+| Word list packages | Large compiled lists |
+
+- `edeng` depends on `edeng-normalize`. `edeng-normalize` depends on no eDeng package.
+- `edeng-testkit` is a development-only dependency of language packages.
+- A language ships as a **language pack**: TOML data and compiled lists. A pack holds no program code, so an app can download it.
+- A language package such as `edeng-kmr` is a thin Rust crate. It depends on `edeng`, wraps one pack and exports a constructor.
+- A pack states `schema` and `min_engine`. An older engine rejects a newer pack with a clear error.
+
+## 4. Processing
+
+1. Split text into tokens. Apply the caller's text notes.
+2. Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
+3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not.
+4. Split camel case into words and hyphenated words into parts.
+5. Fold letters in each part: lowercase, NFC, per-language folding. Accents are stripped only outside the alphabet.
+6. Look up each part in the caller's list, then in the pack's list.
+7. Choose readings for homographs over the whole clause.
+8. Choose how to read each word: letter names, spelled prefix, or passes.
+9. Run the language's passes.
+10. Build sentences, clauses and words.
+
+Steps 3 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. One part is new: the caller's list also applies to parts. The engine owns the steps. The language pack owns their content.
+
+### Passes
+
+A pack lists its passes in order. There are three types: `letters`, `stress`, `sounds`. `sounds` may appear more than once.
+
+- A `sounds` pass may run over a whole clause, with word boundaries marked.
+- In a `letters` pass, the longest `match` among rules whose context holds wins. Equal length: the first rule in the file wins.
+- Each pass runs once, in one direction. It never re-reads its own output.
+- Context length is bounded. A respelling in the word list never triggers a second lookup.
+- Suffix sets mark boundaries. A rule's `scope` says whether it stops at a boundary. The word itself is never cut for the rules to the left.
+- English suffix handling also repairs the stem (restore `e`, undo doubling, `y`/`i`), requires a minimum stem length, and checks the word list again.
+
+### Built-in strategies
+
+Stress, letter-name spelling, acronym spelling and number reading are named Rust strategies. A pack picks one and sets its lists and limits. A new pattern needs a Rust change.
+
+Engine strategies are generic. They are written from a behaviour description, without eSpeak code. Limits and group sizes that copy eSpeak behaviour, such as the acronym thresholds and spelling groups, are pack data.
+
+## 5. Homographs and the word list
+
+- A word entry holds one or more readings. A reading may carry a condition: word type, or neighboring words.
+- A reading is IPA, or a respelling in the language's own letters.
+- Sources, highest priority first: text note on the span, caller word list, pack word list.
+- An entry with a capital letter matches only that spelling.
+- IPA may hold spaces.
+- The loader reports every bad entry with its line.
+- The tagger supplies word types. Without it, rules and hints still work. English gets the first tagger.
+
+## 6. Text normalization
+
+- `edeng-normalize` defines the types: cardinal, ordinal, date, clock, year, fraction, range, abbreviation, money, unit, symbol.
+- Each language fills them with words and grammar in data.
+- A type may produce words or sound fragments with join rules. Kurmanji version 1 cardinals are sound fragments, as today. Letter rules cannot produce them. Dates and ordinals are words.
+- Types are designed against all four languages before Kurmanji code starts. The design includes fixture tables for each language.
+- Roman numerals, URLs, code identifiers and mixed scripts are token classes. Their rules are not designed yet.
+
+## 7. Trained models
+
+- The engine defines the interface. Each model is its own package.
+- Planned models: homograph tagger (English first), Arabic vowel marks.
+- Each model records its training data and licence.
+
+## 8. API
+
+```rust
+impl Phonemizer {
+    pub fn from_toml_named(name: &str, source: &str) -> Result<Self, LoadError>;
+    pub fn from_pack(pack: &Pack<'_>) -> Result<Self, LoadError>;
+    pub fn with_model(self, model: Box<dyn Model>) -> Self;
+    pub fn sentences<'a>(&'a self, input: &'a Input) -> impl Iterator<Item = Sentence> + 'a;
+    pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>>;
+    pub fn with_lexicon(self, lexicon: Lexicon) -> Result<Self, ForeignSymbol>;
+    pub fn inventory(&self) -> Inventory<'_>;
+    pub fn phonemize(&self, input: &Input) -> Phonemization;
+}
+```
+
+This is a sketch. All public data types are `#[non_exhaustive]`. A `Pack` holds bytes, so the engine reads no files and builds for `wasm32`. `Input` has a builder for text and notes. The manifest check compares a voice's `inventory_version` with `inventory()`.
+
+- **Input:** text plus notes on byte spans: exact phonemes, chosen reading, language, or "read as" (date, number, letters).
+- **Output tree:** sentences, clauses, words, parts, phonemes.
+- **Each word:** source byte range, stress on vowels, phrase break and emphasis fields.
+- **Sentence boundaries** are explicit. They do not follow from punctuation alone.
+- **`skipped`:** byte ranges of characters the engine could not read. Punctuation that the engine drops on purpose is not listed.
+- **Streaming:** the caller can take one sentence at a time.
+- **Text form:** one string per sentence, as `dengjen` consumes today.
+- **IPA segmentation:** longest symbol first. The loader rejects stress before a consonant. Golden tests compare text.
+- **Threads:** `Phonemizer` is `Send + Sync`. A test checks this.
+
+### `dengjen` behavior to keep for Kurmanji
+
+The `kurmanji-phonemizer` tests define it. Port the golden files and the inline tests for sentences, tokens, numbers and dates. Run a comparison over a local corpus. Points that are easy to lose:
+
+- Each input line is a paragraph. An empty clause adds no text, but its break can still end the sentence.
+- Clause-final stress applies only to a word with a single part.
+- A colon prints `.` without ending the sentence. An ellipsis joins without a space.
+- A skipped Arabic-script word still counts as the last word of a clause.
+
+## 9. Sound sets and voices
+
+- Each language has one sound set with an `inventory_version`. A symbol change bumps it.
+- A pronunciation fix that keeps the symbols changes only the package version.
+- Kurmanji version 1 equals today's `ku` symbols, so current `ku` voices keep working.
+- English, Spanish and Arabic get new sound sets. Each needs a newly trained voice.
+- A voice with no version number is an eSpeak-set voice. For `ku`, that is Kurmanji version 1. For other languages, `dengjen` uses `espeak-ng-oxide`.
+- `dengjen` routes voices with `espeak.voice == "ku"`, and the catalogue code `ku_TR`, to `edeng-kmr`.
+- App Store builds omit `dengjen`'s `espeak` feature. Until voices are retrained, they offer Kurmanji only, from a downloaded GPL-only pack.
+- `espeak-ng-oxide` retires after all its served voices are retrained.
+- Answer the Kurmanji sound questions before voice training:
+  - Do aspirated and unaspirated `p`, `t`, `k`, `ç` need separate symbols?
+  - Is `ɨ` better than `ɪ` for written `i`?
+  - Is a word-initial `r` always a trill?
+  - Do `ö` and `ü` stay?
+
+## 10. Data format
+
+One TOML file per language, plus compiled lists for large word data.
+
+- The published JSON Schema is generated from the loader's types. CI validates every language file against it.
+- The loader rejects unknown keys and checks every symbol and class reference.
+- Every rule carries at least one example. An example tests the output of its own pass, and passes only if the rule fired. Word examples test the whole chain.
+- The exact TOML sections and the rule trace are designed in step 2 of the order of work. The design must express two suffix sets, and a right context that stops at the stem while the left context reads the whole word.
+
+## 11. Testing
+
+All levels exist before release 0.1.
+
+| Level | Checks | Blocks a merge |
+|---|---|---|
+| Unit | Engine functions | Yes |
+| Rule examples | Each rule in its pass | Yes |
+| Property and fuzz | No crash, linear time, same output for same input, only known sounds | Yes |
+| Word and sentence goldens | Whole chain per language | Yes |
+| Accuracy benchmark | Word error rate on held-out reviewed lists | After 1,000 reviewed words in that language, a drop blocks |
+| `dengjen` consumer test | Builds and speaks | Before release |
+| eSpeak comparison | Differences for a person to review | No |
+
+Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
+
+- **Linear time:** tests count engine steps at two input sizes and fail when the count grows faster than the input. Other tests read long inputs and fail above a fixed clock-time limit. The test of every input shape runs in release builds only.
+- **Held-out list:** TSV with word, sounds, reviewer and date. A word is reviewed when it has a reviewer.
+- **A drop:** a higher word error rate than the main branch on the same list.
+- **Consumer test in step 3:** `dengjen` returns today's sentence strings for the word and stress golden inputs.
+- **eSpeak-derived goldens** belong to the GPL-only Kurmanji pack.
+- One command runs every check.
+- A trace command shows which rules produced a word.
+- Volunteers review word lists.
+- Never edit a test to make it pass.
+
+## 12. Licence and distribution
+
+- eDeng is GPL-3.0-or-later. An additional permission (GPL section 7) for App Store distribution is planned and not granted yet.
+- Contributors accept the same contributor agreement as `dengjen`.
+- The engine and all code that goes into an app contain nothing derived from eSpeak.
+- Language packs can be downloaded by the user. The app states the size and asks first. We publish each pack's editable source.
+- eSpeak-derived data stays in a GPL-only pack without the permission. Today's Kurmanji data is eSpeak-derived.
+- Public data used under the permission is CC0, public domain, MIT or BSD. Other GPL-compatible data goes only into GPL-only packs.
+- Every word list and model records its source.
+
+## 13. eSpeak NG
+
+eDeng holds the main copy of the Kurmanji rules.
+
+- A script exports the Kurmanji rules to eSpeak NG for each new `inventory_version`.
+- Corrected words for other languages are converted to eSpeak symbols and sent too.
+- eSpeak's format cannot hold every eDeng feature. The export sends what fits.
+- Exported material goes under plain GPL.
+
+## 14. Order of work
+
+| Step | Content |
+|---|---|
+| 1 | Normalization types and fixture tables for four languages |
+| 2 | Data model: TOML sections, rule and trace types, pack manifest, written against the Kurmanji rules |
+| 3 | Engine with tokenizer, clauses, acronym, letter-name and spelled-prefix strategies; Kurmanji letters and stress; `golden_words`, `golden_stress`, sentence and token tests; all test levels; `dengjen` consumer test |
+| 4 | Kurmanji normalization; `golden_numbers`, `divergence`, number and date tests; switch `dengjen` |
+| 5 | English: word list, rules, tagger |
+| 6 | Release 0.1: Kurmanji and English |
+| 7 | Spanish |
+| 8 | Arabic and the vowel model |
+
+The English voice is trained after 0.1. The formant synthesizer is a separate project after 0.1.
+
+## 15. Risks
+
+- **Size for one maintainer:** each step must be usable alone.
+- **English:** no working code of ours to compare against, and no voice at 0.1.
+- **Strategies:** stress and spelling strategies are shaped by one language. A second language may not fit.
+- **Volunteers:** reviewed word lists may grow slowly.
+
+## 16. Open items
+
+- Licences of public English word data and tagger training data.
+- Caller word list file format.
+- Language pack format, versioning and hosting.
+- Tagger design.
+- Whether `edeng-ssml` ships in 0.1.
+- Who retrains English, Spanish and Arabic voices.

@@ -1,0 +1,365 @@
+//! Word lists, and how a listed word is read.
+
+use std::collections::hash_map::{Entry as Slot, HashMap};
+use std::error::Error;
+use std::fmt;
+
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
+
+use crate::fold::{fold, FoldTable};
+use crate::load::{LoadError, Sounds};
+use crate::part::{self, is_single};
+use crate::token::TokenFormat;
+use crate::{Part, Phonemizer};
+
+/// File name of the word list of a pack.
+pub(crate) const WORD_LIST: &str = "words.tsv";
+const HEADER: &str = "written\tsay\tnote";
+const MAX_WRITTEN_CHARS: usize = 64;
+pub(crate) const MAX_SAY_CHARS: usize = 128;
+
+/// A parsed word list. [`Phonemizer::parse_lexicon`] makes one.
+#[non_exhaustive]
+#[derive(Debug, Clone, Default)]
+pub struct Lexicon {
+    exact: HashMap<String, Entry>,
+    folded: HashMap<String, Entry>,
+    table: FoldTable,
+}
+
+#[derive(Debug, Clone)]
+struct Entry {
+    line: usize,
+    say: Say,
+}
+
+/// A line of a word list that does not parse.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LexiconError {
+    /// Line at fault, counted from 1.
+    pub line: usize,
+    /// What is wrong.
+    pub message: String,
+}
+
+impl LexiconError {
+    /// A fault on `line`, counted from 1.
+    pub fn new(line: usize, message: impl Into<String>) -> Self {
+        let message = message.into();
+        Self { line, message }
+    }
+}
+
+impl fmt::Display for LexiconError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: {}", self.line, self.message)
+    }
+}
+
+impl Error for LexiconError {}
+
+/// A word list that uses a symbol the engine does not have.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForeignSymbol {
+    /// The missing symbol, the first in code point order.
+    pub symbol: String,
+}
+
+impl fmt::Display for ForeignSymbol {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let symbol = &self.symbol;
+        write!(f, "the word list uses `{symbol}`, which the engine lacks")
+    }
+}
+
+impl Error for ForeignSymbol {}
+
+#[derive(Debug, Clone)]
+pub(crate) enum Say {
+    Respelling(String),
+    /// One part for each space-separated group of the IPA.
+    Phonemes(Vec<Part>),
+}
+
+impl Lexicon {
+    /// A capitalized entry matches its spelling only, another by folded form.
+    pub(crate) fn lookup(&self, written: &str) -> Option<&Say> {
+        let exact = self.exact.get(&spelling(written, &self.table));
+        let found = exact.or_else(|| self.folded.get(&fold(written, &self.table)));
+        found.map(|entry| &entry.say)
+    }
+
+    /// The symbols of the IPA entries.
+    fn symbols(&self) -> impl Iterator<Item = &str> {
+        let entries = self.exact.values().chain(self.folded.values());
+        let parts = entries.flat_map(|entry| match &entry.say {
+            Say::Phonemes(parts) => parts.as_slice(),
+            Say::Respelling(_) => &[],
+        });
+        let phonemes = parts.flat_map(|part| &part.phonemes);
+        phonemes.map(|phoneme| phoneme.symbol.as_str())
+    }
+
+    fn add(&mut self, written: &str, entry: Entry) -> Result<(), String> {
+        let (map, key) = if written.chars().any(char::is_uppercase) {
+            (&mut self.exact, spelling(written, &self.table))
+        } else {
+            (&mut self.folded, fold(written, &self.table))
+        };
+        match map.entry(key) {
+            Slot::Vacant(slot) => {
+                slot.insert(entry);
+                Ok(())
+            }
+            Slot::Occupied(first) => Err(listed_twice(written, first.get().line)),
+        }
+    }
+}
+
+fn listed_twice(written: &str, first: usize) -> String {
+    format!("`{written}` is already on line {first}")
+}
+
+/// Composed, with each mark as folding writes it, so that both apostrophes of
+/// a pack are one.
+fn spelling(written: &str, table: &FoldTable) -> String {
+    written.nfc().map(|c| unified(c, table)).collect()
+}
+
+fn unified(c: char, table: &FoldTable) -> String {
+    let own = c.to_string();
+    let folded = fold(&own, table);
+    if c.is_alphabetic() || is_combining_mark(c) || folded.is_empty() {
+        own
+    } else {
+        folded
+    }
+}
+
+fn parse(
+    source: &str,
+    sounds: &Sounds<'_>,
+    format: &TokenFormat,
+) -> Result<Lexicon, Vec<LexiconError>> {
+    let mut lexicon = Lexicon {
+        table: format.fold_table().clone(),
+        ..Lexicon::default()
+    };
+    let mut lines = (1..).zip(source.lines());
+    let mut errors: Vec<_> = header_fault(lines.next()).into_iter().collect();
+    let rows = lines.filter(|(_, row)| !row.trim().is_empty());
+    errors.extend(rows.filter_map(|row| row_fault(row, sounds, format, &mut lexicon)));
+    errors.is_empty().then_some(lexicon).ok_or(errors)
+}
+
+/// Adds the row to `lexicon`, or says why it cannot.
+fn row_fault(
+    (line, row): (usize, &str),
+    sounds: &Sounds<'_>,
+    format: &TokenFormat,
+    lexicon: &mut Lexicon,
+) -> Option<LexiconError> {
+    let read = columns(row, sounds, format);
+    let added = read.and_then(|(written, say)| lexicon.add(written, Entry { line, say }));
+    added.err().map(|message| LexiconError { line, message })
+}
+
+fn header_fault(first: Option<(usize, &str)>) -> Option<LexiconError> {
+    let header = first.map(|(_, line)| line.trim_start_matches('\u{feff}'));
+    (header != Some(HEADER)).then(|| LexiconError {
+        line: 1,
+        message: "the first line must be `written`, `say`, `note`, separated by tabs".into(),
+    })
+}
+
+fn columns<'r>(
+    row: &'r str,
+    sounds: &Sounds<'_>,
+    format: &TokenFormat,
+) -> Result<(&'r str, Say), String> {
+    let mut columns = row.split('\t');
+    let first = (columns.next(), columns.next());
+    let ((Some(written), Some(say)), _, None) = (first, columns.next(), columns.next()) else {
+        return Err("expected `written`, `say` and an optional note, separated by tabs".into());
+    };
+    check_written(written, format)?;
+    Ok((written, read_say(say, sounds, format.fold_table())?))
+}
+
+fn check_length(column: &str, text: &str, max: usize) -> Result<(), String> {
+    match text.chars().nth(max) {
+        Some(_) => Err(format!("`{column}` is longer than {max} characters")),
+        None => Ok(()),
+    }
+}
+
+fn check_written(written: &str, format: &TokenFormat) -> Result<(), String> {
+    check_length("written", written, MAX_WRITTEN_CHARS)?;
+    if is_word(written, format) {
+        Ok(())
+    } else {
+        Err("`written` is not one word of letters of the language".into())
+    }
+}
+
+/// Letters that folding keeps, with a joiner it keeps between two of them.
+fn is_word(written: &str, format: &TokenFormat) -> bool {
+    let mut chars = written.nfc().peekable();
+    let mut after_letter = false;
+    while let Some(c) = chars.next() {
+        let letter = c.is_alphabetic() || (after_letter && is_combining_mark(c));
+        let next = chars.peek();
+        let joint = after_letter && format.joins(c) && next.is_some_and(|n| n.is_alphabetic());
+        if !(letter || joint) || fold(&c.to_string(), format.fold_table()).is_empty() {
+            return false;
+        }
+        after_letter = letter;
+    }
+    !written.is_empty()
+}
+
+pub(crate) fn read_say(say: &str, sounds: &Sounds<'_>, table: &FoldTable) -> Result<Say, String> {
+    check_length("say", say, MAX_SAY_CHARS)?;
+    if let Some(rest) = say.strip_prefix('/') {
+        let ipa = rest.strip_suffix('/');
+        let ipa = ipa.ok_or("`say` starts with `/` but does not end with one")?;
+        phonemes(ipa, sounds)
+    } else {
+        respelling(say, table)
+    }
+}
+
+fn respelling(say: &str, table: &FoldTable) -> Result<Say, String> {
+    match respelling_fault(say, table) {
+        Some(fault) => Err(fault),
+        None => Ok(Say::Respelling(say.to_string())),
+    }
+}
+
+fn respelling_fault(say: &str, table: &FoldTable) -> Option<String> {
+    if say.trim().is_empty() {
+        Some("`say` is empty".into())
+    } else if say.contains('/') {
+        Some("`say` has a `/` but is not IPA, which starts and ends with one".into())
+    } else if let Some(lost) = lost_character(say, table) {
+        Some(format!("`say` has `{lost}`, which the pack cannot read"))
+    } else {
+        let silent = !fold(say, table).chars().any(char::is_alphabetic);
+        silent.then(|| "`say` has no letters of the language".into())
+    }
+}
+
+/// The first letter or digit that folding drops.
+fn lost_character(say: &str, table: &FoldTable) -> Option<char> {
+    say.nfc()
+        .find(|c| c.is_alphanumeric() && fold(&c.to_string(), table).is_empty())
+}
+
+fn phonemes(ipa: &str, sounds: &Sounds<'_>) -> Result<Say, String> {
+    let groups = ipa.split_whitespace().map(|group| sounds.segment(group));
+    let parts = groups.map(|read| read.map(|phonemes| Part { phonemes }));
+    let parts: Result<Vec<Part>, _> = parts.collect();
+    let parts = parts.map_err(|fault| format!("bad IPA `/{ipa}/`: {fault}"))?;
+    if parts.is_empty() {
+        return Err("`say` has no phonemes".into());
+    }
+    Ok(Say::Phonemes(parts))
+}
+
+/// A faulty word list of a pack as a load error, by its first faulty line.
+pub(crate) fn pack_fault(errors: Vec<LexiconError>) -> LoadError {
+    let first = errors.into_iter().next();
+    let (line, message) = first.map_or((1, String::new()), |e| (e.line, e.message));
+    LoadError::new(WORD_LIST, line, message)
+}
+
+impl Phonemizer {
+    /// Parses a word list: the header `written`, `say`, `note`, then one word
+    /// per line, separated by tabs. A `say` between slashes is IPA, any other
+    /// is a respelling. Every faulty line is reported.
+    pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>> {
+        let inventory = self.inventory();
+        parse(source, &Sounds::new(&inventory), self.format())
+    }
+
+    /// Reads words as `lexicon` lists them, before the word list of the pack.
+    /// It replaces an earlier caller list.
+    ///
+    /// Another engine may have parsed `lexicon`. It is refused when an IPA
+    /// entry uses a symbol that this engine's inventory lacks.
+    pub fn with_lexicon(mut self, lexicon: Lexicon) -> Result<Self, ForeignSymbol> {
+        match self.foreign_symbol(&lexicon) {
+            Some(symbol) => Err(ForeignSymbol { symbol }),
+            None => {
+                self.caller = lexicon;
+                Ok(self)
+            }
+        }
+    }
+
+    fn foreign_symbol(&self, lexicon: &Lexicon) -> Option<String> {
+        let inventory = self.inventory();
+        let sounds = Sounds::new(&inventory);
+        let foreign = lexicon.symbols().filter(|symbol| !sounds.has(symbol));
+        foreign.min().map(str::to_string)
+    }
+
+    /// The parts of a whole token that the caller lists.
+    pub(crate) fn listed(&self, token: &str, clause_final: bool) -> Option<Vec<Part>> {
+        let say = self.caller.lookup(token)?;
+        Some(self.say(say, clause_final))
+    }
+
+    /// The parts of one hyphen piece of a word.
+    pub(crate) fn sounds(&self, piece: &str, clause_final: bool) -> Vec<Part> {
+        match self.caller.lookup(piece) {
+            Some(say) => self.say(say, clause_final),
+            None => self.pack_sounds(piece, clause_final),
+        }
+    }
+
+    /// [`Self::sounds`] without the caller list.
+    pub(crate) fn pack_sounds(&self, piece: &str, clause_final: bool) -> Vec<Part> {
+        match self.words.lookup(piece) {
+            Some(say) => self.say(say, clause_final),
+            None => self.by_rules(piece, clause_final),
+        }
+    }
+
+    pub(crate) fn say(&self, say: &Say, clause_final: bool) -> Vec<Part> {
+        match say {
+            Say::Phonemes(parts) => parts.clone(),
+            Say::Respelling(text) => self.respelled(text, clause_final),
+        }
+    }
+
+    fn respelled(&self, text: &str, clause_final: bool) -> Vec<Part> {
+        let camel_split = self.format().camel_split;
+        let mut words = text.split_whitespace().peekable();
+        let mut parts = Vec::new();
+        while let Some(word) = words.next() {
+            let spoken = self.format().spoken(word);
+            let last = words.peek().is_none() && is_single(&spoken, camel_split);
+            let sounds = |piece: &str| self.respelled_piece(piece, clause_final && last);
+            parts.extend(part::read(&spoken, camel_split, sounds));
+        }
+        parts
+    }
+
+    /// Uses pack phonemes only, so that no entry leads to another respelling.
+    fn respelled_piece(&self, piece: &str, clause_final: bool) -> Vec<Part> {
+        match self.words.lookup(piece) {
+            Some(Say::Phonemes(parts)) => parts.clone(),
+            _ => self.by_rules(piece, clause_final),
+        }
+    }
+
+    fn by_rules(&self, piece: &str, clause_final: bool) -> Vec<Part> {
+        let spelled = self.spelled(piece);
+        let phonemes = spelled.unwrap_or_else(|| self.stressed(piece, clause_final).0);
+        vec![Part { phonemes }]
+    }
+}

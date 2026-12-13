@@ -1,0 +1,270 @@
+use unicode_normalization::char::is_combining_mark;
+
+use crate::acronym::{clause_allows_acronyms, Acronym};
+use crate::boundary::{cut, Boundary};
+use crate::fold::{fold, Classes};
+use crate::letters::{apply_letters, Applied, LettersPass};
+use crate::lexicon::{pack_fault, read_say, Lexicon, Say, WORD_LIST};
+use crate::load::format::Manifest;
+use crate::load::{self, LoadError, Pack};
+use crate::spelling::{spell, spelled_prefix, Spelling};
+use crate::stress::{assign_stress, default_stress, StressPass, StressRule};
+use crate::token::TokenFormat;
+use crate::trace::Origin;
+use crate::{steps, Input, Note, Part, Phoneme};
+
+/// A loaded language.
+#[derive(Debug)]
+pub struct Phonemizer {
+    format: TokenFormat,
+    context: Option<Boundary>,
+    letters: Option<LettersPass>,
+    stress: Option<StressPass>,
+    spelling: Option<Spelling>,
+    acronym: Option<Acronym>,
+    inventory_version: u32,
+    vowels: Vec<String>,
+    consonants: Vec<String>,
+    /// The word list of the pack.
+    pub(crate) words: Lexicon,
+    /// The word list of the caller.
+    pub(crate) caller: Lexicon,
+}
+
+/// The sound set of a language. A voice is trained on one version of it.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Inventory<'a> {
+    /// Changes when a symbol changes.
+    pub version: u32,
+    /// Symbols that can carry stress.
+    pub vowels: &'a [String],
+    /// All other symbols.
+    pub consonants: &'a [String],
+}
+
+impl Phonemizer {
+    /// Loads one TOML source. `name` is the file name that errors report. The
+    /// data files the source declares are not loaded.
+    pub fn from_toml_named(name: &str, source: &str) -> Result<Self, LoadError> {
+        let manifest = load::manifest(name, source)?;
+        Ok(Self::compile(&manifest, (name, source)))
+    }
+
+    fn compile(manifest: &Manifest, (name, source): (&str, &str)) -> Self {
+        let classes = Classes::new(manifest.classes.as_ref());
+        let mut engine = Self::without_passes(manifest);
+        engine.context = context_boundary(manifest, &classes);
+        engine.letters = letters_pass(manifest, &classes, &engine.inventory(), (name, source));
+        engine.stress = StressPass::new(manifest, &classes, &engine.format);
+        engine.spelling = engine.compile_spelling(manifest);
+        engine.acronym = manifest.acronym.as_ref().map(Acronym::new);
+        engine
+    }
+
+    fn compile_spelling(&self, manifest: &Manifest) -> Option<Spelling> {
+        let sounds = load::Sounds::new(&self.inventory());
+        let spec = manifest.spelling.as_ref()?;
+        Some(Spelling::new(spec, &sounds, &self.vowels))
+    }
+
+    /// The phonemes of a piece that is spelled, or that has a spelled prefix.
+    pub(crate) fn spelled(&self, piece: &str) -> Option<Vec<Phoneme>> {
+        let table = self.spelling.as_ref()?;
+        let word = fold(piece, self.format.fold_table());
+        spell(&word, table, false).or_else(|| {
+            let (mut phonemes, rest) = spelled_prefix(&word, table)?;
+            phonemes.extend(self.default_stressed(rest));
+            Some(phonemes)
+        })
+    }
+
+    /// Whether the words of one clause let its capital words be acronyms.
+    pub(crate) fn allows_acronyms(&self, words: &[&str]) -> bool {
+        let limits = self.acronym.as_ref();
+        limits.is_some_and(|limits| clause_allows_acronyms(words, limits))
+    }
+
+    /// The parts of a token that is an acronym, in a clause that allows them.
+    pub(crate) fn acronym(&self, token: &str) -> Option<Vec<Part>> {
+        self.acronym.as_ref().filter(|a| a.matches(token))?;
+        self.lettered(token)
+    }
+
+    /// The letters of a word spelled by name, if the pack names them all.
+    pub(crate) fn lettered(&self, token: &str) -> Option<Vec<Part>> {
+        let letter = |c: &char| c.is_alphabetic() || is_combining_mark(*c);
+        let letters: String = token.chars().filter(letter).collect();
+        let word = fold(&letters, self.format.fold_table());
+        let phonemes = spell(&word, self.spelling.as_ref()?, true)?;
+        Some(vec![Part { phonemes }])
+    }
+
+    /// What a note says in place of its text, unless it has no sound or
+    /// phonemes outside the inventory.
+    pub(crate) fn replacement(&self, note: &Note) -> Option<Say> {
+        let say = match note {
+            Note::Phonemes(ipa) => Say::Phonemes(self.exact(ipa)?),
+            Note::Respell(text) => self.respelling(text)?,
+            _ => return None,
+        };
+        let parts = self.say(&say, false);
+        let sounds = parts.iter().any(|part| !part.phonemes.is_empty());
+        sounds.then_some(say)
+    }
+
+    fn respelling(&self, text: &str) -> Option<Say> {
+        let inventory = self.inventory();
+        read_say(
+            text,
+            &load::Sounds::new(&inventory),
+            self.format.fold_table(),
+        )
+        .ok()
+    }
+
+    /// One part for each space-separated group, without any rule, if every
+    /// group is made of inventory symbols.
+    pub(crate) fn exact(&self, ipa: &str) -> Option<Vec<Part>> {
+        let inventory = self.inventory();
+        let sounds = load::Sounds::new(&inventory);
+        let part = |group| sounds.segment(group).map(|phonemes| Part { phonemes });
+        let parts: Result<Vec<_>, _> = ipa.split_whitespace().map(part).collect();
+        parts.ok()
+    }
+
+    /// A folded word as the passes read it, without their word lists.
+    fn default_stressed(&self, word: &str) -> Vec<Phoneme> {
+        let phonemes = self.sounded(word);
+        match &self.stress {
+            Some(pass) => default_stress(word, phonemes, pass),
+            None => phonemes,
+        }
+    }
+
+    fn sounded(&self, word: &str) -> Vec<Phoneme> {
+        let applied = self.apply_folded(word).into_iter();
+        applied.flat_map(|one| one.phonemes).collect()
+    }
+
+    fn token_format(manifest: &Manifest) -> TokenFormat {
+        let format = TokenFormat::new(manifest.tokens.as_ref(), manifest.fold.as_ref());
+        let mut format = format.with_numbers(manifest.numbers.as_ref());
+        format.numbers.sounds.vowels = load::plain(&manifest.inventory.vowels);
+        format
+    }
+
+    fn without_passes(manifest: &Manifest) -> Self {
+        Self {
+            format: Self::token_format(manifest),
+            context: None,
+            letters: None,
+            stress: None,
+            spelling: None,
+            acronym: None,
+            inventory_version: manifest.inventory_version,
+            vowels: load::plain(&manifest.inventory.vowels),
+            consonants: load::plain(&manifest.inventory.consonants),
+            words: Lexicon::default(),
+            caller: Lexicon::default(),
+        }
+    }
+
+    /// Loads a language pack from memory.
+    pub fn from_pack(pack: &Pack<'_>) -> Result<Self, LoadError> {
+        let (name, source) = pack.manifest_text()?;
+        let manifest = load::manifest(name, source)?;
+        Self::with_data(&manifest, (name, source), pack)
+    }
+
+    /// The engine of `manifest`, with the data files it declares. `file` is the
+    /// name and the text the manifest was read from.
+    pub(crate) fn with_data(
+        manifest: &Manifest,
+        file: (&str, &str),
+        pack: &Pack<'_>,
+    ) -> Result<Self, LoadError> {
+        let mut engine = Self::compile(manifest, file);
+        let mut data = manifest.data.iter();
+        if data.any(|entry| entry.file.get_ref() == WORD_LIST) {
+            let source = pack.text(WORD_LIST)?;
+            engine.words = engine.parse_lexicon(source).map_err(pack_fault)?;
+        }
+        Ok(engine)
+    }
+
+    pub(crate) fn format(&self) -> &TokenFormat {
+        &self.format
+    }
+
+    pub(crate) fn letters(&self) -> Option<&LettersPass> {
+        self.letters.as_ref()
+    }
+
+    /// The phonemes of one hyphen piece of a word as the passes read it, with
+    /// the stress branch if the pack has a stress pass.
+    pub(crate) fn stressed(
+        &self,
+        piece: &str,
+        clause_final: bool,
+    ) -> (Vec<Phoneme>, Option<StressRule>) {
+        let word = fold(piece, self.format.fold_table());
+        let phonemes = self.sounded(&word);
+        let Some(pass) = &self.stress else {
+            return (phonemes, None);
+        };
+        let (phonemes, rule) = assign_stress(&word, phonemes, pass, clause_final);
+        (phonemes, Some(rule))
+    }
+
+    /// The rules that read one hyphen piece of a word.
+    pub(crate) fn applied(&self, piece: &str) -> Vec<Applied> {
+        self.apply_folded(&fold(piece, self.format.fold_table()))
+    }
+
+    pub(crate) fn apply_folded(&self, word: &str) -> Vec<Applied> {
+        let Some(pass) = &self.letters else {
+            return Vec::new();
+        };
+        let context = self.context.as_ref();
+        let end = context.map_or(word.len(), |boundary| cut(word, boundary).end);
+        apply_letters(word, pass, end)
+    }
+
+    /// The work [`Phonemizer::phonemize`] does on `input`: the bytes it scans
+    /// for words and marks, the bytes it folds, including those for word-list
+    /// lookups, and the letter rules and suffixes it tries. The same engine and
+    /// input give the same count. For tests only.
+    #[doc(hidden)]
+    pub fn step_count(&self, input: &Input) -> u64 {
+        let before = steps::total();
+        self.phonemize(input);
+        steps::total().wrapping_sub(before)
+    }
+
+    /// The sounds this language can produce.
+    pub fn inventory(&self) -> Inventory<'_> {
+        Inventory {
+            version: self.inventory_version,
+            vowels: &self.vowels,
+            consonants: &self.consonants,
+        }
+    }
+}
+
+fn context_boundary(manifest: &Manifest, classes: &Classes) -> Option<Boundary> {
+    let context = manifest.boundary.as_ref()?.context.as_ref()?;
+    Some(Boundary::new(context, classes))
+}
+
+fn letters_pass(
+    manifest: &Manifest,
+    classes: &Classes,
+    inventory: &Inventory<'_>,
+    (name, source): (&str, &str),
+) -> Option<LettersPass> {
+    let sounds = load::Sounds::new(inventory);
+    let pass = manifest.passes.first()?;
+    let origin = Origin::new(name, source, manifest);
+    Some(LettersPass::new(pass, classes, &sounds, origin))
+}

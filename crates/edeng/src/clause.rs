@@ -1,0 +1,535 @@
+use std::collections::VecDeque;
+use std::mem;
+
+use edeng_normalize::Piece as Reading;
+
+use crate::expand::listen;
+use crate::lexicon::Say;
+use crate::note::Notes;
+use crate::part;
+use crate::spoken::readings;
+use crate::token::{strays, Token, TokenFormat, TokenKind};
+use crate::visible::is_invisible;
+use crate::{Break, Clause, Note, Part, Phonemizer, ReadAs, Sentence, Span, Word};
+
+/// The input of one stretch of text that was not used.
+#[derive(Default)]
+struct Unused {
+    skipped: Vec<Span>,
+    ignored_notes: Vec<Span>,
+}
+
+/// The words and unused input up to one break.
+pub(crate) struct Piece {
+    words: Vec<Word>,
+    brk: Break,
+    unused: Unused,
+}
+
+impl From<(Vec<Word>, Break)> for Piece {
+    fn from((words, brk): (Vec<Word>, Break)) -> Self {
+        Self {
+            words,
+            brk,
+            unused: Unused::default(),
+        }
+    }
+}
+
+/// A word of the open clause, not yet read.
+enum Held<'n> {
+    /// The spoken form of a word token, and the note that covers it.
+    Written(String, Option<&'n Note>),
+    /// A word of a number, and the note that covers its token.
+    Number(String, Option<&'n Note>),
+    /// The sounds of a fixed symbol, and the note that covers it.
+    Sounds(Vec<Part>, Option<&'n Note>),
+    /// What a note says in place of its text.
+    Said(Say),
+}
+
+/// A token, the byte after its last visible character, and the words said in
+/// place of its text.
+type Seen<'a> = (Token<'a>, usize, Vec<Reading>);
+
+/// The span of a note that replaces text, and what it says.
+type Said = (Span, Say);
+
+/// A word token about to be read.
+struct Written<'t> {
+    text: &'t str,
+    span: Span,
+    ends_clause: bool,
+    acronyms: bool,
+}
+
+impl<'t> Written<'t> {
+    fn new(text: &'t str, span: Span, ends_clause: bool, acronyms: bool) -> Self {
+        Self {
+            text,
+            span,
+            ends_clause,
+            acronyms,
+        }
+    }
+}
+
+fn flagged(mut word: Word, note: Option<&Note>) -> Word {
+    flag(&mut word, note);
+    word
+}
+
+struct Builder<'e> {
+    engine: &'e Phonemizer,
+    notes: &'e Notes,
+    /// Byte offset of the line in the input.
+    at: usize,
+    strays: VecDeque<Span>,
+    ignored: VecDeque<Span>,
+    words: Vec<Word>,
+    clause: Vec<(Held<'e>, Span)>,
+    /// The words of the open clause that a note replaced.
+    covered: Vec<String>,
+    /// Whether unread input follows the last word of the clause.
+    unread_last: bool,
+    unused: Unused,
+    pieces: Vec<Piece>,
+}
+
+/// The word of a token as its note says, else unnoted.
+fn noted(engine: &Phonemizer, token: Written<'_>, note: Option<&Note>) -> Word {
+    let letters = matches!(note, Some(Note::ReadAs(ReadAs::Letters)));
+    let mut word = match letters.then(|| engine.lettered(token.text)).flatten() {
+        Some(parts) => part::of(token.span, parts),
+        None => unnoted(engine, token),
+    };
+    flag(&mut word, note);
+    word
+}
+
+/// A word of a number, which no caller entry or acronym reading touches.
+fn numbered(engine: &Phonemizer, text: &str, span: Span, ends_clause: bool) -> Word {
+    let camel_split = engine.format().camel_split;
+    let clause_final = ends_clause && part::is_single(text, camel_split);
+    let sounds = |piece: &str| engine.pack_sounds(piece, clause_final);
+    part::word(text, span, camel_split, sounds)
+}
+
+fn flag(word: &mut Word, note: Option<&Note>) {
+    word.emphasis = matches!(note, Some(Note::Emphasis));
+    word.phrase_break = matches!(note, Some(Note::PhraseBreak));
+}
+
+/// The word of a token: from the caller's list, else as an acronym if its
+/// clause allows them, else part by part.
+fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Word {
+    let (text, span) = (token.text, token.span);
+    let camel_split = engine.format().camel_split;
+    let clause_final = token.ends_clause && part::is_single(text, camel_split);
+    let acronym = || token.acronyms.then(|| engine.acronym(text)).flatten();
+    if let Some(parts) = engine.listed(text, clause_final).or_else(acronym) {
+        return part::of(span, parts);
+    }
+    let sounds = |piece: &str| engine.sounds(piece, clause_final);
+    part::word(text, span, camel_split, sounds)
+}
+
+/// Cuts one line at its breaks. The line end is a break too.
+pub(crate) fn pieces(line: &str, at: usize, engine: &Phonemizer, notes: &Notes) -> Vec<Piece> {
+    let format = engine.format();
+    let mut tokens = seen(line, listen(line, format), format);
+    let mut builder = Builder::new(at, engine, notes);
+    let said = builder.judge(line.len(), &in_order(tokens.iter().filter_map(whole)));
+    let replaced: Vec<Span> = said.iter().map(|(span, _)| *span).collect();
+    unmeasure(&mut tokens, &replaced, at);
+    builder.strays = unreplaced_strays(line, at, engine, &replaced);
+    builder.drop_spoken_strays(&tokens);
+    builder.read(tokens, said, &replaced);
+    builder.read_clause();
+    builder.take_unused(usize::MAX);
+    builder.close(Break::None);
+    builder.pieces
+}
+
+/// Ends each token at its last visible character.
+fn seen<'a>(line: &str, tokens: Vec<Token<'a>>, format: &TokenFormat) -> Vec<Seen<'a>> {
+    let said = readings(&tokens, format);
+    let end = |span: Span| {
+        let text = line.get(span.start..span.end).unwrap_or_default();
+        span.start + text.trim_end_matches(is_invisible).len()
+    };
+    let tokens = tokens.into_iter().zip(said);
+    let seen = |(token, said): (Token<'a>, _)| {
+        let end = end(token.span);
+        (token, end, said)
+    };
+    tokens.map(seen).collect()
+}
+
+/// Reads a unit by itself when a note replaces its amount.
+fn unmeasure(tokens: &mut [Seen<'_>], replaced: &[Span], at: usize) {
+    let mut gone = false;
+    for (token, end, said) in tokens {
+        if let (true, TokenKind::Unit { word, .. }) = (gone, &token.kind) {
+            let alone = (!word.is_empty()).then(|| Reading::Written(word.clone()));
+            *said = alone.into_iter().collect();
+        }
+        let span = Span::new(at + token.span.start, at + *end);
+        gone = matches!(token.kind, TokenKind::Value(_)) && within(replaced, span);
+    }
+}
+
+/// The stray characters of a line that no note replaces.
+fn unreplaced_strays(
+    line: &str,
+    at: usize,
+    engine: &Phonemizer,
+    replaced: &[Span],
+) -> VecDeque<Span> {
+    let strays = strays(line, engine.format()).into_iter();
+    let shifted = strays.map(|span| Span::new(at + span.start, at + span.end));
+    shifted.flat_map(|span| uncovered(replaced, span)).collect()
+}
+
+/// The parts of `span` outside the sorted, disjoint `replaced` spans.
+fn uncovered(replaced: &[Span], span: Span) -> Vec<Span> {
+    let first = replaced.partition_point(|note| note.end <= span.start);
+    let later = replaced.get(first..).unwrap_or_default().iter();
+    let mut rest = span;
+    let mut parts = Vec::new();
+    for note in later.take_while(|note| note.start < span.end) {
+        parts.push(Span::new(rest.start, note.start));
+        rest.start = note.end;
+    }
+    parts.push(rest);
+    parts.retain(|part| part.start < part.end);
+    parts
+}
+
+fn within(replaced: &[Span], span: Span) -> bool {
+    let after = replaced.partition_point(|note| note.start <= span.start);
+    let before = after.checked_sub(1).and_then(|last| replaced.get(last));
+    before.is_some_and(|note| span.end <= note.end)
+}
+
+/// The bytes of a token that a note may not cut, if it has any.
+fn whole((token, end, said): &Seen<'_>) -> Option<Span> {
+    let unread = matches!(token.kind, TokenKind::Unread);
+    let whole = (unread || !said.is_empty()).then_some(token.span);
+    let text = whole.or_else(|| token.word().map(|(_, span)| span));
+    text.map(|text| Span::new(text.start, *end))
+}
+
+/// `spans` in the order written. A currency sign moves past its minus and
+/// amount only, so each span has few to pass.
+fn in_order(spans: impl Iterator<Item = Span>) -> Vec<Span> {
+    let mut out: Vec<Span> = Vec::new();
+    for span in spans {
+        let later = out.iter().rev().take_while(|o| o.start > span.start);
+        let at = out.len() - later.count();
+        out.insert(at, span);
+    }
+    out
+}
+
+/// Whether an end of `span` falls inside one of `wholes` of the line at `at`.
+fn cuts(wholes: &[Span], at: usize, span: Span) -> bool {
+    let inside = |edge: usize| {
+        let next = wholes.get(wholes.partition_point(|whole| whole.end <= edge));
+        next.is_some_and(|whole| whole.start < edge)
+    };
+    inside(span.start - at) || inside(span.end - at)
+}
+
+fn move_before(from: &mut VecDeque<Span>, before: usize, to: &mut Vec<Span>) {
+    let count = from.partition_point(|span| span.start < before);
+    to.extend(from.drain(..count));
+}
+
+impl<'e> Builder<'e> {
+    fn new(at: usize, engine: &'e Phonemizer, notes: &'e Notes) -> Self {
+        Self {
+            engine,
+            notes,
+            at,
+            strays: VecDeque::new(),
+            ignored: VecDeque::new(),
+            words: Vec::new(),
+            clause: Vec::new(),
+            covered: Vec::new(),
+            unread_last: false,
+            unused: Unused::default(),
+            pieces: Vec::new(),
+        }
+    }
+
+    /// Splits the replacing notes of the line into those that apply, which are
+    /// returned, and those to report as ignored.
+    fn judge(&mut self, len: usize, wholes: &[Span]) -> Vec<Said> {
+        let mut said = Vec::new();
+        let line = Span::new(self.at, self.at + len);
+        for (span, note) in self.notes.replacing(line) {
+            let cut = cuts(wholes, self.at, span);
+            let say = (!cut).then(|| self.engine.replacement(note));
+            match say.flatten() {
+                Some(say) => said.push((span, say)),
+                None => self.ignored.push_back(span),
+            }
+        }
+        said
+    }
+
+    /// Takes the tokens in order, with each replacing note at its place.
+    fn read(&mut self, tokens: Vec<Seen<'_>>, said: Vec<Said>, replaced: &[Span]) {
+        let mut pending = said.into_iter().peekable();
+        for (token, end, said) in tokens {
+            let whole = (!said.is_empty()).then_some(token.span.start);
+            let start = whole.unwrap_or_else(|| token.start());
+            let seen = self.shift(Span::new(start, end));
+            while let Some((span, say)) = pending.next_if(|(s, _)| s.start <= seen.start) {
+                self.replace(span, say);
+            }
+            self.take((token, end, said), seen, replaced);
+        }
+        pending.for_each(|(span, say)| self.replace(span, say));
+    }
+
+    fn take(&mut self, (token, _, said): Seen<'_>, seen: Span, replaced: &[Span]) {
+        match (within(replaced, seen), said.is_empty()) {
+            (true, true) => self.cover(token),
+            (true, false) if matches!(token.kind, TokenKind::Ordinal { .. }) => {}
+            (true, false) => self.cover(token),
+            (false, true) => self.token(token, seen),
+            (false, false) => self.utter(said, self.shift(token.span), seen),
+        }
+    }
+
+    /// Keeps the words of a token until its clause ends. A phrase break goes on
+    /// the last one.
+    fn utter(&mut self, said: Vec<Reading>, span: Span, seen: Span) {
+        let note = self.notes.covering(seen);
+        let last = said.len().saturating_sub(1);
+        for (at, reading) in said.into_iter().enumerate() {
+            let note = note.filter(|n| at == last || **n != Note::PhraseBreak);
+            let held = self.held(reading, note);
+            self.clause.extend(held.map(|held| (held, span)));
+        }
+        self.unread_last = false;
+    }
+
+    fn held(&self, reading: Reading, note: Option<&'e Note>) -> Option<Held<'e>> {
+        let spoken = |text: &str| self.engine.format().spoken(text);
+        match reading {
+            Reading::Word(text) => Some(Held::Number(spoken(&text), note)),
+            Reading::Written(text) => Some(Held::Written(spoken(&text), note)),
+            Reading::Sounds(ipa) => {
+                let parts = self.engine.exact(&ipa);
+                parts.map(|parts| Held::Sounds(parts, note))
+            }
+            _ => None,
+        }
+    }
+
+    /// Takes the digits and signs that are read in words off the unread ones.
+    fn drop_spoken_strays(&mut self, tokens: &[Seen<'_>]) {
+        let spoken = tokens.iter().filter(|(_, _, said)| !said.is_empty());
+        let spans = in_order(spoken.map(|(token, ..)| self.shift(token.span)));
+        let strays = mem::take(&mut self.strays).into_iter();
+        self.strays = strays.flat_map(|span| uncovered(&spans, span)).collect();
+    }
+
+    fn replace(&mut self, span: Span, say: Say) {
+        self.unread_last = false;
+        self.clause.push((Held::Said(say), span));
+    }
+
+    fn cover(&mut self, token: Token<'_>) {
+        if let Some((text, _)) = token.word() {
+            self.covered.push(self.engine.format().spoken(text));
+        }
+    }
+
+    fn token(&mut self, token: Token<'_>, seen: Span) {
+        if let Some((text, span)) = token.word() {
+            return self.hold(text, self.shift(span), seen);
+        }
+        let span = self.shift(token.span);
+        match token.kind {
+            TokenKind::Unread => {
+                self.unread_last = true;
+                self.unused.skipped.push(span);
+            }
+            TokenKind::Boundary(brk) => self.boundary(brk, span.start),
+            _ => {}
+        }
+    }
+
+    /// Keeps a word until its clause ends.
+    fn hold(&mut self, text: &str, span: Span, seen: Span) {
+        let spoken = self.engine.format().spoken(text);
+        let note = self.notes.covering(seen);
+        self.clause.push((Held::Written(spoken, note), span));
+        self.unread_last = false;
+    }
+
+    fn boundary(&mut self, brk: Break, at: usize) {
+        self.read_clause();
+        self.take_unused(at);
+        self.close(brk);
+    }
+
+    /// Reads the held words, now that the whole clause is known.
+    fn read_clause(&mut self) {
+        let clause = mem::take(&mut self.clause);
+        let acronyms = self.allows_acronyms(&clause);
+        let ends = !mem::take(&mut self.unread_last);
+        let last = clause.len().saturating_sub(1);
+        for (at, (held, span)) in clause.into_iter().enumerate() {
+            let word = self.word(held, span, ends && at == last, acronyms);
+            self.words.push(word);
+        }
+    }
+
+    /// Replaced words count as written text of their clause.
+    fn allows_acronyms(&mut self, clause: &[(Held<'_>, Span)]) -> bool {
+        let covered = mem::take(&mut self.covered);
+        let written = clause.iter().filter_map(|(held, _)| match held {
+            Held::Written(text, _) => Some(text),
+            Held::Number(..) | Held::Sounds(..) | Held::Said(_) => None,
+        });
+        let words: Vec<&str> = written.chain(&covered).map(String::as_str).collect();
+        self.engine.allows_acronyms(&words)
+    }
+
+    fn word(&self, held: Held<'_>, span: Span, ends_clause: bool, acronyms: bool) -> Word {
+        match held {
+            Held::Said(say) => part::of(span, self.engine.say(&say, ends_clause)),
+            Held::Sounds(parts, note) => flagged(part::of(span, parts), note),
+            Held::Number(text, note) => {
+                flagged(numbered(self.engine, &text, span, ends_clause), note)
+            }
+            Held::Written(text, note) => {
+                let token = Written::new(&text, span, ends_clause, acronyms);
+                noted(self.engine, token, note)
+            }
+        }
+    }
+
+    fn shift(&self, span: Span) -> Span {
+        Span::new(self.at + span.start, self.at + span.end)
+    }
+
+    /// Gives the open piece the unused input that starts before `before`.
+    fn take_unused(&mut self, before: usize) {
+        move_before(&mut self.strays, before, &mut self.unused.skipped);
+        move_before(&mut self.ignored, before, &mut self.unused.ignored_notes);
+    }
+
+    fn close(&mut self, brk: Break) {
+        self.unused.skipped.sort_by_key(|span| span.start);
+        self.pieces.push(Piece {
+            words: mem::take(&mut self.words),
+            brk,
+            unused: mem::take(&mut self.unused),
+        });
+    }
+}
+
+/// Groups pieces into sentences. The last one needs no closing mark. A
+/// sentence without words is kept only for its unused input.
+pub(crate) fn assemble<P: Into<Piece>>(pieces: impl IntoIterator<Item = P>) -> Vec<Sentence> {
+    let mut sentences = Vec::new();
+    let mut open = empty();
+    for piece in pieces.into_iter().map(Into::into) {
+        let ends = ends_sentence(piece.brk);
+        add(&mut open, piece);
+        if ends {
+            sentences.push(mem::replace(&mut open, empty()));
+        }
+    }
+    sentences.push(open);
+    sentences.retain(holds_anything);
+    sentences
+}
+
+fn holds_anything(sentence: &Sentence) -> bool {
+    let unused = !sentence.skipped.is_empty() || !sentence.ignored_notes.is_empty();
+    !sentence.clauses.is_empty() || unused
+}
+
+fn ends_sentence(brk: Break) -> bool {
+    matches!(brk, Break::FullStop | Break::Question | Break::Exclamation)
+}
+
+fn empty() -> Sentence {
+    Sentence {
+        clauses: Vec::new(),
+        skipped: Vec::new(),
+        ignored_notes: Vec::new(),
+    }
+}
+
+fn add(sentence: &mut Sentence, piece: Piece) {
+    sentence.skipped.extend(piece.unused.skipped);
+    sentence.ignored_notes.extend(piece.unused.ignored_notes);
+    if !piece.words.is_empty() {
+        sentence.clauses.push(Clause {
+            words: piece.words,
+            brk: piece.brk,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Part, Phoneme};
+
+    fn word(symbol: &str) -> Word {
+        let phonemes = vec![Phoneme {
+            symbol: symbol.to_string(),
+            stress: None,
+        }];
+        Word {
+            span: Span::new(0, 0),
+            parts: vec![Part { phonemes }],
+            phrase_break: false,
+            emphasis: false,
+        }
+    }
+
+    fn texts(sentences: &[Sentence]) -> Vec<String> {
+        sentences.iter().map(Sentence::text).collect()
+    }
+
+    #[test]
+    fn suffixes_and_sentence_ends() {
+        let s = assemble([
+            (vec![word("a")], Break::Colon),
+            (vec![word("b")], Break::Ellipsis),
+            (vec![word("t")], Break::None),
+        ]);
+        assert_eq!(texts(&s), ["a.bt."]);
+    }
+
+    #[test]
+    fn an_empty_clause_still_closes_the_sentence() {
+        let s = assemble([
+            (vec![word("a")], Break::Comma),
+            (vec![], Break::FullStop),
+            (vec![word("b")], Break::None),
+        ]);
+        assert_eq!(texts(&s), ["a,", "b."]);
+    }
+
+    #[test]
+    fn question_and_exclamation_close_a_sentence_and_empty_ones_are_dropped() {
+        let s = assemble([
+            (vec![word("a")], Break::Question),
+            (vec![], Break::Question),
+            (vec![word("b")], Break::Exclamation),
+            (vec![], Break::None),
+        ]);
+        assert_eq!(texts(&s), ["a?", "b!"]);
+    }
+}

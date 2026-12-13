@@ -83,7 +83,7 @@ jobs:
           )
           commits=$(gh api graphql --paginate -f query="$query" -f owner="${REPO%/*}" -f name="${REPO#*/}" -F number="$PR" \
             | jq -s 'map(.data.repository.pullRequest.commits.nodes[].commit)')
-          # A push between the two reads would post the result of other commits on head_sha.
+          # A force-push between the two reads would post the result of other commits on head_sha.
           if ! jq -e --arg sha "$head_sha" 'any(.oid == $sha)' <<<"$commits" >/dev/null; then
             echo "::error::The head moved while the commits were read. Post no status."
             exit 1
@@ -105,10 +105,15 @@ jobs:
             <<<"$commits")
 
           # Commit emails can be forged, so each human who opened a PR with this head must agree too.
-          open_pulls=$(gh api --paginate "repos/${REPO}/pulls?state=open&base=main&per_page=100" | jq -s 'add // []')
-          # On stdin, not --argjson: a long PR body can exceed the size limit of one argument.
-          openers=$(printf '%s\n' "$pull" "$open_pulls" | jq -rs --arg sha "$head_sha" \
-            '[.[0]] + (.[1] | map(select(.head.sha == $sha))) | .[] | .user | "\(.type) \(.id) \(.login)"')
+          list_openers() {
+            local open_pulls
+            open_pulls=$(gh api --paginate "repos/${REPO}/pulls?state=open&base=main&per_page=100" | jq -s 'add // []')
+            # On stdin, not --argjson: a long PR body can exceed the size limit of one argument.
+            printf '%s\n' "$pull" "$open_pulls" | jq -rs --arg sha "$head_sha" \
+              '[.[0]] + (.[1] | map(select(.head.sha == $sha))) | .[] | .user | "\(.type) \(.id) \(.login)"' \
+              | sort -u
+          }
+          openers=$(list_openers)
           bot_openers=" "
           while read -r type id login; do
             if [[ "$type" == Bot ]]; then
@@ -123,9 +128,8 @@ jobs:
           # All comments on this PR, slurped into one array (pagination prints one array per page).
           comments=$(gh api --paginate "repos/${REPO}/issues/${PR}/comments" | jq -s 'add // []')
 
-          # "<user id> <comment url>" for each comment whose whole body is the sentence, so that quoting
-          # it in a reply does not agree. One leading ">" is allowed: people paste the quoted line
-          # from CONTRIBUTING.md.
+          # "<user id> <comment url>" for each comment whose whole body is the sentence, optionally after
+          # one ">", as pasted from CONTRIBUTING.md. The sentence inside a longer reply does not count.
           mapfile -t agreed_here < <(jq -r --arg s "$SENTENCE" \
             '.[] | select(.body // "" | sub("^\\s+"; "") | sub("\\s+$"; "") | sub("^>[ \\t]*"; "") == $s)
                  | "\(.user.id) \(.html_url)"' <<<"$comments")
@@ -225,3 +229,7 @@ jobs:
           fi
 
           post_status "$state" "$description"
+          # A PR opened with this head during the run may have had its failure overwritten just now.
+          if [[ "$state" == success && $(list_openers) != "$openers" ]]; then
+            post_status failure "The pull requests with this commit changed. Post the agreement sentence again."
+          fi

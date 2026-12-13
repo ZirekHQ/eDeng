@@ -170,6 +170,7 @@ fn ordinals_add_em_or_yem_to_the_last_word() -> Outcome {
         ("21em", "bîst û yekem"),
         ("100em", "sedem"),
         ("3emîn", "sêyemîn"),
+        ("3em-baz", "sêyem baz"),
     ])
 }
 

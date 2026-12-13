@@ -426,6 +426,7 @@ mod tests {
             ("3qe\u{301}", "ord:3:qé:qe\u{301}"),
             ("123456789qa", "ord:123456789:qa:qa"),
             ("3qa, ab", "ord:3:qa:qa Comma w:ab"),
+            ("3qa-ab", "ord:3:qa:qa w:ab"),
             ("1.5.3qa", "1|5 ord:3:qa:qa"),
         ])
     }
@@ -435,7 +436,7 @@ mod tests {
         assert_read(&[
             ("1234567890qa", "1234567890 w:qa"),
             ("3qaxx", "3 w:qaxx"),
-            ("3qa-ab", "3 w:qa-ab"),
+            ("3qaxx-ab", "3 w:qaxx-ab"),
             ("3--qa", "3 w:qa"),
             ("3 qa", "3 w:qa"),
             ("3QA", "3 w:QA"),

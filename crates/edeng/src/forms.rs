@@ -21,8 +21,8 @@ pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value,
 }
 
 /// The ordinal at the start of `text`: its value, the suffix as written and its
-/// bytes. `word` measures the word at the start of a text, which must be a
-/// suffix of the pack.
+/// bytes. `word` measures the word at the start of a text. Its part before the
+/// first hyphen must be a suffix of the pack.
 pub(crate) fn ordinal<'a>(
     data: &NumberData,
     text: &'a str,
@@ -30,7 +30,7 @@ pub(crate) fn ordinal<'a>(
 ) -> Option<(Value, &'a str, usize)> {
     let (digits, rest) = text.split_at_checked(digits_len(text))?;
     let rest = rest.strip_prefix('-').unwrap_or(rest);
-    let written = rest.get(..word(rest))?;
+    let written = rest.get(..word(rest))?.split('-').next()?;
     let mut suffixes = data.ordinals.iter();
     let suffix = suffixes.find(|suffix| suffix.nfc().eq(written.nfc()))?;
     let value = ordinal_value(digits, suffix)?;

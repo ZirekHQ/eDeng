@@ -59,6 +59,16 @@ fn load_pack(pack: &str, words: &[u8]) -> Result<Phonemizer, LoadError> {
     Phonemizer::from_pack(&Pack::new(&files))
 }
 
+#[test]
+fn a_declared_data_file_the_engine_does_not_read_is_refused() {
+    let pack = PACK.replace("file = \"words.tsv\"", "file = \"word.tsv\"");
+    let files: [(&str, &[u8]); 2] = [("language.toml", pack.as_bytes()), ("word.tsv", b"")];
+    let error = Phonemizer::from_pack(&Pack::new(&files)).err();
+    let error = error.map(|e| (e.file, e.line, e.message));
+    let message = "`word.tsv` is not a data file the engine reads".to_string();
+    assert_eq!(error, Some(("language.toml".to_string(), 39, message)));
+}
+
 /// The symbol for which `synthetic` refuses a list of an engine that also has
 /// `p`.
 fn refused(rows: &str) -> Result<Option<String>, Box<dyn Error>> {

@@ -1,10 +1,19 @@
 # Intentional differences
 
-Rows of `parity_words.tsv` that eDeng reads differently on purpose. `stress.rs` skips them by name.
+Inputs that eDeng reads differently from the old crate on purpose. The first table lists rows of `parity_words.tsv`, which `stress.rs` skips by name.
 
 | Rows | eDeng | Recorded output | Reason |
 | --- | --- | --- | --- |
 | `ba\u{ad}ran`, `ba\u{200c}ran` | one word: `barˈan` | two words: `bˈa rˈan` | eDeng ignores soft hyphens and zero width non-joiners. |
+
+## Text
+
+The recorded rows do not hold these inputs.
+
+| Input | eDeng | Old crate | Reason |
+| --- | --- | --- | --- |
+| `roj?Ew` | two words: `rˈoʒ eʊ.` | one word | A `?` between two letters stays inside the word. The capital after a small letter then splits it. |
+| `Dr . Azad`, `Dr .. Azad` | two sentences: `doktˈor.`, `azˈad.` | one sentence | A full stop after a space is not part of the title. |
 
 ## Caller word lists
 

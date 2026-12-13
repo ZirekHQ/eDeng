@@ -6,7 +6,7 @@ Inputs that eDeng reads differently from the old crate on purpose. The first tab
 | --- | --- | --- | --- |
 | `ba\u{ad}ran`, `ba\u{200c}ran` | one word: `barˈan` | two words: `bˈa rˈan` | eDeng ignores soft hyphens and zero width non-joiners. |
 
-## Text
+## Other inputs
 
 The recorded rows do not hold these inputs.
 

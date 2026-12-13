@@ -52,6 +52,18 @@ examples = [["b", "b"]]
 
 type Outcome = Result<(), Box<dyn Error>>;
 
+#[test]
+fn a_suffix_that_holds_a_mark_is_refused() {
+    let pack = PACK.replace(r#""ba", "ab""#, r#""ba", "a'b""#);
+    let error = Phonemizer::from_toml_named("language.toml", &pack)
+        .err()
+        .map(|error| error.to_string());
+    assert_eq!(
+        error.as_deref(),
+        Some("language.toml:30: the ordinal suffix `a'b` needs letters only")
+    );
+}
+
 fn read(text: &str, note: Option<(usize, usize)>) -> Result<Phonemization, Box<dyn Error>> {
     let engine = Phonemizer::from_toml_named("language.toml", PACK)?;
     let mut input = Input::text(text);

@@ -268,7 +268,23 @@ impl Checker<'_, '_> {
     }
 
     fn ordinal(&self, ordinal: &Ordinal) -> Result<(), LoadError> {
-        self.all_exact(&[(&ordinal.plain, 2, "plain"), (&ordinal.formal, 2, "formal")])
+        self.all_exact(&[(&ordinal.plain, 2, "plain"), (&ordinal.formal, 2, "formal")])?;
+        let mut suffixes = ordinal.plain.get_ref().iter();
+        suffixes
+            .by_ref()
+            .chain(ordinal.formal.get_ref())
+            .try_for_each(|suffix| self.letters_only(suffix))
+    }
+
+    /// The reader ends an ordinal suffix at the first mark.
+    fn letters_only(&self, suffix: &Spanned<String>) -> Result<(), LoadError> {
+        let letter = |c| is_letter(c) || is_combining_mark(c);
+        let text = suffix.get_ref();
+        if text.chars().all(letter) {
+            return Ok(());
+        }
+        let message = format!("the ordinal suffix `{text}` needs letters only");
+        Err(self.source.reject(suffix, message))
     }
 
     fn all_filled(&self, values: &[(&Spanned<String>, &str)]) -> Result<(), LoadError> {

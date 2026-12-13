@@ -1,0 +1,145 @@
+use crate::expand::listen;
+use crate::fold::fold;
+use crate::letters::Applied;
+use crate::load::format::Manifest;
+use crate::load::Lines;
+use crate::part::parts;
+use crate::spoken::texts;
+use crate::Phonemizer;
+
+const LETTERS: &str = "letters";
+
+/// One pass rule that fired.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct TraceStep {
+    /// Name of the pass.
+    pub pass: String,
+    /// Pack file that holds the rule.
+    pub file: String,
+    /// Line of the rule, counted from 1.
+    pub line: usize,
+    /// Letters the rule read, folded as the passes read them.
+    pub input: String,
+    /// IPA the rule wrote, which is empty for a silent rule.
+    pub output: String,
+}
+
+/// Where the pass rules of a pack stand.
+#[derive(Debug)]
+pub(crate) struct Origin {
+    file: String,
+    /// Line of each rule, in file order.
+    lines: Vec<usize>,
+}
+
+impl Origin {
+    pub(crate) fn new(file: &str, source: &str, manifest: &Manifest) -> Self {
+        let lines = Lines::new(source);
+        let rules = manifest.passes.first().map(|pass| pass.rules.iter());
+        let rules = rules.into_iter().flatten();
+        Self {
+            file: file.to_string(),
+            lines: rules.map(|rule| lines.of(rule.span().start)).collect(),
+        }
+    }
+
+    fn step(&self, word: &str, applied: Applied) -> TraceStep {
+        let sounds = applied.phonemes.into_iter();
+        TraceStep {
+            pass: LETTERS.to_string(),
+            file: self.file.clone(),
+            line: self.lines.get(applied.rule).copied().unwrap_or_default(),
+            input: word.get(applied.at).unwrap_or_default().to_string(),
+            output: sounds.map(|phoneme| phoneme.symbol).collect(),
+        }
+    }
+}
+
+impl Phonemizer {
+    /// The pass rules that read the words of `text`, word by word, in the
+    /// order they fire. Words are cut as [`Phonemizer::phonemize`] cuts them.
+    ///
+    /// It covers pass rules only: word lists, spelling, acronyms, notes and
+    /// stress are left out, so a word that one of them reads can sound
+    /// different in [`Phonemizer::phonemize`].
+    pub fn trace(&self, text: &str) -> Vec<TraceStep> {
+        let format = self.format();
+        let lines = text.split_inclusive('\n');
+        let words = lines.flat_map(|line| texts(&listen(line, format), format));
+        words.flat_map(|word| self.trace_word(&word)).collect()
+    }
+
+    fn trace_word(&self, word: &str) -> Vec<TraceStep> {
+        let spoken = self.format().spoken(word);
+        let pieces = parts(&spoken, self.format().camel_split).into_iter();
+        let pieces = pieces.flatten();
+        pieces.flat_map(|piece| self.trace_piece(piece)).collect()
+    }
+
+    fn trace_piece(&self, piece: &str) -> Vec<TraceStep> {
+        let Some(pass) = self.letters() else {
+            return Vec::new();
+        };
+        let word = fold(piece, self.format().fold_table());
+        let applied = self.apply_folded(&word).into_iter();
+        applied.map(|one| pass.origin.step(&word, one)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    use crate::Phonemizer;
+
+    const PACK: &str = r#"
+schema = 1
+min_engine = "0.1.0"
+language = "toy"
+inventory_version = 1
+licence = "GPL-3.0-or-later"
+source = "test"
+
+[inventory]
+vowels = ["a"]
+consonants = ["t"]
+
+[[pass]]
+type = "letters"
+
+[[pass.rule]]
+match = "t"
+sounds = "t"
+examples = [["t", "t"]]
+
+[[pass.rule]]
+match = "a"
+sounds = "a"
+examples = [["a", "a"]]
+
+[[pass.rule]]
+match = "h"
+sounds = ""
+examples = [["ha", "a"]]
+"#;
+
+    fn header(rule: usize) -> Option<usize> {
+        let lines = PACK.lines().zip(1..);
+        let mut headers = lines.filter(|(line, _)| *line == "[[pass.rule]]");
+        headers.nth(rule).map(|(_, number)| number)
+    }
+
+    #[test]
+    fn each_step_names_its_rule_and_the_folded_text() -> Result<(), Box<dyn Error>> {
+        let engine = Phonemizer::from_toml_named("toy.toml", PACK)?;
+        let steps = engine.trace("Ta-x\u{ad}h");
+        let found = steps.iter().map(|s| (s.line, &*s.input, &*s.output));
+        let lines = [header(0), header(1), header(2)];
+        let [t, a, h] = lines.map(Option::unwrap_or_default);
+        let wanted = [(t, "t", "t"), (a, "a", "a"), (h, "h", "")];
+        assert_eq!(found.collect::<Vec<_>>(), wanted);
+        assert!(steps.iter().all(|s| s.file == "toy.toml"));
+        Ok(())
+    }
+}

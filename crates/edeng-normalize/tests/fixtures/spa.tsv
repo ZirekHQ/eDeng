@@ -1,0 +1,34 @@
+input	type	fields	spoken
+7	cardinal	integer=7	siete
+1 casa	cardinal	integer=1 gender=feminine	una
+-12	cardinal	negative=true integer=12	menos doce
+1.º	ordinal	value=1 form=º gender=masculine	primero
+2.ª	ordinal	value=2 form=ª gender=feminine	segunda
+3.er	ordinal	value=3 form=er gender=masculine	tercer
+28/10/2026	date	day=28 month=10 year=2026	veintiocho de octubre de dos mil veintiséis
+2/3/2026	date	day=2 month=3 year=2026	dos de marzo de dos mil veintiséis
+5 de mayo	date	day=5 month=5	cinco de mayo
+3:30 p. m.	clock	hour=3 minute=30 period=pm	las tres y media de la tarde
+9:05 a. m.	clock	hour=9 minute=5 period=am	las nueve y cinco de la mañana
+12:10:15	clock	hour=12 minute=10 second=15	las doce, diez minutos y quince segundos
+1999	year	value=1999	mil novecientos noventa y nueve
+2005	year	value=2005	dos mil cinco
+1492	year	value=1492	mil cuatrocientos noventa y dos
+1/2	fraction	numerator=1 denominator=2	un medio
+3/4	fraction	numerator=3 denominator=4	tres cuartos
+2/3	fraction	numerator=2 denominator=3	dos tercios
+5-10	range	from=5 to=10	de cinco a diez
+1,5-2	range	from=1.5 to=2	de uno coma cinco a dos
+20-30	range	from=20 to=30	de veinte a treinta
+Dr.	abbreviation	text=Dr.	doctor
+Sra.	abbreviation	text=Sra.	señora
+etc.	abbreviation	text=etc.	etcétera
+5,25 €	money	currency=EUR integer=5 fraction=25	cinco euros con veinticinco céntimos
+$1	money	currency=USD integer=1	un dólar
+£20	money	currency=GBP integer=20	veinte libras
+1 libra	unit	integer=1 unit=lb	una libra
+5 km	unit	integer=5 unit=km	cinco kilómetros
+2,5 cm	unit	integer=2 fraction=5 unit=cm	dos coma cinco centímetros
+&	symbol	symbol=&	y
+%	symbol	symbol=%	por ciento
+@	symbol	symbol=@	arroba

@@ -6,7 +6,7 @@ eDeng turns text into phonemes for speech engines. Language rules live in plain 
 
 ## Status
 
-Scaffold only. There is no phonemiser yet.
+Early development. The engine (`edeng`) and number reading (`edeng-normalize`) work, but there is no language pack yet. The Kurmanji pack comes next.
 
 ## Plan
 

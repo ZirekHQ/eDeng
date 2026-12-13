@@ -11,7 +11,7 @@ reviews:
         - Flag docs drift: when behaviour, crate names, features, flags or commands change, README.md, CHANGELOG.md, AGENTS.md and doc comments must change in the same PR.
         - Keep comments concise: state the root cause and a targeted fix. Skip style nitpicks.
 
-    - path: "src/**"
+    - path: "crates/**"
       instructions: |
         - The library is forbid(unsafe_code).
         - Treat language data files as untrusted input: validate every field and report the file and line on error.

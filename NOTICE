@@ -7,6 +7,13 @@ that eDeng copies or converts from them.
   Copyright the eSpeak NG authors, and Jonathan Duddington for the original eSpeak.
   Language rules, dictionaries and phoneme data that eDeng converts come from this project.
 - espeak-ng-rs (https://github.com/eugenehp/espeak-ng-rs), Rust port of eSpeak NG.
-  Copyright Eugene Hauptmann. The ZirekHQ/espeak-ng-oxide repository derives from it, and eDeng
-  starts from that repository's history. Its repository carries no licence file, so any code
-  taken from it stays under the eSpeak NG licence above.
+  Copyright Eugene Hauptmann. The ZirekHQ/espeak-ng-oxide repository derives from it. This
+  repository holds none of the Git history of `espeak-ng-rs` or `espeak-ng-oxide`. Any code or
+  data converted from these projects keeps its notice. `espeak-ng-rs` declares GPL-3.0-or-later
+  in its `Cargo.toml` and README. It has no separate licence file.
+- dengjen (https://github.com/ZirekHQ/dengjen), GPL-3.0-or-later.
+  The parity, golden and divergence tables in `crates/edeng-kmr/tests/` come from its
+  `kurmanji-phonemizer` crate or record what that crate says.
+
+An additional permission under GPL section 7 for App Store distribution is planned. It is not
+granted yet. It will not cover eSpeak-derived material.

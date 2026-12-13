@@ -1,26 +1,25 @@
 [workspace]
-members = ["."]
+members = ["crates/*"]
 resolver = "2"
 
 [workspace.package]
-version = "0.0.0"
-
-[package]
-name = "edeng"
-version.workspace = true
+version = "0.1.0-alpha.1"
 edition = "2021"
 rust-version = "1.85"
-description = "Text to phonemes for speech engines, with language rules in plain data files"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/ZirekHQ/eDeng"
 homepage = "https://zirekhq.github.io/"
-publish = false
+readme = "README.md"
 
-[lints.rust]
+[workspace.dependencies]
+edeng = { version = "=0.1.0-alpha.1", path = "crates/edeng" }
+edeng-normalize = { version = "=0.1.0-alpha.1", path = "crates/edeng-normalize" }
+
+[workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"

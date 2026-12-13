@@ -1,0 +1,386 @@
+schema = 1
+min_engine = "0.1.0"
+language = "kmr"
+inventory_version = 1
+licence = "GPL-3.0-or-later"
+source = "written for eDeng from the recorded output of the dengjen Kurmanji tests"
+
+[inventory]
+vowels = ["a", "ɛ", "e", "ɪ", "i", "o", "ʊ", "u", "y", "ɵ", "eʊ", "eɪ", "ɪː"]
+consonants = ["b", "d", "dʒ", "tʃ", "f", "ɡ", "ɟ", "h", "ʒ", "k", "c", "l", "m", "n", "p", "pʰ", "q", "r", "ɾ", "s", "ʃ", "t", "v", "w", "xw", "x", "j", "z"]
+
+[fold]
+alphabet = "abcçdeêfghiîjklmnopqrsştuûvwxyzöü"
+map = { "ı" = "i", "ł" = "l", "ø" = "o", "’" = "'" }
+
+[classes]
+V = ["a", "e", "ê", "i", "î", "o", "u", "û", "ö", "ü"]
+
+[tokens]
+joiners = "-'’"
+comma = ",;"
+colon = ":"
+question = "?"
+exclamation = "!"
+full_stop = "."
+ellipsis = ["…", "..."]
+dashes = "–—⸺⸻︱︲"
+brackets = "()[]{}<>\"'`«»《》—―‖‗‘’‚‛“”„‟"
+minus = "−"
+hyphen_minus = "-"
+minus_after = "([,;:\"“"
+lowercase_continues = true
+camel_split = true
+
+[numbers.format]
+group = "."
+decimal = ","
+
+[numbers.words]
+units = ["sifir", "yek", "du", "sê", "çar", "pênc", "şeş", "heft", "heşt", "neh", "deh", "yazde", "diwanzde", "sêzde", "çarde", "panzde", "şanzde", "hivdeh", "hijdeh", "nozdeh"]
+tens = ["bîst", "sî", "çil", "pêncî", "şêst", "heftê", "heştê", "nod"]
+hundred = "sed"
+thousand = "hezar"
+million = "milyon"
+and = "û"
+minus = "mînus"
+vowels = "aeêiîouûöü"
+date_linking = ["ê", "yê"]
+
+[numbers.sounds]
+units = ["sˈɪfr", "jˈɛk", "dˈʊ", "sˈe", "dʒˈar", "pˈendʒ", "ʃˈɛʃ", "hˈɛft", "hˈɛjʃt", "nˈɛh"]
+teens = ["dˈɛh", "jazdˈɛ", "danzdˈɛ", "sezdˈɛ", "tʃardˈɛ", "panzdˈɛ", "ʃanzdˈɛ", "hɪvdˈɛh", "hɪʒdˈɛh", "nozdˈɛh"]
+tens = ["bˈɪst", "sˈi", "tʃˈɪl", "pendʒˈi", "ʃˈest", "hɛftˈe", "heʃtˈe", "nˈod"]
+and = "u"
+hundred = "sˈɛd"
+thousand = "hɛzˈar"
+million = "mɪljˈon"
+decimal_word = "bêhnok"
+
+[numbers.calendar]
+months = ["Çile", "Sibat", "Adar", "Nîsan", "Gulan", "Hezîran", "Tîrmeh", "Tebax", "Îlon", "Çirî", "Mijdar", "Kanûn"]
+
+[numbers.clock]
+hour = "saet"
+quarter = "çaryek"
+half = "nîv"
+to = "kêm"
+minute = "deqîqe"
+second = "saniye"
+
+[numbers.ordinal]
+plain = ["em", "yem"]
+formal = ["emîn", "yemîn"]
+
+[numbers.units]
+km = "kîlometre"
+kg = "kîlogram"
+m = "metre"
+cm = "santîmetre"
+TL = "lîre"
+
+[numbers.currencies]
+EUR = { sign = "€", word = "euro" }
+GBP = { sign = "£", word = "sterlîn" }
+TRY = { sign = "₺", word = "lîre" }
+
+[numbers.titles]
+Dr = "doktor"
+Prof = "profesor"
+dr = "doktor"
+prof = "profesor"
+
+[numbers.fixed]
+"%" = "sɛdˈe"
+"$" = "dʊlˈar"
+"/" = "slˈaʃ"
+
+[boundary.context]
+suffixes = ["ên", "an", "ê", "a"]
+min_vowels = 2
+repeat = false
+
+[boundary.stress]
+suffixes = ["ên", "ê", "a"]
+min_vowels = 2
+repeat = true
+
+[[pass]]
+type = "letters"
+
+[[pass.rule]]
+match = "xwe"
+sounds = "xwɵ"
+examples = [["xwe", "xwɵ"]]
+
+[[pass.rule]]
+match = "rr"
+sounds = "r"
+examples = [["pirr", "pɪr"]]
+
+[[pass.rule]]
+match = "ew"
+sounds = "eʊ"
+examples = [["ew", "eʊ"]]
+
+[[pass.rule]]
+match = "ey"
+sounds = "eɪ"
+examples = [["ey", "eɪ"]]
+
+[[pass.rule]]
+match = "a"
+sounds = "a"
+examples = [["dar", "dar"]]
+
+[[pass.rule]]
+match = "b"
+sounds = "b"
+examples = [["baş", "baʃ"]]
+
+[[pass.rule]]
+match = "c"
+sounds = "dʒ"
+examples = [["cih", "dʒɪh"]]
+
+[[pass.rule]]
+match = "ç"
+sounds = "tʃ"
+examples = [["çawa", "tʃawa"]]
+
+[[pass.rule]]
+match = "d"
+sounds = "d"
+examples = [["dar", "dar"]]
+
+[[pass.rule]]
+match = "e"
+sounds = "ɛ"
+examples = [["ez", "ɛz"]]
+
+[[pass.rule]]
+match = "ê"
+sounds = "e"
+examples = [["êş", "eʃ"]]
+
+[[pass.rule]]
+match = "f"
+sounds = "f"
+examples = [["firotin", "fɪɾotɪn"]]
+
+[[pass.rule]]
+match = "g"
+right = [["î", "ê", "iy", "ew", "ey"]]
+scope = "context"
+sounds = "ɟ"
+examples = [["gîha", "ɟiha"]]
+
+[[pass.rule]]
+match = "g"
+sounds = "ɡ"
+examples = [["gul", "ɡʊl"]]
+
+[[pass.rule]]
+match = "h"
+sounds = "h"
+examples = [["hin", "hɪn"]]
+
+[[pass.rule]]
+match = "i"
+sounds = "ɪ"
+examples = [["hin", "hɪn"]]
+
+[[pass.rule]]
+match = "î"
+sounds = "i"
+examples = [["şîn", "ʃin"]]
+
+[[pass.rule]]
+match = "j"
+sounds = "ʒ"
+examples = [["jin", "ʒɪn"]]
+
+[[pass.rule]]
+match = "k"
+right = [["î", "ê", "iy", "ew", "ey"]]
+scope = "context"
+sounds = "c"
+examples = [["kîjan", "ciʒan"]]
+
+[[pass.rule]]
+match = "k"
+sounds = "k"
+examples = [["kar", "kar"]]
+
+[[pass.rule]]
+match = "l"
+sounds = "l"
+examples = [["lê", "le"]]
+
+[[pass.rule]]
+match = "m"
+sounds = "m"
+examples = [["mal", "mal"]]
+
+[[pass.rule]]
+match = "n"
+sounds = "n"
+examples = [["nan", "nan"]]
+
+[[pass.rule]]
+match = "o"
+sounds = "o"
+examples = [["oda", "oda"]]
+
+[[pass.rule]]
+match = "ö"
+sounds = "ɪː"
+examples = [["ö", "ɪː"]]
+
+[[pass.rule]]
+match = "x"
+sounds = "x"
+examples = [["xanî", "xani"]]
+
+[[pass.rule]]
+match = "y"
+sounds = "j"
+examples = [["yek", "jɛk"]]
+
+[[pass.rule]]
+match = "z"
+sounds = "z"
+examples = [["zar", "zar"]]
+
+[[pass.rule]]
+match = "p"
+sounds = "p"
+examples = [["pir", "pɪr"]]
+
+[[pass.rule]]
+match = "q"
+sounds = "q"
+examples = [["qad", "qad"]]
+
+[[pass.rule]]
+match = "r"
+left = ["@V"]
+right = ["@V"]
+scope = "context"
+sounds = "ɾ"
+examples = [["gerim", "ɡɛɾɪm"]]
+
+[[pass.rule]]
+match = "r"
+sounds = "r"
+examples = [["kurd", "kʊrd"]]
+
+[[pass.rule]]
+match = "s"
+sounds = "s"
+examples = [["sed", "sɛd"]]
+
+[[pass.rule]]
+match = "ş"
+sounds = "ʃ"
+examples = [["şev", "ʃɛv"]]
+
+[[pass.rule]]
+match = "t"
+sounds = "t"
+examples = [["tu", "tʊ"]]
+
+[[pass.rule]]
+match = "u"
+sounds = "ʊ"
+examples = [["tu", "tʊ"]]
+
+[[pass.rule]]
+match = "û"
+sounds = "u"
+examples = [["nû", "nu"]]
+
+[[pass.rule]]
+match = "ü"
+sounds = "y"
+examples = [["ü", "y"]]
+
+[[pass.rule]]
+match = "v"
+sounds = "v"
+examples = [["vir", "vɪr"]]
+
+[[pass.rule]]
+match = "w"
+sounds = "w"
+examples = [["war", "war"]]
+
+[[pass]]
+type = "stress"
+strategy = "suffix-final"
+boundary = "stress"
+plural = "an"
+unstressed = ["an", "ên", "ya", "yê", "yan", "yên", "ji", "bi", "re", "di", "de", "kir", "got"]
+unless_final = ["û", "a", "ê", "ez", "te", "wê", "wî", "me", "we", "wan", "tu", "ew", "em", "hûn", "lê"]
+initial = ["nebû", "naxwaze", "nabînim", "nizanim", "nabêjim", "meke", "mexwe", "bike", "bixwe", "bixwînim", "vekirin", "veke", "rabûn", "radibim", "radibe", "hilbijartin", "hildibijêrim", "daketin", "dakeve", "derketin", "derket"]
+
+[[pass.example]]
+word = "yê"
+out = "je"
+rule = "unstressed"
+
+[[pass.example]]
+word = "yana"
+out = "jˌana"
+rule = "listed-suffix"
+
+[[pass.example]]
+word = "gotan"
+out = "ɡotˌan"
+rule = "listed-plural"
+
+[[pass.example]]
+word = "nebû"
+out = "nˈɛbu"
+rule = "initial"
+
+[[pass.example]]
+word = "ziman"
+out = "zɪmˈan"
+rule = "default"
+
+[spelling]
+group = 3
+max_unsplit = 4
+names = { b = ["b", "e"], c = ["dʒ", "e"], "ç" = ["tʃ", "e"], d = ["d", "ɛ"], f = ["f", "e"], g = ["ɡ", "e"], h = ["h", "e"], j = ["ʒ", "e"], k = ["k", "a"], l = ["l", "e"], m = ["m", "e"], n = ["n", "e"], p = ["pʰ"], q = ["q"], r = ["r", "e"], s = ["s", "e"], "ş" = ["ʃ", "e"], t = ["t", "ɛ"], v = ["v", "e"], w = ["w", "e"], x = ["x", "e"], z = ["z", "e"] }
+vowel_names = { a = ["", "a"], e = ["", "ɛ"], "ê" = ["", "e"], i = ["", "ɪ"], "î" = ["", "i"], o = ["", "o"], u = ["", "u"], "û" = ["", "u"], y = ["j", "e"] }
+
+[acronym]
+min = 2
+max = 3
+lowercase_over = 3
+
+[[example]]
+text = "10:10"
+out = "saˈɛt dˈɛh u dˈɛh dˌɛqiqˈɛ."
+
+[[example]]
+text = "28.10.2026"
+out = "bˈist u hˈɛʃte tʃɪɾˈije dˈʊ hɛzˈar u bˈist u ʃˈɛʃ."
+
+[[example]]
+text = "3em"
+out = "sejˈɛm."
+
+[[example]]
+text = "-3,5"
+out = "minˈʊs sˈe u nˈiv."
+
+[[example]]
+text = "0,5 km"
+out = "nˈiv cˌilomɛtrˈɛ."
+
+[[data]]
+file = "words.tsv"
+licence = "GPL-3.0-or-later"
+source = "written for eDeng"

@@ -12,10 +12,23 @@ Rust library that turns text into phonemes for speech engines. Language rules li
 - One TOML file per language. Each rule carries example words that run as tests.
 - Errors name the file and the line.
 
+# Layout
+- `crates/edeng` (engine), `crates/edeng-normalize`, `crates/edeng-testkit`, `crates/edeng-kmr`; repository tasks in `xtask`.
+- MSRV is Rust 1.85.
+
+# Provenance
+These rules apply to all engine code.
+- Do not read `dengjen`'s `kurmanji-phonemizer/src/`. The one exception is its `#[cfg(test)]` blocks.
+- Do not read any eSpeak source, including the ports `espeak-ng-rs` and `espeak-ng-oxide`.
+- Issue text is the public description of the behaviour. The other allowed sources are the design note ([`docs/design.md`](docs/design.md)), public specifications, and test tables in this repository and `dengjen`'s `tests/*.tsv`.
+- From `dengjen`, use only:
+  - the `tests/*.tsv` files;
+  - the `#[cfg(test)]` blocks, extracted with `git -C <dengjen> show origin/main:<file> | awk '/#\[cfg\(test\)\]/{t=1} t'`;
+  - the built crate, run as a black box.
+- Put eSpeak-derived material only in `crates/edeng-kmr/`.
+
 # Verification gates
-- `cargo fmt --all -- --check`
-- `cargo clippy --locked --all-targets -- -D warnings`
-- `cargo test --locked --release --no-fail-fast`
+- `cargo xtask check`: format, lint, test, doctest, `wasm32` build, fuzz target type-check and data audit.
 - Never edit a test to make it pass.
 
 # Docs

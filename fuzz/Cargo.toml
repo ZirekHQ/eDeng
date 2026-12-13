@@ -1,0 +1,23 @@
+[package]
+name = "edeng-fuzz"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+edeng = { path = "../crates/edeng" }
+edeng-kmr = { path = "../crates/edeng-kmr" }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "phonemize"
+path = "fuzz_targets/phonemize.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

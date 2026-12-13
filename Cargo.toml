@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*"]
+members = ["crates/*", "xtask"]
 resolver = "2"
 
 [workspace.package]
@@ -13,7 +13,9 @@ readme = "README.md"
 
 [workspace.dependencies]
 edeng = { version = "=0.1.0-alpha.1", path = "crates/edeng" }
+edeng-kmr = { version = "=0.1.0-alpha.1", path = "crates/edeng-kmr" }
 edeng-normalize = { version = "=0.1.0-alpha.1", path = "crates/edeng-normalize" }
+edeng-testkit = { version = "=0.1.0-alpha.1", path = "crates/edeng-testkit" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

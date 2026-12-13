@@ -1,0 +1,10 @@
+schema = 2
+min_engine = "0.1.0"
+language = "zxx"
+inventory_version = 1
+licence = "GPL-3.0-or-later"
+source = "invented for tests"
+
+[inventory]
+vowels = ["a"]
+consonants = ["b"]

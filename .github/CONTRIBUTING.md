@@ -1,8 +1,30 @@
 # Contributing to eDeng
 
 eDeng turns text into phonemes for speech engines. Language rules live in plain data files, so
-native speakers can improve a language without writing Rust. The project is GPL-3.0-or-later;
-contributions are accepted under the same licence.
+native speakers can improve a language without writing Rust. The project is GPL-3.0-or-later.
+Contributions need the Contributor License Agreement below.
+
+## Contributor License Agreement (required)
+
+Before your first PR is merged, read the [Contributor License Agreement](../CLA.md) and agree to it
+by adding a comment to the PR that holds only this sentence:
+
+> I have read the Zirek Individual Contributor License Agreement, version 1.0, and I agree to it.
+
+The `CLA` check on the PR turns green once every commit author, every committer and the person who
+opened the PR have agreed. You sign once per repository: the check records it, so your later eDeng
+PRs pass without a new comment. If it lists an email instead of your name, that commit's email
+isn't linked to your GitHub account. Amend the commit and push again, or add the email to your
+account and post the agreement comment again to re-run the check.
+
+You keep the copyright in your work. The CLA lets the project change its licence later without
+tracking down every contributor, for example to publish apps that use eDeng in stores whose terms
+conflict with the GPL. eDeng stays GPL-3.0-or-later today, and every release published under that
+licence stays available under it. A Developer Certificate of Origin (DCO) sign-off would not be
+enough: it only confirms that you may submit the work under the current licence.
+
+Material copied or converted from third parties keeps its own licence, and the agreement does not
+let the project relicense it.
 
 ## Set up
 
@@ -10,18 +32,190 @@ contributions are accepted under the same licence.
     cd eDeng
     cargo build --release
 
+`rust-toolchain.toml` installs `clippy`, `rustfmt` and the `wasm32-unknown-unknown` target. The
+minimum supported Rust version is 1.85.
+
+## Layout
+
+- `crates/edeng`: the engine.
+- `crates/edeng-normalize`: number types and number reading.
+- `crates/edeng-testkit`: runs the examples and golden tests of language packs.
+- `crates/edeng-kmr`: the Kurmanji pack.
+- `xtask`: repository tasks.
+
 ## Before you open a PR
 
 Run the gates CI runs:
 
-    cargo fmt --all -- --check
-    cargo clippy --locked --all-targets -- -D warnings
-    cargo test --locked --release --no-fail-fast
+    cargo xtask check
     GH_TOKEN="$(gh auth token)" zizmor .    # after workflow changes; no token skips the online audits
+
+`cargo xtask check` runs these steps and stops at the first failure: `format`, `lint`, `test`,
+`doctest`, `wasm32`, `fuzz` and `data`. The `fuzz` step type-checks the fuzz target in `fuzz/`
+against the committed `fuzz/Cargo.lock`. The `data` step audits every pack. It fails when a file in a pack
+directory is not listed as a `[[data]]` entry in `language.toml`, or when an entry names a missing
+file. Each entry needs `file`, `licence` and `source`. CI also builds the four crates with Rust 1.85.
+
+Run `cargo xtask schema` after you change the pack format. It rewrites `schema/language.schema.json`
+from the loader types. Commit the rewritten file with the format change.
+
+## Trace a word
+
+`cargo xtask trace kmr <word>` prints one line for each pass rule that fires, in order:
+
+    letters language.toml:108 g -> ɟ
+
+The line gives the pass, the pack file, the line of the rule, the folded letters the rule read and
+the IPA it wrote. `Phonemizer::trace` returns the same steps. The trace covers pass rules only, not
+word lists, spelling or stress, so a listed or spelled word can sound different in normal reading.
+
+## Examples
+
+Each rule needs `examples`, pairs of a word and the output of the pass for it. An example passes only if its own rule fired. A pack can also hold `[[example]]` entries for the whole chain:
+
+    [[example]]
+    text = "..."
+    out = "..."
+
+`out` is the IPA of each sentence, joined with a space. `edeng_testkit::run_examples` runs both kinds and names the file and line of each failure.
+
+## Stress pass
+
+A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels of each word:
+
+    [[pass]]
+    type = "stress"
+    strategy = "suffix-final"
+    boundary = "stress"
+    plural = "..."
+    unstressed = ["..."]
+    unless_final = ["..."]
+    initial = ["..."]
+
+    [[pass.example]]
+    word = "..."
+    out = "..."
+    rule = "default"
+
+`boundary` names the suffix set, `context` or `stress`, whose suffixes are removed to find the stem. The removal stops before a stem would have no vowel, so a pack with a `stress` pass needs the class `V`. A word is listed if it is in `unstressed`, or in `unless_final` and does not end its clause. A word ends its clause only if punctuation or the line end follows it and it has no hyphen or camel case parts. The first rule that matches wins:
+
+| `rule` | Condition | Marks |
+| --- | --- | --- |
+| `unstressed` | The word is listed. | None. |
+| `listed-suffix` | One suffix was removed and the stem is listed. | Secondary on the first vowel. |
+| `listed-plural` | The word ends in `plural` and the rest is listed. | Secondary on the last vowel. |
+| `initial` | The stem, with or without `plural`, is in `initial`. | Primary on the first vowel, secondary on every second vowel of the stem after it. |
+| `default` | Every other word. | Primary on the last vowel of the stem, secondary on the first, third and so on, before the vowel next to the primary. |
+
+An example passes only if its `rule` placed the stress. A stress pass needs at least one example.
+
+## Word lists
+
+A word list is a file of tab-separated lines. A pack declares `words.tsv` in a `[[data]]` entry. A caller passes the same format to `Phonemizer::parse_lexicon`.
+
+```text
+written	say	note
+anji	/anʒˌɪ/
+AB	Yekîtiya Ewropayê	a note is optional
+```
+
+- The first line is the header. Blank lines are skipped.
+- `written` is one word of letters, at most 64 characters, listed once. With a capital it matches that spelling only. Otherwise it matches any case, by folded form.
+- Every letter of `written` must be one that folding keeps. A joiner of the pack that folding keeps, such as `'` or `’`, may stand between two letters. A hyphen may not. Joiners that fold to the same mark are the same spelling.
+- `say` has at most 128 characters. `/…/` is IPA from the inventory, and each space starts a new part. A `say` that starts with `/` must end with `/`. Anything else is a respelling. A respelling must not contain `/`. Folding must keep each of its letters and digits, and at least one letter.
+- A caller entry is looked up for the whole word, then for each hyphen and camel part. A pack entry is looked up for each part. A caller entry wins.
+- A respelling uses pack entries that hold IPA. It uses no caller entry and no other respelling.
+- A part of a respelling with no IPA entry follows the same spelling rules as a word in text, so a letter run may be spelled out.
+
+## Spelling
+
+A pack may hold one `[spelling]` section, with letter names in IPA:
+
+    [spelling]
+    group = 3
+    max_unsplit = 4
+    names = { b = ["b", "e"] }
+    vowel_names = { a = ["", "a"] }
+
+- A name is `[onset]` or `[onset, vowel]`, with 1 to 8 phonemes. A key is one letter as folding writes it.
+- A word whose every letter is in `names` is spelled. `vowel_names` do not make a word spelled.
+- A word longer than `max_unsplit` is cut into groups of `group` letters from the front, until at most `max_unsplit` letters remain. `group` is at least 1, and `max_unsplit` is at least `group`.
+- In each group, the last vowel gets primary stress and earlier vowels get secondary stress.
+- In `prefix'rest`, a prefix of two or more letters that can be spelled is spelled. The rest is read by the passes with default stress, without any word list.
+- A word is looked up in this order: caller word list, then acronym. Otherwise, for each hyphen and camel part: caller word list, pack word list, spelling, spelled prefix, passes.
+
+A pack with `[spelling]` may also hold one `[acronym]` section. `[acronym]` without `[spelling]` is a load error.
+
+    [acronym]
+    min = 2
+    max = 3
+    lowercase_over = 3
+
+- An acronym is a word of `min` to `max` capitals, in a clause of lowercase text. `min` is at least 1, and `max` is at least `min`.
+- A clause is lowercase text if its written words hold more than `lowercase_over` lowercase letters, and no more capitals than lowercase letters. Uncased letters count as neither.
+- An acronym is spelled with `names` and `vowel_names`, in the same groups and with the same stress. A word with an unnamed letter is not spelled as an acronym.
+
+## Rule limits
+
+The engine rejects a pack that breaks one of these limits, and names the file and line:
+
+- `match` and each literal in `left` or `right` have at most 16 characters.
+- `left` and `right` have at most 8 items each.
+- A list of alternatives has at most 32 entries.
+- `sounds` of a rule has at most 16 phonemes.
+- A value in the `map` of `[fold]` has at most 16 characters.
+- A word or reading in `[numbers]` has at most 128 characters: number words, sounds, units, titles, currency words and signs, and fixed readings.
+- A unit or title name in `[numbers]` has letters only, so `m²`, `km/h` and `°C` are rejected.
+- A unit, title or currency word is one word, without a space.
+- A key in the `map` of `[fold]` lowercases to one letter, and no two keys lowercase to the same letter.
+- The rules whose `match` starts with the same letter have a context cost of at most 4096 together.
+
+The context cost counts the work to read `left` and `right`. Each side is walked from the item next to `match` outwards, with `places = 1` at the start. An item costs its number of alternatives times `places`. Then `places` becomes the smaller of two numbers. The first is `places` times the number of different lengths. The second is 1 plus the sum, over the items walked so far, of the longest length minus the shortest. A class or a single literal is one alternative with one length. A rule without context costs nothing.
+
+A rule with the same `match`, `left`, `right` and `scope` as an earlier rule never fires. It costs nothing, but the engine still checks it.
 
 ## Tests
 
 Add a test with every fix, named for the behaviour. Never edit a test to make it pass; fix the code.
+
+Reading must take work in proportion to the input. `crates/edeng-kmr/tests/linear.rs` checks this
+with `Phonemizer::step_count`, which sees only the scans and rules that the engine counts. Count a
+new scan with `steps::add`, and add input that reaches it to the test. The same file times
+`phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run it.
+
+`fuzz/` holds a fuzz target that reads arbitrary text, notes and caller word lists with the
+Kurmanji pack. The `Fuzz` workflow runs it every week for 10 minutes. It needs a nightly toolchain
+and `cargo-fuzz`:
+
+```sh
+cargo install cargo-fuzz --locked --version 0.13.2
+cargo +nightly fuzz run phonemize -- -max_total_time=600 -timeout=10
+```
+
+A failing input is saved under `fuzz/artifacts/phonemize/`. Run it again with
+`cargo +nightly fuzz run phonemize <file>`, then add a test for the fault.
+
+## Accuracy
+
+`crates/edeng-kmr/tests/held_out.tsv` is the held-out list. It has four tab-separated columns:
+`word`, `sounds`, `reviewer` and `date`. `sounds` is the IPA of the one word. A row counts only when
+`reviewer` is not empty. The full stop that ends a reading does not count. Do not tune rules or word
+lists to the rows of this list.
+
+`cargo xtask accuracy` prints the number of reviewed words and the word error rate.
+`cargo xtask accuracy <list>` scores another list. On a pull request, the `accuracy` job runs
+`cargo xtask accuracy --base <checkout>`. It scores the engine of the base and of the pull request on
+the list of the pull request. It fails when the list has at least 1,000 reviewed words and the rate
+rose. It also fails when the base has the command and the command fails.
+
+`cargo xtask compare-espeak <corpus.txt>` reads each line with eDeng and with an installed
+`espeak-ng`, and prints the lines that differ. Punctuation is not compared. The CI job
+`compare-espeak` writes the report for `crates/edeng-kmr/tests/compare.txt` to the job summary. It
+informs only and never fails the workflow.
+
+`cargo xtask compare-file <corpus.txt> <expected.txt>` reads each line of the corpus and prints the
+lines that differ from the same line of the expected file. Write the sentences of one line with
+` | ` between them. Punctuation is compared.
 
 ## Keep docs up to date
 
@@ -38,6 +232,44 @@ Branch names: `<type>/<issue>_<snake_case_description>`, for example `fix/123_ku
 
 Record user-visible changes under `## [Unreleased]` in `CHANGELOG.md`.
 
+## Cut a release
+
+The four crates share one version. Maintainers release them together.
+
+1. Set the new version in `Cargo.toml`, in `[workspace.package]` and in each `[workspace.dependencies]` entry. Each entry pins the exact version, so keep its `=` prefix. Update the version in the `cargo add` line of `README.md`.
+2. Run `cargo check`, then `cargo check --manifest-path fuzz/Cargo.toml`, so both lock files take the new version.
+3. In `CHANGELOG.md`, move the `[Unreleased]` entries under a heading for the new version and date.
+4. Run `cargo xtask check`, then commit the change.
+5. Run `cargo publish --workspace --locked --dry-run`. Commit first, because the dry run refuses uncommitted changes. Merge the change to `main`.
+6. Tag that commit on `main` as `v<version>`, for example `v0.1.0-alpha.1`, and push the tag. Finish the [setup](#release-setup) before the first tag.
+7. Approve the `publish` job of the `Release` workflow. A published version cannot be replaced or deleted.
+8. Check that crates.io lists the new version of all four crates.
+
+The workflow stops before publishing when the tag does not match the crate versions, or when the tagged commit is not on `main`.
+
+If the workflow fails before it publishes anything, do not move or reuse the tag. Fix the cause on `main`, then release the next version.
+
+The `main` check stops mistakes only. A tag runs the workflow file of the tagged commit, so that commit can remove the check. The real controls are the required reviewers of the `release` environment and a ruleset that restricts who can create `v*` tags.
+
+If publishing stops part way, do not run the workflow again. Publish from your machine instead:
+
+1. Create a new crates.io token with the scopes below. GitHub does not show the value of the stored secret.
+2. Check out the tagged commit.
+3. For each crate that crates.io lacks, `edeng-normalize` first, then `edeng`, then the others:
+   1. Run `cargo publish --locked -p <crate> --dry-run` without the token.
+   2. Run `cargo publish --locked -p <crate> --no-verify` with the token in `CARGO_REGISTRY_TOKEN`, set for that command only. `--no-verify` stops build scripts and macros from running while the token is present.
+4. Revoke the token.
+
+### Release setup
+
+The workflow needs this setup once. Finish it before the first tag, because GitHub creates a missing environment without any protection.
+
+- A GitHub environment named `release`, with required reviewers, limited to tags `v*`.
+- A tag ruleset that restricts the creation of `v*` tags to maintainers.
+- A secret `CARGO_REGISTRY_TOKEN` in that environment. It holds a crates.io token with the scopes `publish-new` and `publish-update`, limited to the crates `edeng*`. Store it only as an environment secret. Every workflow job can read a repository secret.
+
+Each packaged crate has a `COPYING` and a `NOTICE` link to the files at the root. A new published crate needs both links and an `include` list in its `Cargo.toml`.
+
 ## Commit signing (recommended)
 
 Signed commits are marked Verified on GitHub. See
@@ -46,3 +278,8 @@ Signed commits are marked Verified on GitHub. See
 ## Licence and attribution
 
 Keep the copyright notices in `NOTICE` and in source headers when you copy or convert code or data.
+
+To write engine code, do not read any eSpeak source, including the ports `espeak-ng-rs` and
+`espeak-ng-oxide`. Do not read `dengjen`'s `kurmanji-phonemizer/src/`. The one exception is its
+`#[cfg(test)]` blocks. Put eSpeak-derived material only in `crates/edeng-kmr/`.
+[`AGENTS.md`](../AGENTS.md) lists the allowed sources under "Provenance".

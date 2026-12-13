@@ -1,0 +1,298 @@
+input	expected
+0	sˈɪfr.
+1	jˈɛk.
+2	dˈʊ.
+3	sˈe.
+4	dʒˈar.
+5	pˈendʒ.
+6	ʃˈɛʃ.
+7	hˈɛft.
+8	hˈɛjʃt.
+9	nˈɛh.
+10	dˈɛh.
+11	jazdˈɛ.
+12	danzdˈɛ.
+13	sezdˈɛ.
+14	tʃardˈɛ.
+15	panzdˈɛ.
+16	ʃanzdˈɛ.
+17	hɪvdˈɛh.
+18	hɪʒdˈɛh.
+19	nozdˈɛh.
+20	bˈɪst.
+21	bˈɪstujˈɛk.
+22	bˈɪstudˈʊ.
+23	bˈɪstusˈe.
+24	bˈɪstudʒˈar.
+25	bˈɪstupˈendʒ.
+26	bˈɪstuʃˈɛʃ.
+27	bˈɪstuhˈɛft.
+28	bˈɪstuhˈɛjʃt.
+29	bˈɪstunˈɛh.
+30	sˈi.
+31	sˈiujˈɛk.
+12:15:30	saˈɛt dˌɪwanzdˈɛ u panzdˈɛ dˌɛqiqˈɛ u sˈi sˌanɪjˈɛ.
+12:45:30	saˈɛt dˌɪwanzdˈɛ u tʃˈɪl u pˈendʒ dˌɛqiqˈɛ u sˈi sˌanɪjˈɛ.
+12:00:01	saˈɛt dˌɪwanzdˈɛ u jˈɛk sˌanɪjˈɛ.
+1234.567	hɛzˈar udˈʊsˈɛdu sˈiudʒˈar behnˈok pˈendʒ ʃˈɛʃ hˈɛft.
+1.234.56	jˈɛk behnˈok dˈʊ sˈe dʒˈar pendʒˈiuʃˈɛʃ.
+007,5	sˈɪfrsˈɪfr hˈɛft behnˈok pˈendʒ.
+0,25	tʃarjˈɛk.
+1025000	mɪljˈon bˈɪstupˈendʒ hɛzˈar.
+1000000000000	jˈɛk mɪljˈon mɪljˈon.
+20000000000	bˈɪst hɛzˈar mɪljˈon.
+40	tʃˈɪl.
+50	pendʒˈi.
+60	ʃˈest.
+70	hɛftˈe.
+80	heʃtˈe.
+90	nˈod.
+99	nˈodunˈɛh.
+100	sˈɛd.
+101	sˈɛdu jˈɛk.
+110	sˈɛdu dˈɛh.
+123	sˈɛdu bˈɪstusˈe.
+200	dˈʊsˈɛd.
+300	sˈesˈɛd.
+500	pˈendʒsˈɛd.
+900	nˈɛhsˈɛd.
+999	nˈɛhsˈɛdu nˈodunˈɛh.
+1000	hɛzˈar.
+1001	hɛzˈar u jˈɛk.
+1100	hɛzˈar usˈɛd.
+1111	hɛzˈar usˈɛdu jazdˈɛ.
+2000	dˈʊ hɛzˈar.
+2024	dˈʊ hɛzˈar u bˈɪstudʒˈar.
+2026	dˈʊ hɛzˈar u bˈɪstuʃˈɛʃ.
+2345	dˈʊ hɛzˈar usˈesˈɛdu tʃˈɪlupˈendʒ.
+9999	nˈɛh hɛzˈar unˈɛhsˈɛdu nˈodunˈɛh.
+00	sˈɪfr sˈɪfr.
+007	sˈɪfrsˈɪfr hˈɛft.
+05	sˈɪfr pˈendʒ.
+0005	sˈɪfrsˈɪfrsˈɪfrpˈendʒ.
+1.000	hɛzˈar.
+1.502	hɛzˈar upˈendʒsˈɛdu dˈʊ.
+12.000	danzdˈɛ hɛzˈar.
+1.000.000	mɪljˈon.
+1.234,56	hɛzˈar udˈʊsˈɛdu sˈiudʒˈar behnˈok pˈendʒ ʃˈɛʃ.
+1.2345	jˈɛk behnˈok dˈʊ sˈe dʒˈar pˈendʒ.
+12.34	danzdˈɛ behnˈok sˈe dʒˈar.
+1234,567	hɛzˈar udˈʊsˈɛdu sˈiudʒˈar behnˈok pˈendʒ ʃˈɛʃ hˈɛft.
+0.500	nˈiv.
+0.000	sˈɪfr behnˈok sˈɪfr sˈɪfr sˈɪfr.
+01.000	sˈɪfr jˈɛk behnˈok sˈɪfr sˈɪfr sˈɪfr.
+1,000	jˈɛk behnˈok sˈɪfr sˈɪfr sˈɪfr.
+1.000.00	jˈɛk behnˈok sˈɪfr sˈɪfr sˈɪfr sˈɪfr sˈɪfr.
+1,2,3	jˈɛk behnˈok dˈʊ sˈe.
+1.2.3	jˈɛk behnˈok dˈʊ sˈe.
+.5	pˈendʒ.
+5.	pˈendʒ.
+5,	pˈendʒ,
+,5	pˈendʒ.
+3,5	sˈe u nˈiv.
+3.5	sˈe u nˈiv.
+3,50	sˈe u nˈiv.
+3,25	sˈe u tʃarjˈɛk.
+3,250	sˈe u tʃarjˈɛk.
+0,5	nˈiv.
+0,75	sˈɪfr behnˈok hˈɛft pˈendʒ.
+1,5	jˈɛk u nˈiv.
+1,05	jˈɛk behnˈok sˈɪfr pˈendʒ.
+3,14	sˈe behnˈok jˈɛk dʒˈar.
+3.14	sˈe behnˈok jˈɛk dʒˈar.
+3,15	sˈe behnˈok jˈɛk pˈendʒ.
+0,0	sˈɪfr behnˈok sˈɪfr.
+1,0	jˈɛk behnˈok sˈɪfr.
+999999999,5	nˈɛh sˈɛd u nˈod u nˈɛh mɪljˈon u nˈɛh sˈɛd u nˈod u nˈɛh hɛzˈar u nˈɛh sˈɛd u nˈod u nˈɛh u nˈiv.
+1000000000,5	hɛzˈar mɪljˈon behnˈok pˈendʒ.
+1000000,25	mɪljˈon u tʃarjˈɛk.
+12:00	saˈɛt dˌɪwanzdˈɛ.
+12:15	saˈɛt dˌɪwanzdˈɛ u tʃarjˈɛk.
+12:30	saˈɛt dˌɪwanzdˈɛ u nˈiv.
+12:45	saˈɛt jˈɛk cˈem tʃarjˈɛk.
+13:30	saˈɛt jˈɛk u nˈiv.
+10:10	saˈɛt dˈɛh u dˈɛh dˌɛqiqˈɛ.
+9:05	saˈɛt nˈɛh u pˈendʒ dˌɛqiqˈɛ.
+8:40	saˈɛt hˈɛʃt u tʃˈɪl dˌɛqiqˈɛ.
+0:00	saˈɛt dˌɪwanzdˈɛ.
+00:00	saˈɛt dˌɪwanzdˈɛ.
+23:59	saˈɛt jazdˈɛ u pendʒˈi u nˈɛh dˌɛqiqˈɛ.
+24:00	bˈɪstudʒˈar sˈɪfr sˈɪfr.
+12:60	danzdˈɛ ʃˈest.
+12:30:60	danzdˈɛ sˈi ʃˈest.
+12:10:15	saˈɛt dˌɪwanzdˈɛ u dˈɛh dˌɛqiqˈɛ u panzdˈɛ sˌanɪjˈɛ.
+12:00:30	saˈɛt dˌɪwanzdˈɛ u sˈi sˌanɪjˈɛ.
+12:30:00	saˈɛt dˌɪwanzdˈɛ u nˈiv.
+12:15:00	saˈɛt dˌɪwanzdˈɛ u tʃarjˈɛk.
+12:45:00	saˈɛt jˈɛk cˈem tʃarjˈɛk.
+1:00:00	saˈɛt jˈɛk.
+0:45	saˈɛt jˈɛk cˈem tʃarjˈɛk.
+23:45	saˈɛt dˌɪwanzdˈɛ cˈem tʃarjˈɛk.
+11:45	saˈɛt dˌɪwanzdˈɛ cˈem tʃarjˈɛk.
+12:30:15:20	danzdˈɛ sˈi panzdˈɛ bˈɪst.
+12:10:15:20	danzdˈɛ dˈɛh panzdˈɛ bˈɪst.
+09:05	saˈɛt nˈɛh u pˈendʒ dˌɛqiqˈɛ.
+28.10.2026	bˈist u hˈɛʃte tʃɪɾˈije dˈʊ hɛzˈar u bˈist u ʃˈɛʃ.
+28/10/2026	bˈist u hˈɛʃte tʃɪɾˈije dˈʊ hɛzˈar u bˈist u ʃˈɛʃ.
+2026-10-28	bˈist u hˈɛʃte tʃɪɾˈije dˈʊ hɛzˈar u bˈist u ʃˈɛʃ.
+28.13.2026	bˈɪstuhˈɛjʃt behnˈok jˈɛk sˈe dˈʊ hɛzˈar u bˈɪstuʃˈɛʃ.
+32.10.2026	sˈiudˈʊ behnˈok jˈɛk sˈɪfr dˈʊ hɛzˈar u bˈɪstuʃˈɛʃ.
+1.1.2000	jˈɛke tʃɪlˈeɪe dˈʊ hɛzˈar.
+01/01/2000	jˈɛke tʃɪlˈeɪe dˈʊ hɛzˈar.
+2.3.1999	dˈʊje adˈare hɛzˈar u nˈɛh sˈɛd u nˈod u nˈɛh.
+30.12.1000	sˈije kanˈune hɛzˈar.
+1em	jɛkˈɛm.
+2em	dʊjˈɛm.
+3em	sejˈɛm.
+3yem	sejˈɛm.
+3-yem	sejˈɛm.
+30em	sijˈɛm.
+2yem	dʊjˈɛm.
+1emîn	jˌɛkɛmˈin.
+2yemîn	dˌʊjɛmˈin.
+12-emîn	dˌɪwanzdˌeɪɛmˈin.
+100em	sɛdˈɛm.
+1000em	hˌɛzaɾˈɛm.
+1000000em	mˌɪljonˈɛm.
+999999999em	nˈɛh sˈɛd u nˈod u nˈɛh mɪljˈon u nˈɛh sˈɛd u nˈod u nˈɛh hɛzˈar u nˈɛh sˈɛd u nˈod u nɛhˈɛm.
+1000000000em	hɛzˈar mɪljˈon ˈɛm.
+0em	sˌɪfɪɾˈɛm.
+-5	minˈʊs pˈendʒ.
+−5	minˈʊs pˈendʒ.
+-0	minˈʊs sˈɪfr.
+-12:30	minˈʊs saˈɛt dˌɪwanzdˈɛ u nˈiv.
+-3em	minˈʊs sejˈɛm.
+-28.10.2026	minˈʊs bˈist u hˈɛʃte tʃɪɾˈije dˈʊ hɛzˈar u bˈist u ʃˈɛʃ.
+-3,5	minˈʊs sˈe u nˈiv.
+-0,25	minˈʊs tʃarjˈɛk.
+-1.000	minˈʊs hɛzˈar.
+-1000000000000	minˈʊs jˈɛk mɪljˈon mɪljˈon.
+€5	pˈendʒ ˌɛʊɾˈo.
+$10	dʊlˈar dˈɛh.
+€0	sˈɪfr ˌɛʊɾˈo.
+€1,5	jˈɛk u nˈiv ˌɛʊɾˈo.
+€0,25	tʃarjˈɛk ˌɛʊɾˈo.
+-€5	minˈʊs pˈendʒ ˌɛʊɾˈo.
+€-5	minˈʊs pˈendʒ ˌɛʊɾˈo.
+50%	pendʒˈi sɛdˈe.
+3,5%	sˈe u nˈiv sɛdˈe.
+100%	sˈɛd sɛdˈe.
+1/2	jˈɛk slˈaʃ dˈʊ.
+3/4	sˈe slˈaʃ dʒˈar.
+1/4	jˈɛk slˈaʃ dʒˈar.
+1,5/2	jˈɛk u nˈiv slˈaʃ dˈʊ.
+5-10	pˈendʒ dˈɛh.
+2006-2007	dˈʊ hɛzˈar u ʃˈɛʃ dˈʊ hɛzˈar u hˈɛft.
+2026an	dˈʊ hɛzˈar u bˈɪstuʃˈɛʃ an.
+0 km	sˈɪfr cˌilomɛtrˈɛ.
+1 km	jˈɛk cˌilomɛtrˈɛ.
+5 km	pˈendʒ cˌilomɛtrˈɛ.
+0,5 km	nˈiv cˌilomɛtrˈɛ.
+0,25 km	tʃarjˈɛk cˌilomɛtrˈɛ.
+1,5 km	jˈɛk cˌilomɛtrˈɛ u nˈiv.
+2,25 km	dˈʊ cˌilomɛtrˈɛ u tʃarjˈɛk.
+0,25 kg	tʃarjˈɛk cˌiloɡrˈam.
+1,5 kg	jˈɛk cˌiloɡrˈam u nˈiv.
+3,14 km	sˈe behnˈok jˈɛk dʒˈar cˌilomɛtrˈɛ.
+007,5 km	sˈɪfrsˈɪfr hˈɛft behnˈok pˈendʒ cˌilomɛtrˈɛ.
+-5 km	minˈʊs pˈendʒ cˌilomɛtrˈɛ.
+-1,5 kg	minˈʊs jˈɛk cˌiloɡrˈam u nˈiv.
+1000000 km	mɪljˈon cˌilomɛtrˈɛ.
+1000000000 km	hɛzˈar mɪljˈon cˌilomɛtrˈɛ.
+1.000.000 km	mɪljˈon cˌilomɛtrˈɛ.
+5 kg	pˈendʒ cˌiloɡrˈam.
+5 g	pˈendʒ ɡˈe.
+5 m	pˈendʒ mɛtrˈɛ.
+5 cm	pˈendʒ sˌantimɛtrˈɛ.
+5 mm	pˈendʒ mˌemˈe.
+5 l	pˈendʒ lˈe.
+5 ml	pˈendʒ mˌelˈe.
+5 %	pˈendʒ sɛdˈe.
+5 €	pˈendʒ ˌɛʊɾˈo.
+5 $	pˈendʒ dʊlˈar.
+5 TL	pˈendʒ liɾˈɛ.
+1,5 €	jˈɛk u nˈiv ˌɛʊɾˈo.
+0,25 TL	tʃarjˈɛk liɾˈɛ.
+12345	danzdˈɛ hɛzˈar usˈesˈɛdu tʃˈɪlupˈendʒ.
+98765	nˈoduhˈɛjʃt hɛzˈar uhˈɛftsˈɛdu ʃˈestupˈendʒ.
+10000	dˈɛh hɛzˈar.
+20005	bˈɪst hɛzˈar u pˈendʒ.
+12000	danzdˈɛ hɛzˈar.
+30507	sˈi hɛzˈar upˈendʒsˈɛdu hˈɛft.
+123456	sˈɛdu bˈɪstusˈe hɛzˈar udʒˈarsˈɛdu pendʒˈiuʃˈɛʃ.
+987654	nˈɛhsˈɛdu heʃtˈeuhˈɛft hɛzˈar uʃˈɛʃsˈɛdu pendʒˈiudʒˈar.
+100000	sˈɛd hɛzˈar.
+200005	dˈʊsˈɛd hɛzˈar u pˈendʒ.
+120000	sˈɛdu bˈɪst hɛzˈar.
+305007	sˈesˈɛdu pˈendʒ hɛzˈar u hˈɛft.
+1234567	mɪljˈon udˈʊsˈɛdu sˈiudʒˈar hɛzˈar upˈendʒsˈɛdu ʃˈestuhˈɛft.
+9876543	nˈɛh mɪljˈon uhˈɛjʃtsˈɛdu hɛftˈeuʃˈɛʃ hɛzˈar upˈendʒsˈɛdu tʃˈɪlusˈe.
+1000000	mɪljˈon.
+2000005	dˈʊ mɪljˈon u pˈendʒ.
+1200000	mɪljˈon udˈʊsˈɛd hɛzˈar.
+3050007	sˈe mɪljˈon pendʒˈi hɛzˈar u hˈɛft.
+12345678	danzdˈɛ mɪljˈon usˈesˈɛdu tʃˈɪlupˈendʒ hɛzˈar uʃˈɛʃsˈɛdu hɛftˈeuhˈɛjʃt.
+98765432	nˈoduhˈɛjʃt mɪljˈon uhˈɛftsˈɛdu ʃˈestupˈendʒ hɛzˈar udʒˈarsˈɛdu sˈiudˈʊ.
+10000000	dˈɛh mɪljˈon.
+20000005	bˈɪst mɪljˈon u pˈendʒ.
+12000000	danzdˈɛ mɪljˈon.
+30500007	sˈi mɪljˈon upˈendʒsˈɛd hɛzˈar u hˈɛft.
+123456789	sˈɛdu bˈɪstusˈe mɪljˈon udʒˈarsˈɛdu pendʒˈiuʃˈɛʃ hɛzˈar uhˈɛftsˈɛdu heʃtˈeunˈɛh.
+987654321	nˈɛhsˈɛdu heʃtˈeuhˈɛft mɪljˈon uʃˈɛʃsˈɛdu pendʒˈiudʒˈar hɛzˈar usˈesˈɛdu bˈɪstujˈɛk.
+100000000	sˈɛd mɪljˈon.
+200000005	dˈʊsˈɛd mɪljˈon u pˈendʒ.
+120000000	sˈɛdu bˈɪst mɪljˈon.
+305000007	sˈesˈɛdu pˈendʒ mɪljˈon u hˈɛft.
+1234567891	hɛzˈar udˈʊsˈɛdu sˈiudʒˈar mɪljˈon upˈendʒsˈɛdu ʃˈestuhˈɛft hɛzˈar uhˈɛjʃtsˈɛdu nˈodujˈɛk.
+9876543219	nˈɛh hɛzˈar uhˈɛjʃtsˈɛdu hɛftˈeuʃˈɛʃ mɪljˈon upˈendʒsˈɛdu tʃˈɪlusˈe hɛzˈar udˈʊsˈɛdu nozdˈɛh.
+1000000000	hɛzˈar mɪljˈon.
+2000000005	dˈʊ hɛzˈar mɪljˈon u pˈendʒ.
+1200000000	hɛzˈar udˈʊsˈɛd mɪljˈon.
+3050000007	sˈe hɛzˈar pendʒˈi mɪljˈon u hˈɛft.
+12345678912	danzdˈɛ hɛzˈar usˈesˈɛdu tʃˈɪlupˈendʒ mɪljˈon uʃˈɛʃsˈɛdu hɛftˈeuhˈɛjʃt hɛzˈar unˈɛhsˈɛdu danzdˈɛ.
+98765432198	nˈoduhˈɛjʃt hɛzˈar uhˈɛftsˈɛdu ʃˈestupˈendʒ mɪljˈon udʒˈarsˈɛdu sˈiudˈʊ hɛzˈar usˈɛdu nˈoduhˈɛjʃt.
+10000000000	dˈɛh hɛzˈar mɪljˈon.
+20000000005	bˈɪst hɛzˈar mɪljˈon u pˈendʒ.
+12000000000	danzdˈɛ hɛzˈar mɪljˈon.
+30500000007	sˈi hɛzˈar upˈendʒsˈɛd mɪljˈon u hˈɛft.
+123456789123	sˈɛdu bˈɪstusˈe hɛzˈar udʒˈarsˈɛdu pendʒˈiuʃˈɛʃ mɪljˈon uhˈɛftsˈɛdu heʃtˈeunˈɛh hɛzˈar usˈɛdu bˈɪstusˈe.
+987654321987	nˈɛhsˈɛdu heʃtˈeuhˈɛft hɛzˈar uʃˈɛʃsˈɛdu pendʒˈiudʒˈar mɪljˈon usˈesˈɛdu bˈɪstujˈɛk hɛzˈar unˈɛhsˈɛdu heʃtˈeuhˈɛft.
+100000000000	sˈɛd hɛzˈar mɪljˈon.
+200000000005	dˈʊsˈɛd hɛzˈar mɪljˈon u pˈendʒ.
+120000000000	sˈɛdu bˈɪst hɛzˈar mɪljˈon.
+305000000007	sˈesˈɛdu pˈendʒ hɛzˈar mɪljˈon u hˈɛft.
+1234567891234	jˈɛk mɪljˈon udˈʊsˈɛdu sˈiudʒˈar hɛzˈar upˈendʒsˈɛdu ʃˈestuhˈɛft mɪljˈon uhˈɛjʃtsˈɛdu nˈodujˈɛk hɛzˈar udˈʊsˈɛdu sˈiudʒˈar.
+9876543219876	nˈɛh mɪljˈon uhˈɛjʃtsˈɛdu hɛftˈeuʃˈɛʃ hɛzˈar upˈendʒsˈɛdu tʃˈɪlusˈe mɪljˈon udˈʊsˈɛdu nozdˈɛh hɛzˈar uhˈɛjʃtsˈɛdu hɛftˈeuʃˈɛʃ.
+2000000000005	dˈʊ mɪljˈon mɪljˈon u pˈendʒ.
+1200000000000	jˈɛk mɪljˈon udˈʊsˈɛd hɛzˈar mɪljˈon.
+3050000000007	sˈe mɪljˈon pendʒˈi hɛzˈar mɪljˈon u hˈɛft.
+12345678912345	danzdˈɛ mɪljˈon usˈesˈɛdu tʃˈɪlupˈendʒ hɛzˈar uʃˈɛʃsˈɛdu hɛftˈeuhˈɛjʃt mɪljˈon unˈɛhsˈɛdu danzdˈɛ hɛzˈar usˈesˈɛdu tʃˈɪlupˈendʒ.
+98765432198765	nˈoduhˈɛjʃt mɪljˈon uhˈɛftsˈɛdu ʃˈestupˈendʒ hɛzˈar udʒˈarsˈɛdu sˈiudˈʊ mɪljˈon usˈɛdu nˈoduhˈɛjʃt hɛzˈar uhˈɛftsˈɛdu ʃˈestupˈendʒ.
+10000000000000	dˈɛh mɪljˈon mɪljˈon.
+20000000000005	bˈɪst mɪljˈon mɪljˈon u pˈendʒ.
+12000000000000	danzdˈɛ mɪljˈon mɪljˈon.
+30500000000007	sˈi mɪljˈon upˈendʒsˈɛd hɛzˈar mɪljˈon u hˈɛft.
+123456789123456	jˈɛkdˈʊsˈe dʒˈarpˈendʒʃˈɛʃ hˈɛfthˈɛjʃtnˈɛh jˈɛkdˈʊsˈe dʒˈarpˈendʒʃˈɛʃ.
+987654321987654	nˈɛhhˈɛjʃthˈɛft ʃˈɛʃpˈendʒdʒˈar sˈedˈʊjˈɛk nˈɛhhˈɛjʃthˈɛft ʃˈɛʃpˈendʒdʒˈar.
+100000000000000	jˈɛksˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr.
+200000000000005	dˈʊsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrpˈendʒ.
+120000000000000	jˈɛkdˈʊsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr.
+305000000000007	sˈesˈɪfrpˈendʒ sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrhˈɛft.
+1000001	mɪljˈon u jˈɛk.
+1001000	mɪljˈon hɛzˈar.
+2000000	dˈʊ mɪljˈon.
+1100000	mɪljˈon usˈɛd hɛzˈar.
+25000000	bˈɪstupˈendʒ mɪljˈon.
+999999999	nˈɛhsˈɛdu nˈodunˈɛh mɪljˈon unˈɛhsˈɛdu nˈodunˈɛh hɛzˈar unˈɛhsˈɛdu nˈodunˈɛh.
+1000000001	hɛzˈar mɪljˈon u jˈɛk.
+1000001000	hɛzˈar mɪljˈon hɛzˈar.
+2000000000	dˈʊ hɛzˈar mɪljˈon.
+1000000000000000	jˈɛk sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr sˈɪfrsˈɪfrsˈɪfr.
+1234567891234567	jˈɛk dˈʊsˈedʒˈar pˈendʒʃˈɛʃhˈɛft hˈɛjʃtnˈɛhjˈɛk dˈʊsˈedʒˈar pˈendʒʃˈɛʃhˈɛft.
+00000	sˈɪfrsˈɪfrsˈɪfrsˈɪfrsˈɪfr.
+0000012345	sˈɪfrsˈɪfrsˈɪfrsˈɪfrsˈɪfrjˈɛkdˈʊsˈedʒˈarpˈendʒ.
+12.345	danzdˈɛ hɛzˈar usˈesˈɛdu tʃˈɪlupˈendʒ.
+123.456.789	sˈɛdu bˈɪstusˈe mɪljˈon udʒˈarsˈɛdu pendʒˈiuʃˈɛʃ hɛzˈar uhˈɛftsˈɛdu heʃtˈeunˈɛh.
+1.000.000.000	hɛzˈar mɪljˈon.
+20.000.000.000	bˈɪst hɛzˈar mɪljˈon.
+999.999.999.999.999	nˈɛhnˈɛhnˈɛh nˈɛhnˈɛhnˈɛh nˈɛhnˈɛhnˈɛh nˈɛhnˈɛhnˈɛh nˈɛhnˈɛhnˈɛh.

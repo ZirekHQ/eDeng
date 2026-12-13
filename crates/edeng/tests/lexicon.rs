@@ -258,6 +258,20 @@ fn a_letter_the_pack_drops_is_rejected() -> Result<(), LoadError> {
 }
 
 #[test]
+fn a_mark_cannot_start_a_word_or_a_joined_part() -> Result<(), LoadError> {
+    let pack = PACK.replace("[fold]\nalphabet = \"aektxz\"\nmap = { q = \"k\" }\n", "");
+    let engine = load_pack(&pack, b"written\tsay\tnote\n")?;
+    let bad = |rows: &str| {
+        let errors = engine.parse_lexicon(&source(rows)).err();
+        let lines = errors.into_iter().flatten().map(|e| e.line);
+        lines.collect::<Vec<_>>()
+    };
+    assert_eq!(bad("\u{345}a\tt\nk'\u{345}a\tt\n"), [2, 3]);
+    assert_eq!(bad("a\u{345}\tt\n"), [0; 0]);
+    Ok(())
+}
+
+#[test]
 fn a_respelling_that_loses_content_is_rejected() -> Result<(), LoadError> {
     let rows = "a\t /sɪl/\ne\tka 3\nk\tkaß\nt\ta/e\n";
     assert_eq!(bad_lines(rows)?, [2, 3, 4, 5]);

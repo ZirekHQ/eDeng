@@ -12,7 +12,7 @@ use super::super::format::{
 use super::Checker;
 use crate::expand::key;
 use crate::lexicon::MAX_SAY_CHARS;
-use crate::token::{tokenize, TokenFormat};
+use crate::token::{is_letter, tokenize, TokenFormat};
 use crate::visible::{is_invisible, Visible};
 use crate::LoadError;
 
@@ -298,7 +298,7 @@ impl Checker<'_, '_> {
 /// Why `name` cannot be listed. `seen` holds the `key` form of each name so far.
 fn name_fault(name: &str, seen: &mut HashSet<String>) -> Option<&'static str> {
     let letter = |c: char| c.is_alphabetic() || is_combining_mark(c);
-    if !name.starts_with(char::is_alphabetic) || !name.chars().all(letter) {
+    if !name.starts_with(is_letter) || !name.chars().all(letter) {
         Some("is not a word")
     } else if !seen.insert(key(name)) {
         Some("is listed twice")

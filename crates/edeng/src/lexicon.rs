@@ -10,7 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::fold::{fold, FoldTable};
 use crate::load::{LoadError, Sounds};
 use crate::part::{self, is_single};
-use crate::token::TokenFormat;
+use crate::token::{is_letter, TokenFormat};
 use crate::{Part, Phonemizer};
 
 /// File name of the word list of a pack.
@@ -223,9 +223,9 @@ fn is_word(written: &str, format: &TokenFormat) -> bool {
     let mut chars = written.nfc().peekable();
     let mut after_letter = false;
     while let Some(c) = chars.next() {
-        let letter = c.is_alphabetic() || (after_letter && is_combining_mark(c));
+        let letter = is_letter(c) || (after_letter && is_combining_mark(c));
         let next = chars.peek();
-        let joint = after_letter && format.joins(c) && next.is_some_and(|n| n.is_alphabetic());
+        let joint = after_letter && format.joins(c) && next.is_some_and(|&n| is_letter(n));
         if !(letter || joint) || fold(&c.to_string(), format.fold_table()).is_empty() {
             return false;
         }

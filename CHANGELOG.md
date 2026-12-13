@@ -57,5 +57,6 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A pack is rejected, with file and line, when a rule has more than 16 phonemes in `sounds`, or a `[fold]` `map` value is longer than 16 characters (#23).
 - A pack is rejected, with file and line, when the context cost of the rules for one first letter is over 4096. A rule without context costs 1. A rule that repeats the `match` and context of an earlier rule costs nothing (#23).
 - A pack is rejected, with file and line, when `min_engine` has an empty or malformed version suffix, such as `0.1.0-`.
-- A combining mark that Unicode also counts as a letter, such as U+0345, no longer starts a word. It is part of a word only when a letter precedes it.
+- A combining mark that Unicode also counts as a letter, such as U+0345, no longer starts a word. It is part of a word only when a letter precedes it. Word lists, listed names and letter names reject one in that place.
+- `initial` stress now marks the first vowel when the stem has no vowel sound, as `default` stress does.
 - `NOTICE` no longer says that eDeng starts from the history of `espeak-ng-oxide`. It states that the App Store permission is not yet granted (#14, #16).

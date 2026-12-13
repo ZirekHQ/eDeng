@@ -5,6 +5,7 @@ use toml::Spanned;
 use super::super::format::{Acronym, LetterNames, List, Manifest, Spelling};
 use super::Checker;
 use crate::fold::{fold, FoldTable};
+use crate::token::is_letter;
 use crate::LoadError;
 
 const NAME_PHONEMES: usize = 8;
@@ -64,7 +65,7 @@ impl Checker<'_, '_> {
 
     /// Words are spelled by their folded letters, so a key is one of them.
     fn letter(&self, letter: &str, name: &List, table: &FoldTable) -> Result<(), LoadError> {
-        let one = letter.chars().count() == 1 && letter.chars().all(char::is_alphabetic);
+        let one = letter.chars().count() == 1 && letter.chars().all(is_letter);
         if one && fold(letter, table) == letter {
             return Ok(());
         }

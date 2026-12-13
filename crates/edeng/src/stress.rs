@@ -149,8 +149,10 @@ impl Shape {
         self.vowels.saturating_sub(self.suffixed)
     }
 
+    /// Primary on the word's first vowel, even when the stem has none. Secondary
+    /// on every second stem vowel after.
     fn initial(self, index: usize) -> Option<Stress> {
-        let marked = index < self.stem() && index % 2 == 0;
+        let marked = index < self.stem().max(1) && index % 2 == 0;
         marked.then_some(if index == 0 {
             Stress::Primary
         } else {
@@ -158,7 +160,9 @@ impl Shape {
         })
     }
 
-    /// Primary on the last stem vowel, secondary on every second one before.
+    /// Primary on the last stem vowel, or on the word's first vowel when the stem
+    /// has none. Secondary on every second vowel before it, counting from the
+    /// first.
     fn last(self, index: usize) -> Option<Stress> {
         if index == self.stem().saturating_sub(1) {
             return Some(Stress::Primary);

@@ -205,8 +205,8 @@ fn ellipsis(tokens: &Tokens) -> Vec<String> {
     entries.filter(|entry| !entry.is_empty()).collect()
 }
 
-/// Whether `c` can start a word.
-fn is_letter(c: char) -> bool {
+/// Whether `c` is a letter. A combining mark is not one.
+pub(crate) fn is_letter(c: char) -> bool {
     c.is_alphabetic() && !is_combining_mark(c)
 }
 

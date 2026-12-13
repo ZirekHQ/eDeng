@@ -139,7 +139,8 @@ fn a_caller_respelling_is_spelled() -> Outcome {
     Ok(())
 }
 
-const FAULTS: [(&str, &str, &str); 10] = [
+const FAULTS: [(&str, &str, &str); 11] = [
+    ("k = [\"k\"]", "\"\\u0345\" = [\"k\"]", "not a letter"),
     ("group = 2", "group = 0", "`group` is 0"),
     ("max_unsplit = 3", "max_unsplit = 1", "less than `group`"),
     ("k = [\"k\"]", "k = [\"z\"]", "bad sounds"),

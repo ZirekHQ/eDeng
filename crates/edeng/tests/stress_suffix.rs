@@ -83,6 +83,17 @@ fn a_vowel_sound_of_a_consonant_suffix_is_not_in_the_stem() -> Result<(), Box<dy
 }
 
 #[test]
+fn a_stem_without_a_vowel_sound_stresses_the_first_vowel() -> Result<(), Box<dyn Error>> {
+    let pack = with_rule("aa", "t");
+    let initial = "boundary = \"stress\"\ninitial = [\"aa\"]\n";
+    let listed = pack.replace("boundary = \"stress\"\n", initial);
+    for pack in [pack, listed] {
+        assert_eq!(said(&pack, "aaee")?, "tˈee.");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_sound_read_across_the_stem_end_belongs_to_the_stem() -> Result<(), Box<dyn Error>> {
     assert_eq!(said(&with_rule("at", "a"), "aat")?, "aˈa.");
     Ok(())

@@ -296,6 +296,7 @@ const UNREADABLE: &[(&str, usize)] = &[
     ("[numbers.units]\n\"e\u{301}\" = \"a\"\n\"é\" = \"a\"", 13),
     ("[numbers.titles]\n\"é\" = \"a\"\n\"e\u{301}\" = \"a\"", 13),
     ("[numbers.units]\n\"\u{301}\" = \"a\"", 12),
+    ("[numbers.units]\n\"\u{345}a\" = \"a\"", 12),
 ];
 
 #[test]

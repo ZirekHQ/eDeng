@@ -14,6 +14,7 @@ The recorded rows do not hold these inputs.
 | --- | --- | --- | --- |
 | `roj?Ew` | two words: `rˈoʒ eʊ.` | one word | A `?` between two letters stays inside the word. The capital after a small letter then splits it. |
 | `Dr . Azad`, `Dr .. Azad` | two sentences: `doktˈor.`, `azˈad.` | one sentence | A full stop after a space is not part of the title. |
+| `1001000000` | `hɛzˈar jˈɛk mɪljˈon.` | `hɛzˈar mɪljˈon.` | Without `jˈɛk` the number sounds the same as `1000000000`. |
 
 ## Caller word lists
 

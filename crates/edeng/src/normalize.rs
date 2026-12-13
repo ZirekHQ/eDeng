@@ -427,6 +427,8 @@ mod tests {
             ("123456789qa", "ord:123456789:qa:qa"),
             ("3qa, ab", "ord:3:qa:qa Comma w:ab"),
             ("3qa-ab", "ord:3:qa:qa w:ab"),
+            ("3qa'ab", "ord:3:qa:qa w:ab"),
+            ("3qa?ab", "ord:3:qa:qa w:ab"),
             ("1.5.3qa", "1|5 ord:3:qa:qa"),
         ])
     }

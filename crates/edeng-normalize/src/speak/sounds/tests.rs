@@ -91,6 +91,11 @@ fn groups_take_their_magnitude_words() -> Outcome {
 }
 
 #[test]
+fn one_is_said_for_a_million_group_after_a_higher_group() -> Outcome {
+    assert_read(&[("1001000000", "K n1 M"), ("1000001000000", "n1 M n1 M")])
+}
+
+#[test]
 fn leading_zeros_are_read() -> Outcome {
     assert_read(&[
         ("00", "n0 n0"),

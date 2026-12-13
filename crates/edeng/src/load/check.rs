@@ -178,7 +178,8 @@ impl Checker<'_, '_> {
         self.context_budget(rules)
     }
 
-    /// The distinct rules of a first letter share one context cost.
+    /// Charges each repeated condition once. The rules of a first letter share
+    /// one budget.
     fn context_budget(&self, rules: &[Spanned<Rule>]) -> Result<(), LoadError> {
         let mut seen = HashSet::new();
         let mut spent = HashMap::new();

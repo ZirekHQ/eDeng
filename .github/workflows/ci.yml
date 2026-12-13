@@ -54,7 +54,7 @@ jobs:
         run: git -C head worktree add ../base HEAD^1
 
       - name: Install Rust toolchain
-        run: rustup toolchain install stable --profile minimal
+        run: rustup toolchain install stable --profile minimal --no-self-update
 
       - name: Compare the word error rate with the base
         working-directory: head
@@ -79,7 +79,7 @@ jobs:
           sudo apt-get install --yes --no-install-recommends espeak-ng
 
       - name: Install Rust toolchain
-        run: rustup toolchain install stable --profile minimal
+        run: rustup toolchain install stable --profile minimal --no-self-update
 
       - name: Report differences from eSpeak NG
         run: cargo run --locked -p xtask -- compare-espeak crates/edeng-kmr/tests/compare.txt >> "$GITHUB_STEP_SUMMARY"
@@ -96,7 +96,7 @@ jobs:
 
       - name: Install Rust toolchain
         run: |
-          rustup toolchain install 1.85 --profile minimal
+          rustup toolchain install 1.85 --profile minimal --no-self-update
           rustup default 1.85
 
       - name: Cache cargo artifacts

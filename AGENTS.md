@@ -28,7 +28,7 @@ These rules apply to all engine code.
 - Put eSpeak-derived material only in `crates/edeng-kmr/`.
 
 # Verification gates
-- `cargo xtask check`: format, lint, test, doctest, `wasm32` build, fuzz target type-check and data audit.
+- `cargo xtask check`: format, lint, test (doctests included), `wasm32` build, fuzz target type-check and data audit.
 - Never edit a test to make it pass.
 
 # Docs

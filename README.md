@@ -17,7 +17,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 | `edeng-testkit` | Runs the examples and golden tests of language packs. |
 | `edeng-kmr` | The Kurmanji pack. |
 
-Releases are pre-releases, so name the version: `cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1`.
+Releases are pre-releases, and `cargo add` skips them unless you name the version. Once it is on crates.io, run for example `cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1`.
 
 ## Development
 

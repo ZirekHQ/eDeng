@@ -102,12 +102,18 @@ jobs:
               --jq .sha)
             commit=$(gh api "repos/${REPO}/git/commits" -f message="Start the CLA signature record" \
               -f tree="$tree" --jq .sha)
-            # A concurrent run may have created the branch first; that is fine.
-            gh api "repos/${REPO}/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$commit" >/dev/null 2>&1 || true
+            # A concurrent run may create the branch first. Then read the ref it created.
+            gh api "repos/${REPO}/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$commit" >/dev/null 2>&1 ||
+              gh api "repos/${REPO}/git/ref/heads/${BRANCH}" >/dev/null
           }
 
+          # Only a 404 means unsigned. Any other failure stops the run, so no status is posted.
           is_signed() {
-            gh api "repos/${REPO}/contents/signatures/$1.json?ref=${BRANCH}" >/dev/null 2>&1
+            local error
+            error=$(gh api "repos/${REPO}/contents/signatures/$1.json?ref=${BRANCH}" 2>&1 >/dev/null) && return 0
+            [[ "$error" == *"(HTTP 404)"* ]] && return 1
+            echo "::error::Cannot read the CLA record of $1: $error"
+            exit 1
           }
 
           record() {

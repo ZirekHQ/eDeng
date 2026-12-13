@@ -4,7 +4,7 @@ use std::fs::{self, DirEntry};
 use std::io;
 use std::path::Path;
 
-use edeng::Phonemizer;
+use edeng::{Pack, Phonemizer};
 
 use crate::schema::{packs, MANIFEST};
 
@@ -32,7 +32,8 @@ pub fn audit(pack: impl AsRef<Path>) -> Vec<String> {
 
 fn findings(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     let manifest = pack.join(MANIFEST);
-    if !manifest.is_file() {
+    let exists = manifest.try_exists();
+    if !exists.map_err(|error| format!("{MANIFEST}: {error}"))? {
         return Ok(vec![format!("{MANIFEST}: missing from the pack")]);
     }
     let text = fs::read_to_string(manifest)?;
@@ -41,7 +42,22 @@ fn findings(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     let mut present = BTreeSet::new();
     add_files(pack, "", &mut present)?;
     present.remove(MANIFEST);
-    Ok(differences(&listed, &present))
+    let findings = differences(&listed, &present);
+    if findings.is_empty() {
+        load(pack, &text, &present)?;
+    }
+    Ok(findings)
+}
+
+/// Fails when the manifest and its data files do not load as one pack.
+fn load(pack: &Path, manifest: &str, data: &BTreeSet<String>) -> Result<(), Box<dyn Error>> {
+    let read = |name: &String| fs::read(pack.join(name));
+    let contents = data.iter().map(read).collect::<io::Result<Vec<_>>>()?;
+    let names = data.iter().map(String::as_str);
+    let mut files: Vec<_> = names.zip(contents.iter().map(Vec::as_slice)).collect();
+    files.push((MANIFEST, manifest.as_bytes()));
+    Phonemizer::from_pack(&Pack::new(&files))?;
+    Ok(())
 }
 
 fn differences(listed: &BTreeSet<String>, present: &BTreeSet<String>) -> Vec<String> {
@@ -60,22 +76,42 @@ fn listed(text: &str) -> Result<BTreeSet<String>, toml::de::Error> {
     Ok(names.map(str::to_string).collect())
 }
 
-fn add_files(dir: &Path, prefix: &str, files: &mut BTreeSet<String>) -> io::Result<()> {
+fn add_files(dir: &Path, prefix: &str, files: &mut BTreeSet<String>) -> Result<(), Box<dyn Error>> {
     fs::read_dir(dir)?.try_for_each(|entry| add_entry(&entry?, prefix, files))
 }
 
-fn add_entry(entry: &DirEntry, prefix: &str, files: &mut BTreeSet<String>) -> io::Result<()> {
-    let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
-    if entry.file_type()?.is_dir() {
+fn add_entry(
+    entry: &DirEntry,
+    prefix: &str,
+    files: &mut BTreeSet<String>,
+) -> Result<(), Box<dyn Error>> {
+    let name = entry_name(entry, prefix)?;
+    let kind = entry.file_type()?;
+    if kind.is_symlink() {
+        return Err(format!("{name}: a symbolic link").into());
+    }
+    if kind.is_dir() {
         return add_files(&entry.path(), &format!("{name}/"), files);
     }
     files.insert(name);
     Ok(())
 }
 
+fn entry_name(entry: &DirEntry, prefix: &str) -> Result<String, String> {
+    match entry.file_name().into_string() {
+        Ok(name) => Ok(format!("{prefix}{name}")),
+        Err(name) => {
+            let name = name.to_string_lossy();
+            Err(format!("{prefix}{name}: the file name is not UTF-8"))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use crate::temp_dir::TempDir;
 
     const FIXTURE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/audit");
 
@@ -119,5 +155,53 @@ mod tests {
     #[test]
     fn audit_reports_a_data_file_without_licence_and_source() {
         assert_eq!(audit(FIXTURE_DIR), ["extra.tsv: not listed in [[data]]"]);
+    }
+
+    #[test]
+    fn audit_reports_a_data_file_that_does_not_load() {
+        assert_eq!(
+            fixture("broken_data"),
+            ["words.tsv:1: the first line must be `written`, `say`, `note`, separated by tabs"]
+        );
+    }
+
+    #[cfg(unix)]
+    fn pack_without_data(test: &str) -> io::Result<TempDir> {
+        let pack = TempDir::new(test)?;
+        let manifest = include_str!("../tests/nested/language.toml");
+        fs::write(pack.path().join(MANIFEST), manifest)?;
+        Ok(pack)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_rejects_a_symbolic_link() -> io::Result<()> {
+        let pack = pack_without_data("audit-symlink")?;
+        std::os::unix::fs::symlink("nowhere", pack.path().join("words.tsv"))?;
+        assert_eq!(audit(pack.path()), ["words.tsv: a symbolic link"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_does_not_call_an_unreadable_manifest_missing() -> io::Result<()> {
+        let pack = TempDir::new("audit-loop")?;
+        std::os::unix::fs::symlink(MANIFEST, pack.path().join(MANIFEST))?;
+        let findings = audit(pack.path()).join("\n");
+        let expected = "language.toml: Too many levels of symbolic links";
+        assert!(findings.starts_with(expected), "{findings}");
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn audit_reports_a_file_name_that_is_not_utf8() -> io::Result<()> {
+        use std::os::unix::ffi::OsStringExt;
+
+        let pack = pack_without_data("audit-name")?;
+        let name = std::ffi::OsString::from_vec(vec![0xff]);
+        fs::write(pack.path().join(name), "")?;
+        assert_eq!(audit(pack.path()), ["\u{fffd}: the file name is not UTF-8"]);
+        Ok(())
     }
 }

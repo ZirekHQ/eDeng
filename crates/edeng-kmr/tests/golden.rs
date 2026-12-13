@@ -1,4 +1,4 @@
-//! The letters and sounds of the Kurmanji pack, without stress.
+//! Golden words of the Kurmanji pack: letters, sounds and stress.
 
 use edeng::{Input, LoadError, Phonemizer};
 

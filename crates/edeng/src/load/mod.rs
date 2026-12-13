@@ -116,7 +116,18 @@ fn check_content(source: &Source<'_>, manifest: &Manifest) -> Result<(), LoadErr
 /// The JSON schema of `language.toml`.
 #[cfg(feature = "schema")]
 pub fn pack_schema() -> schemars::Schema {
-    schemars::schema_for!(Manifest)
+    let bounds = schemars::transform::RecursiveTransform(bound_u32);
+    let settings = schemars::generate::SchemaSettings::default().with_transform(bounds);
+    settings.into_generator().into_root_schema_for::<Manifest>()
+}
+
+/// Gives a `uint32` schema a `maximum`, because validators do not enforce
+/// `format`.
+#[cfg(feature = "schema")]
+fn bound_u32(schema: &mut schemars::Schema) {
+    if schema.get("format").and_then(|format| format.as_str()) == Some("uint32") {
+        schema.insert("maximum".to_string(), u32::MAX.into());
+    }
 }
 
 fn check_versions(

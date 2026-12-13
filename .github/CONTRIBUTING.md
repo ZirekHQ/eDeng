@@ -50,11 +50,13 @@ Run the gates CI runs:
     cargo xtask check
     GH_TOKEN="$(gh auth token)" zizmor .    # after workflow changes; no token skips the online audits
 
-`cargo xtask check` runs these steps and stops at the first failure: `format`, `lint`, `test`,
-`doctest`, `wasm32`, `fuzz` and `data`. The `fuzz` step type-checks the fuzz target in `fuzz/`
-against the committed `fuzz/Cargo.lock`. The `data` step audits every pack. It fails when a file in a pack
-directory is not listed as a `[[data]]` entry in `language.toml`, or when an entry names a missing
-file. Each entry needs `file`, `licence` and `source`. CI also builds the four crates with Rust 1.85.
+`cargo xtask check` runs these steps and stops at the first failure: `format`, `lint`, `test`
+(doctests included), `wasm32`, `fuzz` and `data`. The `fuzz` step type-checks the fuzz target in
+`fuzz/` against the committed `fuzz/Cargo.lock`. The `data` step audits every pack. It fails when the
+pack does not load with its data files, when a file in a pack directory is not listed as a `[[data]]`
+entry in `language.toml`, when an entry names a missing file, or when the directory holds a symbolic
+link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `source`. CI also
+builds the four crates with Rust 1.85.
 
 Run `cargo xtask schema` after you change the pack format. It rewrites `schema/language.schema.json`
 from the loader types. Commit the rewritten file with the format change.
@@ -170,7 +172,7 @@ The engine rejects a pack that breaks one of these limits, and names the file an
 - A key in the `map` of `[fold]` lowercases to one letter, and no two keys lowercase to the same letter.
 - The rules whose `match` starts with the same letter have a context cost of at most 4096 together.
 
-The context cost counts the work to read `left` and `right`. Each side is walked from the item next to `match` outwards, with `places = 1` at the start. An item costs its number of alternatives times `places`. Then `places` becomes the smaller of two numbers. The first is `places` times the number of different lengths. The second is 1 plus the sum, over the items walked so far, of the longest length minus the shortest. A class or a single literal is one alternative with one length. A rule without context costs nothing.
+The context cost counts the work to read `left` and `right`. Each side is walked from the item next to `match` outwards, with `places = 1` at the start. An item costs its number of alternatives times `places`. Then `places` becomes the smaller of two numbers. The first is `places` times the number of different lengths. The second is 1 plus the sum, over the items walked so far, of the longest length minus the shortest. A class or a single literal is one alternative with one length. A rule without context costs 1.
 
 A rule with the same `match`, `left`, `right` and `scope` as an earlier rule never fires. It costs nothing, but the engine still checks it.
 

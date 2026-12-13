@@ -5,6 +5,8 @@ mod audit;
 mod compare;
 mod compare_file;
 mod schema;
+#[cfg(all(test, unix))]
+mod temp_dir;
 mod trace;
 
 use std::error::Error;
@@ -32,6 +34,7 @@ impl Step {
         let step = self.name;
         let status = Command::new(self.program)
             .args(self.args)
+            .current_dir(schema::root())
             .status()
             .map_err(|source| StepFailure::Spawn { step, source })?;
         if status.success() {
@@ -77,7 +80,6 @@ const LINT: &[&str] = &[
     "warnings",
 ];
 const TEST: &[&str] = &["test", "--locked", "--release", "--no-fail-fast"];
-const DOCTEST: &[&str] = &["test", "--locked", "--release", "--doc"];
 const FUZZ: &[&str] = &["check", "--locked", "--manifest-path", "fuzz/Cargo.toml"];
 const DATA: &[&str] = &["run", "--locked", "--quiet", "-p", "xtask", "--", "data"];
 const WASM32: &[&str] = &[
@@ -89,6 +91,8 @@ const WASM32: &[&str] = &[
     "edeng",
     "-p",
     "edeng-normalize",
+    "-p",
+    "edeng-kmr",
 ];
 
 fn steps() -> Vec<Step> {
@@ -96,7 +100,6 @@ fn steps() -> Vec<Step> {
         Step::cargo("format", FORMAT),
         Step::cargo("lint", LINT),
         Step::cargo("test", TEST),
-        Step::cargo("doctest", DOCTEST),
         Step::cargo("wasm32", WASM32),
         Step::cargo("fuzz", FUZZ),
         Step::cargo("data", DATA),
@@ -161,10 +164,17 @@ mod tests {
     #[test]
     fn check_runs_every_gate() {
         let names: Vec<_> = steps().iter().map(|s| s.name).collect();
-        assert_eq!(
-            names,
-            ["format", "lint", "test", "doctest", "wasm32", "fuzz", "data"]
-        );
+        assert_eq!(names, ["format", "lint", "test", "wasm32", "fuzz", "data"]);
+    }
+
+    #[test]
+    fn a_step_runs_from_the_workspace_root() {
+        let step = Step {
+            name: "root",
+            program: "git",
+            args: &["ls-files", "--error-unmatch", "fuzz/Cargo.toml"],
+        };
+        assert!(check_steps(&[step]).is_ok());
     }
 
     fn failing_step() -> Step {

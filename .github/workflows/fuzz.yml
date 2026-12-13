@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        run: rustup toolchain install nightly-2026-11-20 --profile minimal
+        run: rustup toolchain install nightly-2026-11-20 --profile minimal --no-self-update
 
       - name: Install cargo-fuzz
         run: cargo +nightly-2026-11-20 install cargo-fuzz --locked --version 0.13.2

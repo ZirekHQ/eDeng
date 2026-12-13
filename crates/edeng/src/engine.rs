@@ -165,7 +165,8 @@ impl Phonemizer {
         }
     }
 
-    /// Loads a language pack from memory.
+    /// Loads a language pack from memory. A `[[data]]` entry for any file other
+    /// than `words.tsv` is an error.
     pub fn from_pack(pack: &Pack<'_>) -> Result<Self, LoadError> {
         let (name, source) = pack.manifest_text()?;
         let manifest = load::manifest(name, source)?;
@@ -179,9 +180,9 @@ impl Phonemizer {
         file: (&str, &str),
         pack: &Pack<'_>,
     ) -> Result<Self, LoadError> {
+        load::check_data_read(manifest, file)?;
         let mut engine = Self::compile(manifest, file);
-        let mut data = manifest.data.iter();
-        if data.any(|entry| entry.file.get_ref() == WORD_LIST) {
+        if !manifest.data.is_empty() {
             let source = pack.text(WORD_LIST)?;
             engine.words = engine.parse_lexicon(source).map_err(pack_fault)?;
         }

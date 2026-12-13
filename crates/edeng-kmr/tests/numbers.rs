@@ -170,6 +170,10 @@ fn ordinals_add_em_or_yem_to_the_last_word() -> Outcome {
         ("21em", "bîst û yekem"),
         ("100em", "sedem"),
         ("3emîn", "sêyemîn"),
+        ("3em-baz", "sêyem baz"),
+        ("3em'baz", "sêyem baz"),
+        ("3em’baz", "sêyem baz"),
+        ("3em?baz", "sêyem baz"),
     ])
 }
 
@@ -251,6 +255,11 @@ fn money_and_units_read_the_number_as_sounds() -> Outcome {
         ("1,5 km", "jˈɛk cˌilomɛtrˈɛ u nˈiv"),
         ("€1000000000,5", "hɛzˈar mɪljˈon behnˈok pˈendʒ ˌɛʊɾˈo"),
     ])
+}
+
+#[test]
+fn one_is_said_for_a_million_group_after_a_higher_group() -> Outcome {
+    reads(&[("1001000000", "hɛzˈar jˈɛk mɪljˈon")])
 }
 
 #[test]

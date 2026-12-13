@@ -348,8 +348,7 @@ impl<'a> Lexer<'a> {
     /// A time, date or ordinal at the current position, and its bytes.
     fn form(&self) -> Option<(TokenKind<'a>, usize)> {
         let data = &self.format.numbers;
-        let word = |text: &str| word_len(text, &self.format.marks);
-        if let Some((value, suffix, len)) = forms::ordinal(data, self.from(self.pos), word) {
+        if let Some((value, suffix, len)) = forms::ordinal(data, self.from(self.pos), letters_len) {
             return Some((TokenKind::Ordinal { value, suffix }, len));
         }
         let (value, len) = forms::moment(data, self.line, self.pos)?;

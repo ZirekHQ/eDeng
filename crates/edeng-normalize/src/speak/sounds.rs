@@ -105,10 +105,11 @@ impl<'a> Reading<'a> {
             2 | 4 => &self.sounds.million,
             _ => "",
         };
+        let after_higher = position == 2 && groups >= 4;
         match value {
-            0 if position == 2 && groups >= 4 => {}
+            0 if after_higher => {}
             0 => return,
-            1 if (1..=3).contains(&position) => {}
+            1 if (1..=3).contains(&position) && !after_higher => {}
             _ => self.below_thousand(value, position == 0),
         }
         self.push(magnitude.to_owned());

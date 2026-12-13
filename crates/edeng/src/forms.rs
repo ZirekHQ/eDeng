@@ -21,7 +21,7 @@ pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value,
 }
 
 /// The ordinal at the start of `text`: its value, the suffix as written and its
-/// bytes. `word` measures the word at the start of a text, which must be a
+/// bytes. `word` measures the letters at the start of a text, which must be a
 /// suffix of the pack.
 pub(crate) fn ordinal<'a>(
     data: &NumberData,

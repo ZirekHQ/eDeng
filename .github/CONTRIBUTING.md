@@ -92,7 +92,7 @@ An example passes only if its `rule` placed the stress. A stress pass needs at l
 
 ## Word lists
 
-A word list is a file of tab-separated lines. A pack declares `words.tsv` in a `[[data]]` entry. A caller passes the same format to `Phonemizer::parse_lexicon`.
+A word list is a file of tab-separated lines. A pack declares `words.tsv` in a `[[data]]` entry. It is the only data file the engine reads, and a pack that declares another one does not load. A caller passes the same format to `Phonemizer::parse_lexicon`.
 
 ```text
 written	say	note

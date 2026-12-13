@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
+use std::ops::RangeInclusive;
 
 use edeng_normalize::{Agreement, Amount, Case, Digits, Gender, Meridiem, Value};
 
@@ -9,6 +10,8 @@ const HEADER: &str = "input\ttype\tfields\tspoken";
 
 #[derive(Debug)]
 pub struct Row<'a> {
+    pub file: &'a str,
+    pub line: usize,
     pub input: &'a str,
     pub kind: &'a str,
     pub fields: &'a str,
@@ -32,24 +35,27 @@ pub const READERS: &[(&str, Reader)] = &[
     ("symbol", symbol),
 ];
 
-pub fn rows(table: &str) -> Result<Vec<Row<'_>>, Box<dyn Error>> {
+pub fn rows<'a>(file: &'a str, table: &'a str) -> Result<Vec<Row<'a>>, Box<dyn Error>> {
     let mut lines = table.lines();
     if lines.next() != Some(HEADER) {
-        return Err("the first line is not the header".into());
+        return Err(format!("{file}:1: the first line is not the header").into());
     }
-    lines.map(row).collect()
+    let numbered = lines.zip(2..);
+    numbered.map(|(text, line)| row(file, line, text)).collect()
 }
 
-fn row(line: &str) -> Result<Row<'_>, Box<dyn Error>> {
-    let columns: Vec<_> = line.split('\t').collect();
+fn row<'a>(file: &'a str, line: usize, text: &'a str) -> Result<Row<'a>, Box<dyn Error>> {
+    let columns: Vec<_> = text.split('\t').collect();
     match *columns.as_slice() {
         [input, kind, fields, spoken] => Ok(Row {
+            file,
+            line,
             input,
             kind,
             fields,
             spoken,
         }),
-        _ => Err(format!("a row needs four columns: {line}").into()),
+        _ => Err(format!("{file}:{line}: a row needs four columns: {text}").into()),
     }
 }
 
@@ -154,19 +160,27 @@ fn ordinal(fields: &mut Fields<'_>) -> Option<Value> {
     ))
 }
 
+fn within(range: RangeInclusive<u8>, text: &str) -> Option<u8> {
+    number(text).filter(|value| range.contains(value))
+}
+
+fn sixtieth(text: &str) -> Option<u8> {
+    within(0..=59, text)
+}
+
 fn date(fields: &mut Fields<'_>) -> Option<Value> {
     Some(Value::date(
-        number(fields.remove("day")?)?,
-        number(fields.remove("month")?)?,
+        within(1..=31, fields.remove("day")?)?,
+        within(1..=12, fields.remove("month")?)?,
         optional(fields, "year", number)?,
     ))
 }
 
 fn clock(fields: &mut Fields<'_>) -> Option<Value> {
     Some(Value::clock(
-        number(fields.remove("hour")?)?,
-        number(fields.remove("minute")?)?,
-        optional(fields, "second", number)?,
+        within(0..=23, fields.remove("hour")?)?,
+        sixtieth(fields.remove("minute")?)?,
+        optional(fields, "second", sixtieth)?,
         optional(fields, "period", meridiem)?,
     ))
 }

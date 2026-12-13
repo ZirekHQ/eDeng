@@ -31,10 +31,12 @@ fn categories<const N: usize>(
         .collect()
 }
 
+const FILES: [(&str, &str); 3] = [("eng.tsv", ENG), ("spa.tsv", SPA), ("ara.tsv", ARA)];
+
 #[test]
 fn every_row_fits_one_value() -> Result<(), Box<dyn Error>> {
-    for file in [ENG, SPA, ARA] {
-        for row in rows(file)? {
+    for (name, file) in FILES {
+        for row in rows(name, file)? {
             assert!(value_of(&row).is_some(), "{row:?}");
             assert!(!row.input.is_empty() && !row.spoken.is_empty(), "{row:?}");
         }
@@ -43,9 +45,22 @@ fn every_row_fits_one_value() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_fault_in_a_table_names_the_file_and_line() -> Result<(), Box<dyn Error>> {
+    let header = "input\ttype\tfields\tspoken";
+    let good = format!("{header}\na\tb\tc\td");
+    let row = rows("x.tsv", &good)?.pop();
+    assert_eq!(row.map(|row| (row.file, row.line)), Some(("x.tsv", 2)));
+    for (table, place) in [("input", "x.tsv:1"), (&*format!("{header}\na"), "x.tsv:2")] {
+        let fault = rows("x.tsv", table).err().map(|error| error.to_string());
+        assert!(fault.is_some_and(|text| text.starts_with(place)), "{table}");
+    }
+    Ok(())
+}
+
+#[test]
 fn each_file_has_three_rows_of_each_type() -> Result<(), Box<dyn Error>> {
-    for (name, file) in [("eng.tsv", ENG), ("spa.tsv", SPA), ("ara.tsv", ARA)] {
-        let rows = rows(file)?;
+    for (name, file) in FILES {
+        let rows = rows(name, file)?;
         for (kind, _) in READERS {
             assert!(count(&rows, kind) >= 3, "{name}: {kind}");
         }
@@ -129,10 +144,37 @@ fn one_other_judges_the_value_of_one() -> Result<(), Box<dyn Error>> {
 
 fn row<'a>(kind: &'a str, fields: &'a str) -> Row<'a> {
     Row {
+        file: "x.tsv",
+        line: 2,
         input: "x",
         kind,
         fields,
         spoken: "x",
+    }
+}
+
+#[test]
+fn value_of_rejects_a_date_out_of_range() {
+    assert!(value_of(&row("date", "day=31 month=12")).is_some());
+    for fields in [
+        "day=0 month=1",
+        "day=32 month=1",
+        "day=1 month=0",
+        "day=1 month=13",
+    ] {
+        assert_eq!(value_of(&row("date", fields)), None, "{fields}");
+    }
+}
+
+#[test]
+fn value_of_rejects_a_time_out_of_range() {
+    assert!(value_of(&row("clock", "hour=23 minute=59 second=59")).is_some());
+    for fields in [
+        "hour=24 minute=0",
+        "hour=0 minute=60",
+        "hour=0 minute=0 second=60",
+    ] {
+        assert_eq!(value_of(&row("clock", fields)), None, "{fields}");
     }
 }
 

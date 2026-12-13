@@ -164,9 +164,27 @@ fn other_schema(found: i64) -> Option<String> {
 }
 
 fn release(version: &str) -> Option<[u64; 3]> {
-    let core = version.split(['-', '+']).next()?;
+    // `+` splits first, because build metadata may contain `-`.
+    let (rest, build) = suffix(version, '+');
+    let (core, pre) = suffix(rest, '-');
+    if !build.into_iter().chain(pre).all(are_identifiers) {
+        return None;
+    }
     let numbers: Option<Vec<u64>> = core.split('.').map(|part| part.parse().ok()).collect();
     numbers?.try_into().ok()
+}
+
+fn suffix(version: &str, mark: char) -> (&str, Option<&str>) {
+    let split = version.split_once(mark);
+    split.map_or((version, None), |(head, tail)| (head, Some(tail)))
+}
+
+/// Whether `suffix` is a list of identifiers separated by dots, each made of
+/// ASCII letters, digits and hyphens and none empty.
+fn are_identifiers(suffix: &str) -> bool {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || c == '-';
+    let mut identifiers = suffix.split('.');
+    identifiers.all(|one| !one.is_empty() && one.chars().all(allowed))
 }
 
 fn check_provenance(source: &Source<'_>, manifest: &Manifest) -> Result<(), LoadError> {

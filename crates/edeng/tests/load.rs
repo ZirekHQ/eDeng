@@ -31,6 +31,19 @@ fn a_newer_pack_is_rejected_by_line() {
     assert_eq!(rejected_line(&toml), at(2));
 }
 
+fn needing(version: &str) -> String {
+    let wanted = format!("min_engine = \"{version}\"");
+    MINIMAL.replace("min_engine = \"0.1.0\"", &wanted)
+}
+
+#[test]
+fn a_malformed_version_suffix_is_rejected_by_line() {
+    for version in ["0.0.0-", "0.0.0+", "0.0.0-a..b", "0.0.0-a b", "0.0.0+a+b"] {
+        assert_eq!(rejected_line(&needing(version)), at(2), "{version}");
+    }
+    assert_eq!(rejected_line(&needing("0.0.0-rc.1+build-5")), None);
+}
+
 #[test]
 fn a_newer_pack_with_unknown_sections_reports_the_engine_version() {
     let toml = MINIMAL.replace("0.1.0", "9.0.0") + "\n[later]\nkey = 1\n";

@@ -143,16 +143,11 @@ fn source(rows: &str) -> String {
     format!("written\tsay\tnote\n{rows}")
 }
 
-fn with(rows: &str, text: &str) -> Result<String, LoadError> {
+fn with(rows: &str, text: &str) -> Result<String, Box<dyn Error>> {
     let engine = synthetic()?;
     let lexicon = engine.parse_lexicon(&source(rows));
-    let lexicon = lexicon.map_err(|all| all.into_iter().next());
-    Ok(match lexicon {
-        Ok(lexicon) => engine
-            .with_lexicon(lexicon)
-            .map_or_else(|e| e.to_string(), |engine| say(&engine, text)),
-        Err(error) => format!("{error:?}"),
-    })
+    let lexicon = lexicon.map_err(|all| format!("{all:?}"))?;
+    Ok(say(&engine.with_lexicon(lexicon)?, text))
 }
 
 fn bad_lines(rows: &str) -> Result<Vec<usize>, LoadError> {
@@ -171,33 +166,33 @@ fn every_bad_ipa_line_is_reported() -> Result<(), LoadError> {
 }
 
 #[test]
-fn a_capital_matches_that_spelling_only() -> Result<(), LoadError> {
+fn a_capital_matches_that_spelling_only() -> Result<(), Box<dyn Error>> {
     assert_eq!(with("Ka\tee\n", "Ka ka KA")?, "ee ka ka.");
     Ok(())
 }
 
 #[test]
-fn a_lowercase_entry_matches_any_case_by_folded_form() -> Result<(), LoadError> {
+fn a_lowercase_entry_matches_any_case_by_folded_form() -> Result<(), Box<dyn Error>> {
     assert_eq!(with("ka\tee\n", "ka KA qa kak")?, "ee ee ee kak.");
     Ok(())
 }
 
 #[test]
-fn the_caller_list_wins_over_the_pack_list() -> Result<(), LoadError> {
+fn the_caller_list_wins_over_the_pack_list() -> Result<(), Box<dyn Error>> {
     assert_eq!(say(&synthetic()?, "ta"), "te.");
     assert_eq!(with("ta\tee\n", "ta")?, "ee.");
     Ok(())
 }
 
 #[test]
-fn hyphen_and_camel_parts_use_both_lists() -> Result<(), LoadError> {
+fn hyphen_and_camel_parts_use_both_lists() -> Result<(), Box<dyn Error>> {
     assert_eq!(with("ka\tee\n", "ak-ka-ta")?, "akeete.");
     assert_eq!(with("ka\tee\n", "akKa")?, "ak ee.");
     Ok(())
 }
 
 #[test]
-fn the_whole_token_is_looked_up_before_its_parts() -> Result<(), LoadError> {
+fn the_whole_token_is_looked_up_before_its_parts() -> Result<(), Box<dyn Error>> {
     assert_eq!(with("akKa\tt\nka\tee\n", "akKa")?, "t.");
     Ok(())
 }
@@ -217,7 +212,7 @@ fn ipa_with_spaces_is_one_part_per_group() -> Result<(), LoadError> {
 }
 
 #[test]
-fn a_respelling_uses_pack_phonemes_and_no_other_entry() -> Result<(), LoadError> {
+fn a_respelling_uses_pack_phonemes_and_no_other_entry() -> Result<(), Box<dyn Error>> {
     assert_eq!(with("x\tz\n", "x")?, "ta kˈe.");
     assert_eq!(with("x\tka\nka\tee\n", "x")?, "ka.");
     let words = "written\tsay\tnote\nz\tee\nx\tz\n";
@@ -295,7 +290,12 @@ fn a_declared_word_list_must_be_in_the_pack() {
 }
 
 #[test]
-fn many_listed_words_are_read_in_linear_time() -> Result<(), LoadError> {
+fn a_faulty_list_fails_the_helper() {
+    assert!(with("x\t\n", "x").is_err());
+}
+
+#[test]
+fn many_listed_words_are_read_in_linear_time() -> Result<(), Box<dyn Error>> {
     let start = Instant::now();
     let rows = format!("a\t{}\n", "ka ".repeat(42));
     with(&rows, &"a ".repeat(10_000))?;

@@ -207,7 +207,7 @@ fn ellipsis(tokens: &Tokens) -> Vec<String> {
 
 /// Whether `c` can start a word.
 fn is_letter(c: char) -> bool {
-    c.is_alphabetic()
+    c.is_alphabetic() && !is_combining_mark(c)
 }
 
 fn letters_len(text: &str) -> usize {
@@ -691,6 +691,14 @@ mod tests {
     fn combining_marks_belong_to_the_word() -> Result<(), Box<dyn Error>> {
         let f = kmr()?;
         assert_eq!(kinds("s\u{327}ev", &f), [Word("s\u{327}ev")]);
+        Ok(())
+    }
+
+    #[test]
+    fn an_alphabetic_mark_without_a_letter_does_not_start_a_word() -> Result<(), Box<dyn Error>> {
+        let f = kmr()?;
+        assert_eq!(strays("\u{345}a", &f), [Span::new(0, 2)]);
+        assert_eq!(kinds("a\u{345}", &f), [Word("a\u{345}")]);
         Ok(())
     }
 

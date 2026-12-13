@@ -36,6 +36,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Tests show that the Kurmanji pack reads every recorded sentence as the old crate does, and every row of `crates/edeng-kmr/tests/divergence.tsv` like its spelling (#34).
 - Provenance rule for engine code in `AGENTS.md` and `.github/CONTRIBUTING.md` (#14, #16).
 - Design note in `docs/design.md` (NO_ISSUE).
+- Contributor agreement in `CLA.md` and a `CLA` check on pull requests (#15).
 - The engine recognises the money, units, titles and fixed symbols that a pack lists. A currency sign before a number belongs to that number. A pack that loads number words speaks them, and another pack reads them as written. The Kurmanji pack lists them and loads number words (#33).
 
 ### Changed

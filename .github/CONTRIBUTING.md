@@ -2,8 +2,29 @@
 
 eDeng turns text into phonemes for speech engines. Language rules live in plain data files, so
 native speakers can improve a language without writing Rust. The project is GPL-3.0-or-later.
+Contributions need the Contributor License Agreement below.
 
-Material copied or converted from third parties keeps its own licence.
+## Contributor License Agreement (required)
+
+Before your first PR is merged, read the [Contributor License Agreement](../CLA.md) and agree to it
+by adding a comment to the PR that holds only this sentence:
+
+> I have read the Zirek Individual Contributor License Agreement, version 1.0, and I agree to it.
+
+The `CLA` check on the PR turns green once every commit author, every committer and the person who
+opened the PR have agreed. You sign once per repository: the check records it, so your later eDeng
+PRs pass without a new comment. If it lists an email instead of your name, that commit's email
+isn't linked to your GitHub account. Amend the commit and push again, or add the email to your
+account and post the agreement comment again to re-run the check.
+
+You keep the copyright in your work. The CLA lets the project change its licence later without
+tracking down every contributor, for example to publish apps that use eDeng in stores whose terms
+conflict with the GPL. eDeng stays GPL-3.0-or-later today, and every release published under that
+licence stays available under it. A Developer Certificate of Origin (DCO) sign-off would not be
+enough: it only confirms that you may submit the work under the current licence.
+
+Material copied or converted from third parties keeps its own licence, and the agreement does not
+let the project relicense it.
 
 ## Set up
 

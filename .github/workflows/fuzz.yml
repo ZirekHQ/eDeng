@@ -1,0 +1,41 @@
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phonemize:
+    name: phonemize
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install nightly-2026-11-20 --profile minimal --no-self-update
+
+      - name: Install cargo-fuzz
+        run: cargo +nightly-2026-11-20 install cargo-fuzz --locked --version 0.13.2
+
+      - name: cargo fetch
+        run: cargo +nightly-2026-11-20 fetch --locked --manifest-path fuzz/Cargo.toml
+
+      - name: Fuzz for 10 minutes
+        run: cargo +nightly-2026-11-20 fuzz run phonemize -- -max_total_time=600 -timeout=10
+
+      # The runner discards fuzz/artifacts after the job, so the log is the only copy.
+      - name: Print failing inputs
+        if: failure()
+        run: find fuzz -path 'fuzz/artifacts/*' -type f -print -exec base64 -w0 {} \; -exec echo \;

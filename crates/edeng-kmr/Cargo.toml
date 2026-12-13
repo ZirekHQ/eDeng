@@ -1,0 +1,22 @@
+[package]
+name = "edeng-kmr"
+description = "The Kurmanji language pack for eDeng"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+include = ["/src/**", "/pack/**", "/COPYING", "/NOTICE"]
+
+[dependencies]
+edeng = { workspace = true }
+
+[dev-dependencies]
+edeng-normalize = { path = "../edeng-normalize" }
+edeng-testkit = { path = "../edeng-testkit" }
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

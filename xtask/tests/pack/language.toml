@@ -1,0 +1,113 @@
+schema = 1
+min_engine = "0.1.0"
+language = "zxx"
+inventory_version = 1
+licence = "GPL-3.0-or-later"
+source = "invented for tests"
+
+[inventory]
+vowels = ["a", "e"]
+consonants = ["b", "d", "ʃ"]
+
+[fold]
+alphabet = "abdeş"
+map = { "ß" = "b" }
+
+[classes]
+V = ["a", "e"]
+
+[tokens]
+joiners = "-"
+comma = ","
+colon = ":"
+question = "?"
+exclamation = "!"
+full_stop = "."
+ellipsis = ["…", "..."]
+dashes = "–—"
+brackets = "()[]"
+minus = "−"
+hyphen_minus = "-"
+minus_after = "(["
+lowercase_continues = true
+camel_split = true
+
+[boundary.context]
+suffixes = ["ed", "a"]
+min_vowels = 2
+repeat = false
+
+[boundary.stress]
+suffixes = ["a"]
+min_vowels = 2
+repeat = true
+
+[[pass]]
+type = "letters"
+
+[[pass.rule]]
+match = "ş"
+left = ["^", "@V"]
+right = [["a", "e"], "!@V", "$"]
+scope = "context"
+sounds = "ʃ"
+examples = [["aşeb", "aʃeb"]]
+
+[[pass.rule]]
+match = "d"
+sounds = ""
+examples = [["ad", "a"]]
+
+[numbers.format]
+group = "."
+decimal = ","
+
+[numbers.words]
+units = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t"]
+tens = ["ba", "ca", "da", "fa", "ga", "ha", "ja", "ka"]
+hundred = "bab"
+thousand = "dad"
+million = "ded"
+and = "e"
+
+[numbers.sounds]
+units = ["a", "ba", "da", "ʃa", "ab", "ad", "aʃ", "be", "de", "ʃe"]
+teens = ["a", "ba", "da", "ʃa", "ab", "ad", "aʃ", "be", "de", "ʃe"]
+tens = ["ba", "da", "ʃa", "ab", "ad", "aʃ", "be", "de"]
+and = "e"
+hundred = "bˈab"
+thousand = "dˈad"
+million = "dˈed"
+decimal_word = "beb"
+
+[numbers.calendar]
+months = ["ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak", "al", "am"]
+
+[numbers.clock]
+hour = "ha"
+quarter = "qa"
+half = "he"
+to = "ta"
+minute = "mi"
+second = "se"
+
+[numbers.ordinal]
+plain = ["ed", "ded"]
+formal = ["ade", "dade"]
+
+[numbers.units]
+km = "kab"
+
+[numbers.currencies]
+EUR = { sign = "€", word = "eb" }
+
+[numbers.titles]
+Ab = "abde"
+
+[numbers.fixed]
+"%" = "bˈaʃ"
+
+[[data]]
+file = "words.tsv"
+licence = "GPL-3.0-or-later"
+source = "invented for tests"

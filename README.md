@@ -6,8 +6,22 @@ eDeng turns text into phonemes for speech engines. Language rules live in plain 
 
 ## Status
 
-Early development. The engine (`edeng`) and number reading (`edeng-normalize`) work, but there is no language pack yet. The Kurmanji pack comes next.
+Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals. Callers can put notes on spans of the text, such as exact phonemes or a respelling (a note that cannot be applied is listed in `ignored_notes`), and can add their own word list; the format is in [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#word-lists).
 
+## Crates
+
+| Crate | Contents |
+| --- | --- |
+| `edeng` | The engine. |
+| `edeng-normalize` | Number types and number reading. |
+| `edeng-testkit` | Runs the examples and golden tests of language packs. |
+| `edeng-kmr` | The Kurmanji pack. |
+
+Releases are pre-releases, and `cargo add` skips them unless you name the version. Once it is on crates.io, run for example `cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1`.
+
+## Development
+
+The workspace holds the four crates under `crates/`. `cargo xtask check` runs every gate. `cargo xtask trace kmr <word>` shows which pass rules read a word. `cargo xtask compare-espeak <corpus.txt>` lists the lines that an installed `espeak-ng` reads differently. `cargo xtask compare-file <corpus.txt> <expected.txt>` lists the lines that are not read as a file of expected output says. See [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md).
 ## Plan
 
 - First users: `dengjen` and `dengjen-nvda`.
@@ -16,4 +30,4 @@ Early development. The engine (`edeng`) and number reading (`edeng-normalize`) w
 
 ## Licence
 
-GPL-3.0-or-later. See [`COPYING`](COPYING) and [`NOTICE`](NOTICE) for the projects eDeng builds on.
+GPL-3.0-or-later. See [`COPYING`](https://github.com/ZirekHQ/eDeng/blob/main/COPYING) and [`NOTICE`](https://github.com/ZirekHQ/eDeng/blob/main/NOTICE) for the projects eDeng builds on.

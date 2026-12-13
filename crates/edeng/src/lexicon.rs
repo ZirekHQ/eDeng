@@ -356,10 +356,11 @@ impl Phonemizer {
 
     fn respelled(&self, text: &str, clause_final: bool) -> Vec<Part> {
         let camel_split = self.format().camel_split;
-        let lone = text.split_whitespace().nth(1).is_none();
+        let words = text.split_whitespace().map(|w| self.format().spoken(w));
+        let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
+        let lone = words.len() == 1;
         let mut parts = Vec::new();
-        for word in text.split_whitespace() {
-            let spoken = self.format().spoken(word);
+        for spoken in words {
             let last = lone && is_single(&spoken, camel_split);
             let sounds = |piece: &str| self.respelled_piece(piece, clause_final && last);
             parts.extend(part::read(&spoken, camel_split, sounds));

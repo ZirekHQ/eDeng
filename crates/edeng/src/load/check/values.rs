@@ -312,9 +312,13 @@ fn visible(sign: &str) -> String {
     Visible::new(sign).text.into_owned()
 }
 
-/// Whether `sign` can be met: its visible form is not empty, has no whitespace
-/// or ASCII digit, and yields no token.
+/// Whether `sign` can be met: it has at most [`MAX_SAY_CHARS`] characters, and
+/// its visible form is not empty, has no whitespace or ASCII digit, and yields
+/// no token.
 fn readable(sign: &str, format: &TokenFormat) -> bool {
+    if sign.chars().count() > MAX_SAY_CHARS {
+        return false;
+    }
     let sign = visible(sign);
     let taken = |c: char| c.is_ascii_digit() || c.is_whitespace();
     !sign.is_empty() && !sign.chars().any(taken) && tokenize(&sign, format).is_empty()

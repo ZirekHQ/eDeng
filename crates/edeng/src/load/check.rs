@@ -389,12 +389,13 @@ fn order_fault(at: usize, kind: &PassKind) -> &'static str {
 }
 
 /// Why a `[[data]]` path does not name another file of the pack. It must not
-/// be absolute or have a `.`, `..` or empty part.
+/// be absolute, have a `.`, `..` or empty part, or hold a `:`.
 fn path_fault(path: &str) -> Option<&'static str> {
     if path == PACK_MANIFEST {
         return Some("is the manifest");
     }
     path.split(['/', '\\'])
-        .any(|part| matches!(part, "" | "." | "..") || part.ends_with(':'))
+        // On Windows a `:` names a drive or a file stream.
+        .any(|part| matches!(part, "" | "." | "..") || part.contains(':'))
         .then_some("is not a plain path inside the pack")
 }

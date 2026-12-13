@@ -362,6 +362,17 @@ fn a_note_on_a_sign_skips_the_invisible_character_after_it() -> Outcome {
 }
 
 #[test]
+fn a_listed_currency_sign_with_an_invisible_character_keeps_the_minus() -> Outcome {
+    let pack = PACK.replace(r#"sign = "€""#, "sign = \"€\u{200b}\"");
+    let engine = Phonemizer::from_toml_named("language.toml", &pack)?;
+    for text in ["€-2,5", "-€2,5"] {
+        let out = engine.phonemize(&Input::text(text));
+        assert_eq!(said(&out), said(&read(text)?), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_listed_sign_with_an_invisible_character_is_met() -> Outcome {
     let pack = PACK.replace(r#""%" = "bo""#, "\"*\u{200b}\" = \"bo\"");
     let engine = Phonemizer::from_toml_named("language.toml", &pack)?;

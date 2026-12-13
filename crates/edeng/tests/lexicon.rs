@@ -120,6 +120,16 @@ fn a_respelling_of_several_words_is_not_clause_final() -> Result<(), Box<dyn Err
     Ok(())
 }
 
+#[test]
+fn a_respelling_of_one_word_and_a_mark_stays_clause_final() -> Result<(), Box<dyn Error>> {
+    let pack = PACK.replace("] }]\n", UNLESS_FINAL);
+    let engine = load_pack(&pack, b"written\tsay\tnote\n")?;
+    let list = engine.parse_lexicon(&source("x\t! ta\n"));
+    let list = list.map_err(|all| format!("{all:?}"))?;
+    assert_eq!(say(&engine.with_lexicon(list)?, "x"), "tˈa.");
+    Ok(())
+}
+
 fn synthetic() -> Result<Phonemizer, LoadError> {
     load(PACK_WORDS.as_bytes())
 }

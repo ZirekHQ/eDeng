@@ -294,6 +294,16 @@ fn unreadable_values_are_rejected_by_line() {
 }
 
 #[test]
+fn a_fixed_symbol_has_a_length_limit() {
+    let fixed = |length: usize| {
+        let sign = "‰".repeat(length);
+        format!("{MINIMAL}[numbers.fixed]\n\"{sign}\" = \"a\"\n")
+    };
+    assert_eq!(rejected_line(&fixed(128)), None);
+    assert_eq!(rejected_line(&fixed(129)), at(12));
+}
+
+#[test]
 fn a_sign_is_not_a_clause_mark() {
     let tokens = "[tokens]\njoiners = \"-'\"\ncomma = \",\"\ncolon = \":\"\nquestion = \"?\"\n\
                   exclamation = \"!\"\nfull_stop = \".\"\nellipsis = []\ndashes = \"–\"\n\
@@ -881,6 +891,8 @@ fn a_bad_data_path_is_rejected_by_line() {
         "a/../w.tsv",
         "/w.tsv",
         "./language.toml",
+        "C:w.tsv",
+        "C:../w.tsv",
     ];
     assert_section_lines(&bad.map(|file| (entry(file), 12)));
     let twice = format!("{}\n{}", entry("w.tsv"), entry("w.tsv"));

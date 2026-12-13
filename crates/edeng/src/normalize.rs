@@ -8,6 +8,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::load::format::{self, Clock, List, Numbers, Ordinal, Words};
 use crate::load::Tokens;
+use crate::visible::Visible;
 
 /// The data of the `[tokens]` and `[numbers]` sections that recognition needs.
 pub(crate) fn data(tokens: &Tokens) -> NumberData {
@@ -110,7 +111,8 @@ fn add_names(data: &mut NumberData, numbers: &Numbers) {
     let words = currencies.clone();
     let words = words.map(|(code, c)| (code.clone(), c.word.get_ref().clone()));
     data.currencies = words.collect();
-    let signs = currencies.map(|(code, c)| (c.sign.get_ref().clone(), code.clone()));
+    let visible = |sign: &str| Visible::new(sign).text.into_owned();
+    let signs = currencies.map(|(code, c)| (visible(c.sign.get_ref()), code.clone()));
     data.signs = signs.filter(|(sign, _)| !sign.is_empty()).collect();
     data.units = names(numbers.units.as_ref());
     data.titles = names(numbers.titles.as_ref());

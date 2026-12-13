@@ -35,7 +35,7 @@ jobs:
       - name: Fuzz for 10 minutes
         run: cargo +nightly-2026-11-20 fuzz run phonemize -- -max_total_time=600 -timeout=10
 
-      # No artifact upload action is pinned in this repository.
+      # The runner discards fuzz/artifacts after the job, so the log is the only copy.
       - name: Print failing inputs
         if: failure()
         run: find fuzz -path 'fuzz/artifacts/*' -type f -print -exec base64 -w0 {} \; -exec echo \;

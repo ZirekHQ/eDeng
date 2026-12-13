@@ -25,7 +25,7 @@ jobs:
 
       - name: Install Rust toolchain
         run: |
-          rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          rustup toolchain install stable --profile minimal --no-self-update --component clippy,rustfmt --target wasm32-unknown-unknown
           rustup default stable
 
       - name: Cache cargo artifacts

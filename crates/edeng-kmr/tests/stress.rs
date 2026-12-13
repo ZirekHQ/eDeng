@@ -8,7 +8,7 @@ use edeng::{Input, Phonemizer, Sentence};
 
 const PARITY: &str = include_str!("parity_words.tsv");
 
-/// Intentional differences listed in `differences.md`.
+/// Rows of `parity_words.tsv` skipped on purpose; `differences.md` explains them.
 const SKIPPED: &[&str] = &["ba\u{ad}ran", "ba\u{200c}ran"];
 
 type Outcome = Result<(), Box<dyn Error>>;

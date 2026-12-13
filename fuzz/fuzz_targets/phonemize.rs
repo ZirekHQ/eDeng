@@ -70,8 +70,7 @@ fn note(kind: u8, content: String) -> Note {
     }
 }
 
-/// Every phoneme is an inventory symbol, since the engine builds phonemes only
-/// by splitting text into inventory symbols. Every span lies in `text`.
+/// Every phoneme is an inventory symbol, and every span lies in `text`.
 fn check(engine: &Phonemizer, text: &str, input: &Input) {
     let out = engine.phonemize(input);
     let sliceable = |span: Span| text.get(span.start..span.end).is_some();

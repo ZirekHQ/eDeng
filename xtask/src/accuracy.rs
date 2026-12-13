@@ -51,7 +51,7 @@ fn measure(list: &Path) -> Result<Accuracy, Box<dyn Error>> {
     Ok(score.map_err(|e| format!("{name}: {e}"))?)
 }
 
-/// `None` when the checkout at `base` has no accuracy command.
+/// `None` when the checkout at `base` has no `xtask` crate or no accuracy command.
 fn checkout_accuracy(base: &Path, list: &Path) -> Result<Option<Accuracy>, Box<dyn Error>> {
     if !base.is_dir() {
         return Err(format!("no base checkout at {}", base.display()).into());
@@ -62,8 +62,8 @@ fn checkout_accuracy(base: &Path, list: &Path) -> Result<Option<Accuracy>, Box<d
     base_accuracy(|args| cargo_xtask(base, args), list)
 }
 
-/// Builds inside `base`, so that a shared target directory cannot hand the base
-/// run the build of the head.
+/// Builds inside `base` with its own `CARGO_TARGET_DIR`, so that a shared target
+/// directory cannot hand the base run the build of the head.
 fn base_command(base: &Path, args: &[&OsStr]) -> Command {
     let mut cargo = Command::new("cargo");
     cargo.args(BASE_XTASK).args(args).current_dir(base);

@@ -117,7 +117,7 @@ jobs:
               --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
               '{login: $login, cla_version: "1.0", pull_request: $pr, comment: $url, recorded_at: $date}' \
               | base64 -w0)
-            # Fails with 422 when a concurrent run already recorded the same person.
+            # Fails with 422 when a concurrent run already recorded the person; is_signed confirms it.
             gh api -X PUT "repos/${REPO}/contents/signatures/${login}.json" \
               -f message="Record CLA agreement from ${login}" -f branch="$BRANCH" -f content="$content" \
               >/dev/null 2>&1 || is_signed "$login"

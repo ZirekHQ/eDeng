@@ -67,7 +67,7 @@ jobs:
         run: rustup toolchain install stable --profile minimal
 
       # Compile nothing in this job before or during the publish: a build script or proc macro
-      # could tamper with the runner and capture the token.
+      # could tamper with the runner and capture the token. Keep --no-verify on the publish.
       - name: Publish to crates.io
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

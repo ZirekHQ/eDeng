@@ -1,15 +1,33 @@
-//! The Kurmanji readings, taken from `dengjen`'s `divergence.tsv`, fit the types.
+//! The Kurmanji readings in `fixtures/types.tsv` fit the types.
 
 #[path = "../../edeng-normalize/tests/support/mod.rs"]
 mod support;
 
 use std::error::Error;
 
+use edeng::{Input, Phonemizer, Sentence};
 use support::{count, rows, value_of};
 
 const KMR: &str = include_str!("fixtures/types.tsv");
 
-/// The number of rows the source table supports for each type it covers.
+fn say(engine: &Phonemizer, text: &str) -> Vec<String> {
+    let out = engine.phonemize(&Input::text(text));
+    out.sentences.iter().map(Sentence::text).collect()
+}
+
+#[test]
+fn the_pack_reads_each_row_as_its_spoken_form() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_kmr::phonemizer()?;
+    let differs = rows("types.tsv", KMR)?.into_iter().filter_map(|row| {
+        let got = say(&engine, row.input);
+        let want = say(&engine, row.spoken);
+        (got != want).then(|| format!("{}: got {got:?} want {want:?}", row.input))
+    });
+    assert_eq!(differs.collect::<Vec<_>>().join("\n"), "");
+    Ok(())
+}
+
+/// The fewest rows the table must have for each type it covers.
 const MINIMUM: &[(&str, usize)] = &[
     ("cardinal", 3),
     ("ordinal", 3),

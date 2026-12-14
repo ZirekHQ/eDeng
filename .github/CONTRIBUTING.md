@@ -237,6 +237,35 @@ Branch names: `<type>/<issue>_<snake_case_description>`, for example `fix/123_ku
 
 Record user-visible changes under `## [Unreleased]` in `CHANGELOG.md`.
 
+## Working with AI tools (optional)
+
+You are the author of your change. AI tools make mistakes, so use them to help you, not to decide
+the fix for you. Before you ask for review:
+
+- read every changed line, and be able to explain why it is there
+- run `cargo xtask check` yourself
+- check claims in AI-written issue or pull request text against the code
+- sign the contributor agreement yourself
+
+The provenance rules in [`AGENTS.md`](../AGENTS.md) apply to AI tools too.
+
+If you use Claude Code, this repository suggests two plugins in `.claude/settings.json`. Accept them
+when Claude Code asks, or install them yourself:
+
+```text
+/plugin marketplace add austek/ustekai-skills
+/plugin install pr-workflow-oss@ustekai-skills
+/plugin install pr-review-toolkit@claude-plugins-official
+```
+
+1. `/next-issue`, if you don't know what to work on. It fixes the issue it picks, reviews it, commits
+   it and pushes it, so read the change before you ask for review.
+2. Or work on an issue yourself. Understand the problem before you accept a fix.
+3. `/review-pr-oss --uncommitted`, and judge each finding yourself.
+4. `/create-pr-oss`, and read the description before it is posted.
+5. `/review-pr-oss <pr> --pending`, and read the draft before you submit it.
+6. `/land-pr-oss <pr>` or `/babysit-pr-oss <pr>`, and read what gets pushed and replied.
+
 ## Cut a release
 
 The four crates share one version. Maintainers release them together.

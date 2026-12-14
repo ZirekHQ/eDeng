@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- The contributor guide lists optional steps for working with AI tools.
+
 ### Fixed
 
 - A currency sign that touches the number before it stays with that number: `5€ 10€` gives each amount its own sign, and `10€ 5` reads as ten euro, then five. A sign that touches a number on both sides, as in `5€6`, belongs to the second (#55).

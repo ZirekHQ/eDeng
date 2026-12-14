@@ -134,6 +134,7 @@ impl Phonemizer {
     pub fn with_model(self, model: Box<dyn Model>) -> Self;
     pub fn sentences<'a>(&'a self, input: &'a Input) -> impl Iterator<Item = Sentence> + 'a;
     pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>>;
+    pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>>;
     pub fn with_lexicon(self, lexicon: Lexicon) -> Result<Self, ForeignSymbol>;
     pub fn inventory(&self) -> Inventory<'_>;
     pub fn phonemize(&self, input: &Input) -> Phonemization;
@@ -185,6 +186,12 @@ One TOML file per language, plus compiled lists for large word data.
 - The loader rejects unknown keys and checks every symbol and class reference.
 - Every rule carries at least one example. An example tests the output of its own pass, and passes only if the rule fired. Word examples test the whole chain.
 - The exact TOML sections and the rule trace are designed in step 2 of the order of work. The design must express two suffix sets, and a right context that stops at the stem while the left context reads the whole word.
+
+A compiled word list, `words.bin`, holds in this order: magic bytes and a format version, a fingerprint of the fold table and the inventory, a table of IPA symbols, and two tables of records sorted by key (exact spelling and folded spelling).
+
+- The engine checks every record when the pack loads, and then finds a word by binary search.
+- The engine copies the bytes once, so that `Phonemizer` needs no lifetime. A list embedded with `include_bytes!` is then in memory twice, also on `wasm32`. An English list would cost about 7 MB this way.
+- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build.
 
 ## 11. Testing
 
@@ -256,7 +263,6 @@ The English voice is trained after 0.1. The formant synthesizer is a separate pr
 ## 16. Open items
 
 - Licences of public English word data and tagger training data.
-- Caller word list file format.
 - Language pack format, versioning and hosting.
 - Tagger design.
 - Whether `edeng-ssml` ships in 0.1.

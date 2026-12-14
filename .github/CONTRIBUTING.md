@@ -132,6 +132,16 @@ AB	Yekîtiya Ewropayê	a note is optional
 - A respelling uses pack entries that hold IPA. It uses no caller entry and no other respelling.
 - A part of a respelling with no IPA entry follows the same spelling rules as a word in text, so a letter run may be spelled out.
 
+### Compiled word lists
+
+A pack may hold `words.bin` in place of `words.tsv`. The `[[data]]` entry still names `words.tsv`. A pack that holds both files does not load. The engine searches `words.bin` as it is, so a large list loads fast and builds no table of its entries.
+
+- `Phonemizer::compile_lexicon` makes the bytes. It refuses the same sources as `Phonemizer::parse_lexicon`.
+- The bytes load only in an engine with the same fold table and inventory. Compile again after a change to either.
+- A language crate compiles its list in its build script. See `crates/edeng-kmr/build.rs`. Git holds only the TSV file.
+- A damaged `words.bin` is a load error that names the entry.
+- Keep `say` values in lowercase. A respelling with capital letters takes longer to check when the pack loads.
+
 ## Spelling
 
 A pack may hold one `[spelling]` section, with letter names in IPA:
@@ -188,17 +198,18 @@ with `Phonemizer::step_count`, which sees only the scans and rules that the engi
 new scan with `steps::add`, and add input that reaches it to the test. The same file times
 `phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run it.
 
-`fuzz/` holds a fuzz target that reads arbitrary text, notes and caller word lists with the
-Kurmanji pack. The `Fuzz` workflow runs it every week for 10 minutes. It needs a nightly toolchain
-and `cargo-fuzz`:
+`fuzz/` holds two fuzz targets. `phonemize` reads arbitrary text, notes and caller word lists
+with the Kurmanji pack. `compiled` reads arbitrary `words.bin` files with a small pack. The `Fuzz` workflow
+runs each one every week for 10 minutes. They need a nightly toolchain and `cargo-fuzz`:
 
 ```sh
 cargo install cargo-fuzz --locked --version 0.13.2
 cargo +nightly fuzz run phonemize -- -max_total_time=600 -timeout=10
+cargo +nightly fuzz run compiled -- -max_total_time=600 -timeout=10
 ```
 
-A failing input is saved under `fuzz/artifacts/phonemize/`. Run it again with
-`cargo +nightly fuzz run phonemize <file>`, then add a test for the fault.
+A failing input is saved under `fuzz/artifacts/<target>/`. Run it again with
+`cargo +nightly fuzz run <target> <file>`, then add a test for the fault.
 
 ## Accuracy
 

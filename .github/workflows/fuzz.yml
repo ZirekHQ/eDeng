@@ -16,7 +16,7 @@ jobs:
   phonemize:
     name: phonemize
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,8 +32,11 @@ jobs:
       - name: cargo fetch
         run: cargo +nightly-2026-11-20 fetch --locked --manifest-path fuzz/Cargo.toml
 
-      - name: Fuzz for 10 minutes
+      - name: Fuzz text for 10 minutes
         run: cargo +nightly-2026-11-20 fuzz run phonemize -- -max_total_time=600 -timeout=10
+
+      - name: Fuzz compiled word lists for 10 minutes
+        run: cargo +nightly-2026-11-20 fuzz run compiled -- -max_total_time=600 -timeout=10
 
       # The runner discards fuzz/artifacts after the job, so the log is the only copy.
       - name: Print failing inputs

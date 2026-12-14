@@ -171,9 +171,13 @@ mod tests {
 
     #[test]
     fn wasm32_builds_every_package_in_crates() -> io::Result<()> {
-        let mut packages = std::fs::read_dir(schema::root().join("crates"))?
-            .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
-            .collect::<io::Result<Vec<_>>>()?;
+        let entries =
+            std::fs::read_dir(schema::root().join("crates"))?.collect::<io::Result<Vec<_>>>()?;
+        let mut packages: Vec<_> = entries
+            .iter()
+            .filter(|entry| entry.path().join("Cargo.toml").is_file())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
         packages.sort();
         let flags = WASM32.windows(2).filter(|pair| pair.first() == Some(&"-p"));
         let mut built: Vec<_> = flags.filter_map(|pair| pair.get(1)).collect();

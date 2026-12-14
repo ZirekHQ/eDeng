@@ -144,16 +144,31 @@ fn touching_stop(token: &Token<'_>, last: Option<&Token<'_>>) -> bool {
         && last.is_some_and(|last| last.span.end == token.span.start)
 }
 
-/// A sign that stands before an amount, with at most a minus token between
-/// them, moves after it. Every other sign stays where it is.
+/// A sign that touches the amount before it, and no amount after it, stays
+/// there. Any other sign that stands before an amount, with at most a minus
+/// token between them, moves after it. Every other sign stays where it is.
 fn money(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
     let mut out = Vec::with_capacity(tokens.len());
     let mut held = Vec::new();
-    for token in tokens {
-        place(token, &mut out, &mut held);
+    let mut tokens = tokens.into_iter().peekable();
+    let mut amount_end = None;
+    while let Some(token) = tokens.next() {
+        let stays = trails(&token, amount_end, tokens.peek());
+        amount_end = is_amount(Some(&token)).then_some(token.span.end);
+        match stays {
+            true => out.push(token),
+            false => place(token, &mut out, &mut held),
+        }
     }
     out.append(&mut held);
     out
+}
+
+/// Whether `token` is a currency sign that touches the amount ending at
+/// `amount_end` and no amount that follows it without a gap.
+fn trails(token: &Token<'_>, amount_end: Option<usize>, next: Option<&Token<'_>>) -> bool {
+    let leads = next.is_some_and(|n| n.span.start == token.span.end && is_amount(Some(n)));
+    matches!(token.kind, TokenKind::Currency(_)) && amount_end == Some(token.span.start) && !leads
 }
 
 /// Adds `token` to `out`. `held` is empty, or a sign and the tokens after it
@@ -300,7 +315,22 @@ mod tests {
             ("5€", "5 c:eu"),
             ("€ 5 ab", "5 c:eu w:ab"),
             ("₺5 €6", "5 c:li 6 c:eu"),
-            ("5€ 6", "5 6 c:eu"),
+        ])
+    }
+
+    #[test]
+    fn a_sign_that_touches_only_the_amount_before_it_stays_there() -> Outcome {
+        assert_expanded(&[
+            ("5€ 10€", "5 c:eu 10 c:eu"),
+            ("5€ 6", "5 c:eu 6"),
+            ("10€ 5", "10 c:eu 5"),
+            ("€5€ 6", "5 c:eu c:eu 6"),
+            ("5€€ 6", "5 c:eu 6 c:eu"),
+            ("5€-6", "5 c:eu minus 6"),
+            ("5€-10€", "5 c:eu minus 10 c:eu"),
+            ("5€ ₺6", "5 c:eu 6 c:li"),
+            ("5\u{200b}€ 6", "5\u{200b} c:eu 6"),
+            ("5€\u{200b}6", "5 6 c:eu"),
         ])
     }
 
@@ -309,7 +339,6 @@ mod tests {
         assert_expanded(&[
             ("10 €5", "10 5 c:eu"),
             ("5 € 10", "5 10 c:eu"),
-            ("10€ 5", "10 5 c:eu"),
             ("5€6", "5 6 c:eu"),
             ("5 €-6", "5 minus 6 c:eu"),
             ("€5 €", "5 c:eu c:eu"),

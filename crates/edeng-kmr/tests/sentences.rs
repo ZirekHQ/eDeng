@@ -245,6 +245,9 @@ fn currency_units_and_titles_are_spelled_as_words() -> Outcome {
     same(&[
         ("€5", "pênc euro"),
         ("5 €", "pênc euro"),
+        ("5€ 10€", "pênc euro deh euro"),
+        ("5€ 10", "pênc euro deh"),
+        ("10€ 5", "deh euro pênc"),
         ("5 km", "pênc kîlometre"),
         ("Dr. Ali", "doktor Ali"),
     ])?;

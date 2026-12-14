@@ -1,6 +1,6 @@
 # eDeng
 
-Rust library that turns text into phonemes for speech engines. Language rules live in TOML data files with examples that double as tests. First users: `dengjen` and `dengjen-nvda`. Flagship language: Kurmanji. Human contributors: see [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md).
+Rust library that turns text into phonemes for speech engines. Language rules live in TOML data files with examples that double as tests. First users: `dengjen` and `dengjen-nvda`. Flagship language: Kurmanji. Human contributors: see [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md), which lists the optional steps for working with AI tools.
 
 # Rust Standards
 - Return `Result`; no `.unwrap()`/`.expect()`/panics on reachable paths outside `#[cfg(test)]`. Clippy denies them in `Cargo.toml`.

@@ -42,8 +42,8 @@ jobs:
           BRANCH: cla-signatures
           # Empty on a comment event.
           EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # Space-separated logins that never need to agree. Any other [bot] login is exempt only when
-          # that bot opened a PR with this head, because a commit email can resolve to any bot login.
+          # Space-separated logins that never need to agree. A linked [bot] co-author is skipped. Any
+          # other [bot] login is exempt only when it opened a PR with this head, as emails can be forged.
           ALLOWLIST: austek
           # Change CLA_VERSION with SENTENCE and CLA.md, so that everyone agrees again.
           CLA_VERSION: "1.0"
@@ -65,7 +65,11 @@ jobs:
           pull=$(gh api "repos/${REPO}/pulls/${PR}")
           head_sha=$(jq -r .head.sha <<<"$pull")
           # A status belongs to the commit, so one computed for another base must not be posted.
-          [[ $(jq -r .base.ref <<<"$pull") == main ]] || exit 0
+          if [[ $(jq -r .base.ref <<<"$pull") != main ]]; then
+            head_sha=$EVENT_HEAD_SHA
+            [[ -z "$head_sha" ]] || post_status failure "The base is no longer main. Change it back to run this check again."
+            exit 0
+          fi
           [[ "$head_sha" == "$EVENT_HEAD_SHA" ]] || post_status pending "Checking the agreements"
 
           # A PR commit list stops at 250, so later authors would go unchecked.
@@ -241,7 +245,12 @@ jobs:
           if [[ "$state" == success && $(list_openers) != "$openers" ]]; then
             state=failure
             description="The pull requests with this commit changed or are unreadable. Post the agreement sentence again."
-            body="${MARKER}"$'\n'"${description}"
+            body="${MARKER}
+          ${description}
+
+          Each person who has not agreed needs to read the [Contributor License Agreement](${SERVER_URL}/${REPO}/blob/main/CLA.md) and post a comment here that holds only this sentence:
+
+          > ${SENTENCE}"
             post_status "$state" "$description"
           fi
 

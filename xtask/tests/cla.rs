@@ -477,6 +477,17 @@ fn other_base_posts_nothing() -> Test {
 }
 
 #[test]
+fn base_changed_after_a_pull_request_event_does_not_stay_pending() -> Test {
+    let s = Scenario {
+        base: "dev",
+        event_head_sha: "abc",
+        ..by_maintainer()
+    };
+    run(s)?.expect(0, FAILED);
+    Ok(())
+}
+
+#[test]
 fn unsigned_opener_of_the_same_head_fails() -> Test {
     let s = Scenario {
         others: vec![pull(&user("eve"), "main", "abc", 1)],
@@ -595,5 +606,6 @@ fn opener_arriving_during_the_run_turns_the_status_and_comment_red() -> Test {
         "{}",
         outcome.comment
     );
+    assert!(outcome.comment.contains(SENTENCE), "{}", outcome.comment);
     Ok(())
 }

@@ -90,6 +90,20 @@ fn every_entry_changes_how_its_word_is_said() -> Outcome {
     Ok(())
 }
 
+#[test]
+fn the_pack_holds_a_compiled_list() -> Outcome {
+    let engine = edeng_kmr::phonemizer()?;
+    let compiled = engine.compile_lexicon(WORDS);
+    let compiled = compiled.map_err(|errors| format!("{errors:?}"))?;
+    let files: [(&str, &[u8]); 2] = [("language.toml", MANIFEST), ("words.bin", &compiled)];
+    let built = Phonemizer::from_pack(&Pack::new(&files))?;
+    let rows = WORDS.lines().skip(1).filter_map(|row| row.split_once('\t'));
+    for (written, _) in rows {
+        assert_eq!(read(&built, written), read(&engine, written), "{written}");
+    }
+    Ok(())
+}
+
 fn errors(source: &str) -> Result<Vec<String>, Box<dyn Error>> {
     let errors = edeng_kmr::phonemizer()?.parse_lexicon(source).err();
     Ok(errors

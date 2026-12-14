@@ -58,6 +58,9 @@ entry in `language.toml`, when an entry names a missing file, or when the direct
 link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `source`. CI also
 builds the four crates with Rust 1.85.
 
+`xtask/tests/cla.rs` runs the script of the `CLA` workflow against a fake `gh`. It runs on Linux
+only and needs `bash`, `jq` and GNU `base64`.
+
 Run `cargo xtask schema` after you change the pack format. It rewrites `schema/language.schema.json`
 from the loader types. Commit the rewritten file with the format change.
 

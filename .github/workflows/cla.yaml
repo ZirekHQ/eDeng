@@ -40,8 +40,10 @@ jobs:
           SERVER_URL: ${{ github.server_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BRANCH: cla-signatures
-          # Space-separated logins that never need to agree. A [bot] login is exempt only when that
-          # bot opened a PR with this head, because a commit email can resolve to any bot login.
+          # Empty on a comment event.
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Space-separated logins that never need to agree. Any other [bot] login is exempt only when
+          # that bot opened a PR with this head, because a commit email can resolve to any bot login.
           ALLOWLIST: austek
           # Change CLA_VERSION with SENTENCE and CLA.md, so that everyone agrees again.
           CLA_VERSION: "1.0"
@@ -50,16 +52,21 @@ jobs:
         run: |
           set -euo pipefail
 
-          pull=$(gh api "repos/${REPO}/pulls/${PR}")
-          head_sha=$(jq -r .head.sha <<<"$pull")
-          # A status belongs to the commit, so one computed for another base must not be posted.
-          [[ $(jq -r .base.ref <<<"$pull") == main ]] || exit 0
-
           post_status() {
             gh api "repos/${REPO}/statuses/${head_sha}" -f state="$1" -f context=CLA \
               -f description="${2:0:139}" -f target_url="$RUN_URL" >/dev/null
             echo "$1: $2"
           }
+
+          # A run that fails below must not leave an earlier success on this commit.
+          head_sha=$EVENT_HEAD_SHA
+          [[ -z "$head_sha" ]] || post_status pending "Checking the agreements"
+
+          pull=$(gh api "repos/${REPO}/pulls/${PR}")
+          head_sha=$(jq -r .head.sha <<<"$pull")
+          # A status belongs to the commit, so one computed for another base must not be posted.
+          [[ $(jq -r .base.ref <<<"$pull") == main ]] || exit 0
+          [[ "$head_sha" == "$EVENT_HEAD_SHA" ]] || post_status pending "Checking the agreements"
 
           # A PR commit list stops at 250, so later authors would go unchecked.
           commit_count=$(jq -er .commits <<<"$pull")
@@ -72,6 +79,7 @@ jobs:
           query=$(cat <<'GRAPHQL'
           query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
             repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+              baseRefName
               commits(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { commit {
                 oid
                 committer { email user { databaseId login } }
@@ -81,11 +89,13 @@ jobs:
           }
           GRAPHQL
           )
-          commits=$(gh api graphql --paginate -f query="$query" -f owner="${REPO%/*}" -f name="${REPO#*/}" -F number="$PR" \
-            | jq -s 'map(.data.repository.pullRequest.commits.nodes[].commit)')
-          # A force-push between the two reads would post the result of other commits on head_sha.
-          if ! jq -e --arg sha "$head_sha" 'any(.oid == $sha)' <<<"$commits" >/dev/null; then
-            echo "::error::The head moved while the commits were read. Post no status."
+          pages=$(gh api graphql --paginate -f query="$query" -f owner="${REPO%/*}" -f name="${REPO#*/}" -F number="$PR" \
+            | jq -s .)
+          commits=$(jq 'map(.data.repository.pullRequest.commits.nodes[].commit)' <<<"$pages")
+          # A force-push or a base change between the reads would give the result of other commits.
+          if ! jq -e 'all(.data.repository.pullRequest.baseRefName == "main")' <<<"$pages" >/dev/null ||
+            ! jq -e --arg sha "$head_sha" 'any(.oid == $sha)' <<<"$commits" >/dev/null; then
+            echo "::error::The head or the base changed while the commits were read. Post no result."
             exit 1
           fi
           if jq -e 'any(.authors.pageInfo.hasNextPage)' <<<"$commits" >/dev/null; then
@@ -93,12 +103,12 @@ jobs:
             exit 0
           fi
 
-          # One line per author, co-author and committer: "<user id> <login>", or "email:<address>"
-          # when the email is not linked to a GitHub account. A bot cannot sign, so bot co-authors
-          # are skipped. The noreply committer is GitHub itself, committing a web editor change.
+          # "<user id> <login>", or "email:<address>" when no GitHub account holds the email.
+          # Only a linked bot co-author is skipped, because anyone can type a bot-like email.
+          # The noreply committer is GitHub itself, committing a web editor change.
           authors_raw=$(jq -r '
             def who: if .user then "\(.user.databaseId) \(.user.login)" else "email:" + .email end;
-            def bot: (.user.login // "" | endswith("[bot]")) or (.email | endswith("[bot]@users.noreply.github.com"));
+            def bot: .user.login // "" | endswith("[bot]");
             .[] | (.authors.nodes[0] | who),
                   (.authors.nodes[1:][] | select(bot | not) | who),
                   (.committer | select(.email != "noreply@github.com") | who)' \
@@ -107,7 +117,9 @@ jobs:
           # Commit emails can be forged, so each human who opened a PR with this head must agree too.
           list_openers() {
             local open_pulls
-            open_pulls=$(gh api --paginate "repos/${REPO}/pulls?state=open&base=main&per_page=100" | jq -s 'add // []')
+            # A command substitution drops errexit, so return the failure explicitly.
+            open_pulls=$(gh api --paginate "repos/${REPO}/pulls?state=open&base=main&per_page=100" | jq -s 'add // []') ||
+              return
             # On stdin, not --argjson: a long PR body can exceed the size limit of one argument.
             printf '%s\n' "$pull" "$open_pulls" | jq -rs --arg sha "$head_sha" \
               '[.[0]] + (.[1] | map(select(.head.sha == $sha))) | .[] | .user | "\(.type) \(.id) \(.login)"' \
@@ -125,11 +137,9 @@ jobs:
           authors_raw=$(sort -u <<<"$authors_raw")
           mapfile -t authors <<<"$authors_raw"
 
-          # All comments on this PR, slurped into one array (pagination prints one array per page).
           comments=$(gh api --paginate "repos/${REPO}/issues/${PR}/comments" | jq -s 'add // []')
 
-          # "<user id> <comment url>" for each comment whose whole body is the sentence, optionally after
-          # one ">", as pasted from CONTRIBUTING.md. The sentence inside a longer reply does not count.
+          # Whole body only, so a quoting reply does not count. One ">" allows a paste from CONTRIBUTING.md.
           mapfile -t agreed_here < <(jq -r --arg s "$SENTENCE" \
             '.[] | select(.body // "" | sub("^\\s+"; "") | sub("\\s+$"; "") | sub("^>[ \\t]*"; "") == $s)
                  | "\(.user.id) \(.html_url)"' <<<"$comments")
@@ -158,13 +168,17 @@ jobs:
             exit 1
           }
 
-          record() {
-            local id=$1 login=$2 url=$3 content error attempt
-            ensure_branch
-            content=$(jq -n --arg login "$login" --argjson id "$id" --arg version "$CLA_VERSION" \
-              --argjson pr "$PR" --arg url "$url" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          signature() {
+            jq -n --argjson id "$1" --arg login "$2" --arg url "$3" --arg version "$CLA_VERSION" \
+              --argjson pr "$PR" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
               '{login: $login, user_id: $id, cla_version: $version, pull_request: $pr, comment: $url, recorded_at: $date}' \
-              | base64 -w0)
+              | base64 -w0
+          }
+
+          record() {
+            local id=$1 login=$2 content error attempt
+            ensure_branch
+            content=$(signature "$@")
             # Runs of other PRs write to the same branch, so a write can lose the race.
             for attempt in 1 2 3 4 5; do
               error=$(gh api -X PUT "repos/${REPO}/contents/signatures/${CLA_VERSION}/${id}.json" \
@@ -192,7 +206,8 @@ jobs:
             if [[ " ${ALLOWLIST} " == *" ${login} "* ]] || is_signed "$id"; then
               continue
             fi
-            url=$(printf '%s\n' "${agreed_here[@]}" | awk -v a="$id" '$1 == a { print $2; exit }')
+            # awk reads every line, because an early exit kills printf and pipefail ends the run.
+            url=$(printf '%s\n' "${agreed_here[@]}" | awk -v a="$id" '$1 == a && !url { url = $2 } END { print url }')
             if [[ -n "$url" ]]; then
               record "$id" "$login" "$url"
             else
@@ -221,15 +236,17 @@ jobs:
           You only need to do this once; later pull requests pass on their own. If a commit email is not linked to a GitHub account, add it to your account (Settings, Emails) and post the sentence again, or amend the commit to use an email that is, and push again."
           fi
 
-          # Only comment when something is missing, or to update a comment posted earlier.
+          post_status "$state" "$description"
+          # A PR opened with this head during the run may have had its failure overwritten just now.
+          if [[ "$state" == success && $(list_openers) != "$openers" ]]; then
+            state=failure
+            description="The pull requests with this commit changed or are unreadable. Post the agreement sentence again."
+            body="${MARKER}"$'\n'"${description}"
+            post_status "$state" "$description"
+          fi
+
           if [[ -n "$comment_id" ]]; then
             gh api -X PATCH "repos/${REPO}/issues/comments/${comment_id}" -f body="$body" >/dev/null
           elif [[ "$state" == failure ]]; then
             gh api "repos/${REPO}/issues/${PR}/comments" -f body="$body" >/dev/null
-          fi
-
-          post_status "$state" "$description"
-          # A PR opened with this head during the run may have had its failure overwritten just now.
-          if [[ "$state" == success && $(list_openers) != "$openers" ]]; then
-            post_status failure "The pull requests with this commit changed. Post the agreement sentence again."
           fi

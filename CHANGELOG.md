@@ -15,6 +15,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Compiled word lists: `Phonemizer::compile_lexicon` makes the bytes of `words.bin`, and a pack may hold that file in place of `words.tsv`. The engine searches it in place instead of building a table of its entries (#40).
 - Release workflow: a `v*` tag on a commit of `main` runs `cargo xtask check` and a publish dry run and, after approval of the `release` environment, publishes `edeng`, `edeng-normalize`, `edeng-testkit` and `edeng-kmr` to crates.io. Each package holds its sources, `COPYING`, `NOTICE` and the README, without the integration tests (#32).
 - The Kurmanji pack reads plain numbers, decimals, dates, times, ordinals, money, units and titles (#33).
 - File comparison: `cargo xtask compare-file <corpus.txt> <expected.txt>` prints the lines of a corpus that eDeng does not read as the expected file says, punctuation included (#34).

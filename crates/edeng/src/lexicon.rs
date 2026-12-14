@@ -1,5 +1,6 @@
 //! Word lists, and how a listed word is read.
 
+use std::borrow::Cow;
 use std::collections::hash_map::{Entry as Slot, HashMap};
 use std::error::Error;
 use std::fmt;
@@ -85,6 +86,28 @@ pub(crate) enum Say {
     Phonemes(Vec<Part>),
 }
 
+impl Say {
+    /// The symbols of an IPA entry.
+    pub(crate) fn symbols(&self) -> impl Iterator<Item = &str> {
+        let parts = match self {
+            Self::Phonemes(parts) => parts.as_slice(),
+            Self::Respelling(_) => &[],
+        };
+        let phonemes = parts.iter().flat_map(|part| &part.phonemes);
+        phonemes.map(|phoneme| phoneme.symbol.as_str())
+    }
+}
+
+/// The entries of one table in the byte order of their keys.
+pub(crate) type Sorted = Vec<(String, Say)>;
+
+fn sorted(table: HashMap<String, Entry>) -> Sorted {
+    let says = table.into_iter().map(|(key, entry)| (key, entry.say));
+    let mut says: Vec<_> = says.collect();
+    says.sort_by(|(a, _), (b, _)| a.cmp(b));
+    says
+}
+
 impl Lexicon {
     /// A capitalized entry matches its spelling only, another by folded form.
     pub(crate) fn lookup(&self, written: &str) -> Option<&Say> {
@@ -108,12 +131,12 @@ impl Lexicon {
 
     /// The symbols of the IPA entries.
     fn symbols(&self) -> impl Iterator<Item = &str> {
-        let parts = self.says().flat_map(|say| match say {
-            Say::Phonemes(parts) => parts.as_slice(),
-            Say::Respelling(_) => &[],
-        });
-        let phonemes = parts.flat_map(|part| &part.phonemes);
-        phonemes.map(|phoneme| phoneme.symbol.as_str())
+        self.says().flat_map(Say::symbols)
+    }
+
+    /// The exact and the folded entries, each in key order.
+    pub(crate) fn into_sorted(self) -> (Sorted, Sorted) {
+        (sorted(self.exact), sorted(self.folded))
     }
 
     fn add(&mut self, written: &str, entry: Entry) -> Result<(), String> {
@@ -138,7 +161,7 @@ fn listed_twice(written: &str, first: usize) -> String {
 
 /// Composed, with each mark as folding writes it, so that both apostrophes of
 /// a pack are one.
-fn spelling(written: &str, table: &FoldTable) -> String {
+pub(crate) fn spelling(written: &str, table: &FoldTable) -> String {
     written.nfc().map(|c| unified(c, table)).collect()
 }
 
@@ -344,7 +367,7 @@ impl Phonemizer {
     /// [`Self::sounds`] without the caller list.
     pub(crate) fn pack_sounds(&self, piece: &str, clause_final: bool) -> Vec<Part> {
         match self.words.lookup(piece) {
-            Some(say) => self.say(say, clause_final),
+            Some(say) => self.say(&say, clause_final),
             None => self.by_rules(piece, clause_final),
         }
     }
@@ -372,8 +395,8 @@ impl Phonemizer {
 
     /// Uses pack phonemes only, so that no entry leads to another respelling.
     fn respelled_piece(&self, piece: &str, clause_final: bool) -> Vec<Part> {
-        match self.words.lookup(piece) {
-            Some(Say::Phonemes(parts)) => parts.clone(),
+        match self.words.lookup(piece).map(Cow::into_owned) {
+            Some(Say::Phonemes(parts)) => parts,
             _ => self.by_rules(piece, clause_final),
         }
     }

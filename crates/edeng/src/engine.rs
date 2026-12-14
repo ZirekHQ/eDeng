@@ -2,9 +2,10 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::acronym::{clause_allows_acronyms, Acronym};
 use crate::boundary::{cut, Boundary};
+use crate::compiled::WordList;
 use crate::fold::{fold, Classes};
 use crate::letters::{apply_letters, joined, Applied, LettersPass};
-use crate::lexicon::{pack_fault, read_say, Lexicon, Say, WORD_LIST};
+use crate::lexicon::{read_say, Lexicon, Say};
 use crate::load::format::Manifest;
 use crate::load::{self, LoadError, Pack};
 use crate::spelling::{spell, spelled_prefix, Spelling};
@@ -26,7 +27,7 @@ pub struct Phonemizer {
     vowels: Vec<String>,
     consonants: Vec<String>,
     /// The word list of the pack.
-    pub(crate) words: Lexicon,
+    pub(crate) words: WordList,
     /// The word list of the caller.
     pub(crate) caller: Lexicon,
 }
@@ -160,13 +161,14 @@ impl Phonemizer {
             inventory_version: manifest.inventory_version,
             vowels: load::plain(&manifest.inventory.vowels),
             consonants: load::plain(&manifest.inventory.consonants),
-            words: Lexicon::default(),
+            words: WordList::default(),
             caller: Lexicon::default(),
         }
     }
 
     /// Loads a language pack from memory. A `[[data]]` entry for any file other
-    /// than `words.tsv` is an error.
+    /// than `words.tsv` is an error. In place of `words.tsv` the pack may hold
+    /// `words.bin`, as [`Phonemizer::compile_lexicon`] makes it, but not both.
     pub fn from_pack(pack: &Pack<'_>) -> Result<Self, LoadError> {
         let (name, source) = pack.manifest_text()?;
         let manifest = load::manifest(name, source)?;
@@ -182,10 +184,7 @@ impl Phonemizer {
     ) -> Result<Self, LoadError> {
         load::check_data_read(manifest, file)?;
         let mut engine = Self::compile(manifest, file);
-        if !manifest.data.is_empty() {
-            let source = pack.text(WORD_LIST)?;
-            engine.words = engine.parse_lexicon(source).map_err(pack_fault)?;
-        }
+        engine.words = engine.pack_words(manifest, pack)?;
         Ok(engine)
     }
 

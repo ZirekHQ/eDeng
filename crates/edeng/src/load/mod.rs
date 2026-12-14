@@ -35,11 +35,14 @@ impl<'a> Pack<'a> {
         Ok((PACK_MANIFEST, self.text(PACK_MANIFEST)?))
     }
 
+    pub(crate) fn bytes(&self, name: &str) -> Option<&'a [u8]> {
+        let found = self.files.iter().find(|(file, _)| *file == name);
+        found.map(|(_, bytes)| *bytes)
+    }
+
     pub(crate) fn text(&self, name: &str) -> Result<&'a str, LoadError> {
-        let (_, bytes) = self
-            .files
-            .iter()
-            .find(|(file, _)| *file == name)
+        let bytes = self
+            .bytes(name)
             .ok_or_else(|| LoadError::new(name, 1, "file is missing from the pack"))?;
         std::str::from_utf8(bytes).map_err(|e| {
             let valid = bytes.get(..e.valid_up_to()).unwrap_or_default();

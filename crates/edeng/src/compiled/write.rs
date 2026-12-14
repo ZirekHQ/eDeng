@@ -1,0 +1,87 @@
+//! Writes the compiled form of a word list.
+
+use std::collections::HashMap;
+
+use super::{Image, INDEX_BITS, INDEX_MASK, MAGIC, VERSION};
+use crate::lexicon::Say;
+use crate::{Phoneme, Stress};
+
+/// The index of each symbol of the symbol table.
+type Indexes<'a> = HashMap<&'a str, u16>;
+
+fn short(length: usize) -> [u8; 2] {
+    u16::try_from(length).unwrap_or(u16::MAX).to_le_bytes()
+}
+
+fn long(length: usize) -> [u8; 4] {
+    u32::try_from(length).unwrap_or(u32::MAX).to_le_bytes()
+}
+
+fn byte(length: usize) -> u8 {
+    u8::try_from(length).unwrap_or(u8::MAX)
+}
+
+/// Writes `image` as it is, without checking it.
+pub(super) fn encode(image: &Image) -> Vec<u8> {
+    let mut head = header(image);
+    let indexes: Indexes<'_> = image.symbols.iter().map(String::as_str).zip(0..).collect();
+    let tables = 4 * (2 + image.exact.len() + image.folded.len());
+    let start = head.len() + tables;
+    let mut records = Vec::new();
+    for table in [&image.exact, &image.folded] {
+        head.extend(long(table.len()));
+        for (key, say) in table {
+            head.extend(long(start + records.len()));
+            record(&mut records, (key, say), &indexes);
+        }
+    }
+    head.extend(records);
+    head
+}
+
+/// All that comes before the two tables.
+fn header(image: &Image) -> Vec<u8> {
+    let mut out = MAGIC.to_vec();
+    out.extend(VERSION.to_le_bytes());
+    out.extend(image.fingerprint.to_le_bytes());
+    out.extend(short(image.symbols.len()));
+    for symbol in &image.symbols {
+        out.push(byte(symbol.len()));
+        out.extend(symbol.as_bytes());
+    }
+    out
+}
+
+fn record(out: &mut Vec<u8>, (key, say): (&str, &Say), indexes: &Indexes<'_>) {
+    text(out, key);
+    match say {
+        Say::Respelling(respelling) => {
+            out.push(0);
+            text(out, respelling);
+        }
+        Say::Phonemes(parts) => {
+            out.push(1);
+            out.push(byte(parts.len()));
+            for part in parts {
+                out.push(byte(part.phonemes.len()));
+                let codes = part.phonemes.iter().map(|p| code(p, indexes));
+                out.extend(codes.flat_map(u16::to_le_bytes));
+            }
+        }
+    }
+}
+
+fn text(out: &mut Vec<u8>, text: &str) {
+    out.extend(short(text.len()));
+    out.extend(text.as_bytes());
+}
+
+fn code(phoneme: &Phoneme, indexes: &Indexes<'_>) -> u16 {
+    let stress: u16 = match phoneme.stress {
+        None => 0,
+        Some(Stress::Primary) => 1,
+        Some(Stress::Secondary) => 2,
+    };
+    let index = indexes.get(phoneme.symbol.as_str());
+    stress << INDEX_BITS | index.copied().unwrap_or(INDEX_MASK)
+}

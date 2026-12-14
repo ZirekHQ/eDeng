@@ -93,6 +93,8 @@ const WASM32: &[&str] = &[
     "edeng-normalize",
     "-p",
     "edeng-kmr",
+    "-p",
+    "edeng-testkit",
 ];
 
 fn steps() -> Vec<Step> {
@@ -165,6 +167,19 @@ mod tests {
     fn check_runs_every_gate() {
         let names: Vec<_> = steps().iter().map(|s| s.name).collect();
         assert_eq!(names, ["format", "lint", "test", "wasm32", "fuzz", "data"]);
+    }
+
+    #[test]
+    fn wasm32_builds_every_package_in_crates() -> io::Result<()> {
+        let mut packages = std::fs::read_dir(schema::root().join("crates"))?
+            .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+            .collect::<io::Result<Vec<_>>>()?;
+        packages.sort();
+        let flags = WASM32.windows(2).filter(|pair| pair.first() == Some(&"-p"));
+        let mut built: Vec<_> = flags.filter_map(|pair| pair.get(1)).collect();
+        built.sort();
+        assert_eq!(built, packages.iter().collect::<Vec<_>>());
+        Ok(())
     }
 
     #[test]

@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- A currency sign that touches the number before it stays with that number: `5€ 10€` gives each amount its own sign, and `10€ 5` reads as ten euro, then five. A sign that touches a number on both sides, as in `5€6`, belongs to the second (#55).
+
 ### Added
 
 - Release workflow: a `v*` tag on a commit of `main` runs `cargo xtask check` and a publish dry run and, after approval of the `release` environment, publishes `edeng`, `edeng-normalize`, `edeng-testkit` and `edeng-kmr` to crates.io. Each package holds its sources, `COPYING`, `NOTICE` and the README, without the integration tests (#32).

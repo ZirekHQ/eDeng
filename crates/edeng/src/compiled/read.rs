@@ -51,7 +51,8 @@ impl<'a> Cursor<'a> {
         self.take(length.into())
     }
 
-    /// The reading of the record whose key was just taken, where it lies.
+    /// The reading of the record whose key was just taken. It borrows from the
+    /// list bytes.
     pub(super) fn stored(&mut self) -> Option<Stored<'a>> {
         match self.byte()? {
             0 => {
@@ -73,7 +74,7 @@ impl<'a> Cursor<'a> {
         Some(Parts(bytes))
     }
 
-    /// The phoneme codes of one part.
+    /// The encoded codes of one part: two bytes per phoneme, without the count.
     fn part(&mut self) -> Option<&'a [u8]> {
         let count = self.byte()?;
         self.take(2 * usize::from(count))

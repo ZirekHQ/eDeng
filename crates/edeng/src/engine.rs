@@ -168,7 +168,9 @@ impl Phonemizer {
 
     /// Loads a language pack from memory. A `[[data]]` entry for any file other
     /// than `words.tsv` is an error. In place of `words.tsv` the pack may hold
-    /// `words.bin`, as [`Phonemizer::compile_lexicon`] makes it, but not both.
+    /// `words.bin`, as [`Phonemizer::compile_lexicon`] makes it, if the
+    /// manifest still declares the `[[data]]` entry for `words.tsv`. It may not
+    /// hold both.
     pub fn from_pack(pack: &Pack<'_>) -> Result<Self, LoadError> {
         let (name, source) = pack.manifest_text()?;
         let manifest = load::manifest(name, source)?;

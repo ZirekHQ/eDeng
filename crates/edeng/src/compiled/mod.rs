@@ -20,7 +20,8 @@ use crate::{LexiconError, Phonemizer};
 const COMPILED_LIST: &str = "words.bin";
 const MAGIC: &[u8; 4] = b"eDWL";
 const VERSION: u16 = 1;
-/// A phoneme is its stress above its symbol index.
+/// Low bits of a phoneme code that hold the symbol index. The bits above hold
+/// the stress.
 const INDEX_BITS: u32 = 14;
 const INDEX_MASK: u16 = (1 << INDEX_BITS) - 1;
 const MAX_SYMBOLS: usize = 1 << INDEX_BITS;

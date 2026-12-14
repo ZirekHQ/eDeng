@@ -7,8 +7,9 @@ use super::respelling::Respellings;
 use super::{Checks, Compiled, Fault, Table};
 use crate::lexicon::{check_length, MAX_SAY_CHARS};
 
-/// The longest key a written word can give.
-const MAX_KEY_BYTES: usize = 8192;
+/// The longest key, in bytes, that a record may hold: a written word composes
+/// to 192 characters at most, and each folds to 192 bytes at most.
+const MAX_KEY_BYTES: usize = 192 * 192;
 const UNEXPECTED: &str = "unexpected bytes";
 const DAMAGED: &str = "the record is damaged";
 
@@ -39,8 +40,8 @@ struct Record<'a> {
     end: usize,
 }
 
-/// Checks the records of one table and then the other. Each one starts where
-/// the last one ended, from `start` to the end of the list.
+/// Checks the exact table, then the folded one. The first record starts at
+/// `start`, and no byte follows the last one.
 pub(super) fn records(list: &Compiled, checks: &Checks<'_>, start: usize) -> Result<(), Fault> {
     let first = Place {
         at: start,
@@ -69,8 +70,8 @@ impl<'a> Checked<'a> {
         }
     }
 
-    /// `capitals` is whether the keys of `table` are those with an uppercase
-    /// letter.
+    /// `capitals` is true for the exact table, whose keys each hold an
+    /// uppercase letter. The keys of the folded table are in lowercase.
     fn table(
         &mut self,
         (table, capitals): (Table, bool),
@@ -113,7 +114,7 @@ impl<'a> Checked<'a> {
         fault.map_or(Ok(()), Err)
     }
 
-    /// `None` when a code names no stress or no symbol.
+    /// `None` when a code has a stress value above 2 or names no symbol.
     fn tally(&self, parts: Parts<'_>) -> Option<Tally> {
         let mut tally = Tally::default();
         for codes in parts.codes() {
@@ -312,8 +313,8 @@ map = { q = "k" }
     fn a_key_has_a_length_the_parser_can_give() -> Result<(), LoadError> {
         let bad = of_entry(1, "bad key length");
         assert_eq!(folded("", ipa(1))?, bad);
-        assert_eq!(folded(&"a".repeat(8193), ipa(1))?, bad);
-        assert_eq!(folded(&"a".repeat(8192), ipa(1))?, None);
+        assert_eq!(folded(&"a".repeat(36_865), ipa(1))?, bad);
+        assert_eq!(folded(&"a".repeat(36_864), ipa(1))?, None);
         Ok(())
     }
 
@@ -392,7 +393,8 @@ map = { q = "k" }
     fn nothing_lies_between_two_records() -> Result<(), LoadError> {
         let rows = [("ka", ipa(1)), ("ta", ipa(1))];
         let mut bytes = encode(&image(&[], &rows)?);
-        // 14 header, 6 symbols, two counts, then the offset of the second key.
+        // Header (14 bytes), symbol section (6 bytes), two table counts, then
+        // the offset of the second record.
         let offset = 14 + 6 + 4 + 4 + 4;
         let second = bytes.get(offset).copied().unwrap_or_default();
         set(&mut bytes, offset, second + 1);

@@ -124,7 +124,16 @@ fn no_damaged_file_panics() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn a_key_that_folds_longer_than_written_loads() -> Result<(), Box<dyn Error>> {
-    let wide = manifest().replace(r#"q = "k""#, r#"q = "kakakakaka""#);
+    loads_with_q_folding_to("kakakakaka")
+}
+
+#[test]
+fn a_key_that_composing_makes_longer_still_loads() -> Result<(), Box<dyn Error>> {
+    loads_with_q_folding_to(&"\u{1D160}".repeat(16))
+}
+
+fn loads_with_q_folding_to(value: &str) -> Result<(), Box<dyn Error>> {
+    let wide = manifest().replace(r#"q = "k""#, &format!(r#"q = "{value}""#));
     let engine = Phonemizer::from_toml_named("language.toml", &wide)?;
     let written = "q".repeat(64);
     let list = source(&format!("{written}\t/ta/\n"));

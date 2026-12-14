@@ -36,7 +36,8 @@ thread_local! {
     static HEADER: Vec<u8> = header();
 }
 
-// The input follows a true header, so that it reaches the tables and records.
+// The input follows a valid header, so that it passes the magic, version and
+// fingerprint checks.
 fuzz_target!(|body: &[u8]| {
     let words = HEADER.with(|header| [header, body].concat());
     let files = [
@@ -48,7 +49,7 @@ fuzz_target!(|body: &[u8]| {
     }
 });
 
-/// Exits, so that a manifest that does not load fails the run.
+/// Exits the process when the fuzz pack or its empty word list does not build.
 fn header() -> Vec<u8> {
     let engine = Phonemizer::from_toml_named("language.toml", MANIFEST).unwrap_or_else(|error| {
         eprintln!("the fuzz pack does not load: {error}");

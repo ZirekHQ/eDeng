@@ -13,21 +13,30 @@ if [[ "$1" == graphql ]]; then
   exit 0
 fi
 
-path="" put="" body="" state=""
+path="" put="" body="" state="" branch="" content=""
 for arg in "$@"; do
   case "$arg" in
     repos/*) path=$arg ;;
     PUT) put=1 ;;
     body=*) body=${arg#body=} ;;
     state=*) state=${arg#state=} ;;
+    branch=*) branch=${arg#branch=} ;;
+    content=*) content=${arg#content=} ;;
   esac
 done
+
+save_record() {
+  [[ "$branch" == cla-signatures ]] || fail "wrote to the branch '$branch'"
+  echo >>"$SCENARIO/puts"
+  (($(wc -l <"$SCENARIO/puts") > $(<"$SCENARIO/conflicts"))) || fail "is at abc but expected def (HTTP 409)"
+  printf '%s' "${path#*/contents/}" >"$SCENARIO/record_path"
+  base64 -d <<<"$content" >"$SCENARIO/record"
+}
 
 signature() {
   local key=${path#*signatures/}
   if [[ -n "$put" ]]; then
-    echo >>"$SCENARIO/puts"
-    (($(wc -l <"$SCENARIO/puts") > $(<"$SCENARIO/conflicts"))) || fail "is at abc but expected def (HTTP 409)"
+    save_record
   elif [[ -e "$SCENARIO/api_error" ]]; then
     fail "boom (HTTP 500)"
   else

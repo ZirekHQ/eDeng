@@ -39,6 +39,8 @@ struct Outcome {
     code: Option<i32>,
     states: Vec<String>,
     comment: String,
+    record: String,
+    record_path: String,
     log: String,
 }
 
@@ -216,17 +218,26 @@ fn command(dir: &Path) -> Result<Command, Box<dyn Error>> {
     Ok(command)
 }
 
+/// The content of a file the fake wrote, or nothing when it wrote none.
+fn posted(dir: &Path, name: &str) -> std::io::Result<String> {
+    match fs::read_to_string(dir.join(name)) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        read => read,
+    }
+}
+
 fn run(s: Scenario) -> Result<Outcome, Box<dyn Error>> {
     let dir = fresh_dir()?;
     write_scenario(&dir, &s)?;
     let done = command(&dir)?
         .env("EVENT_HEAD_SHA", s.event_head_sha)
         .output()?;
-    let posted = |name: &str| fs::read_to_string(dir.join(name)).unwrap_or_default();
     let outcome = Outcome {
         code: done.status.code(),
-        states: posted("states").lines().map(str::to_owned).collect(),
-        comment: posted("comment"),
+        states: posted(&dir, "states")?.lines().map(str::to_owned).collect(),
+        comment: posted(&dir, "comment")?,
+        record: posted(&dir, "record")?,
+        record_path: posted(&dir, "record_path")?,
         log: String::from_utf8_lossy(&done.stderr).into_owned(),
     };
     fs::remove_dir_all(dir)?;
@@ -515,6 +526,28 @@ fn bot_stays_exempt_beside_a_human_pull_request() -> Test {
         ..scenario(vec![commit_of(&["renovate[bot]"], "web-flow")])
     };
     run(s)?.expect(0, PASSED);
+    Ok(())
+}
+
+#[test]
+fn agreement_is_recorded_for_the_author() -> Test {
+    let outcome = run(agreeing(SENTENCE))?;
+    let mut record: Value = serde_json::from_str(&outcome.record)?;
+    let recorded_at = record
+        .as_object_mut()
+        .and_then(|fields| fields.remove("recorded_at"));
+    assert!(
+        recorded_at.is_some_and(|at| at.is_string()),
+        "{}",
+        outcome.record
+    );
+    assert_eq!(
+        (outcome.record_path.as_str(), record),
+        (
+            "signatures/1.0/1.json",
+            json!({"login": "alice", "user_id": 1, "cla_version": "1.0", "pull_request": 1, "comment": "u"}),
+        )
+    );
     Ok(())
 }
 

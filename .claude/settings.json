@@ -6,9 +6,5 @@
         "repo": "austek/ustekai-skills"
       }
     }
-  },
-  "enabledPlugins": {
-    "pr-workflow-oss@ustekai-skills": true,
-    "pr-review-toolkit@claude-plugins-official": true
   }
 }

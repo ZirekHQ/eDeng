@@ -249,13 +249,21 @@ the fix for you. Before you ask for review:
 
 The provenance rules in [`AGENTS.md`](../AGENTS.md) apply to AI tools too.
 
-If you use Claude Code, this repository suggests two plugins in `.claude/settings.json`. Accept them
-when Claude Code asks, or install them yourself:
+If you use Claude Code, the steps below need two plugins. `.claude/settings.json` registers the
+`ustekai-skills` marketplace but enables no plugin, so install them yourself:
 
 ```text
 /plugin marketplace add austek/ustekai-skills
 /plugin install pr-workflow-oss@ustekai-skills
 /plugin install pr-review-toolkit@claude-plugins-official
+```
+
+The steps need `pr-workflow-oss` 1.23.0 or later. If you installed an older version, run these in a
+terminal and restart Claude Code:
+
+```sh
+claude plugin marketplace update ustekai-skills
+claude plugin update pr-workflow-oss@ustekai-skills
 ```
 
 If Claude Code does not find a short command name below, add the plugin prefix, as in
@@ -266,9 +274,10 @@ If Claude Code does not find a short command name below, add the plugin prefix, 
 2. Or work on an issue yourself. Understand the problem before you accept a fix.
 3. `/review-pr-oss --uncommitted` for changes you have not committed, or `--branch` for committed
    ones. Judge each finding yourself.
-4. `/create-pr-oss`, and read the description before it is posted.
+4. `/create-pr-oss`. Ask it to show you the description before it posts.
 5. `/review-pr-oss <pr> --pending`, and read the draft before you submit it.
-6. `/land-pr-oss <pr>` or `/babysit-pr-oss <pr>`, and read what gets pushed and replied.
+6. `/land-pr-oss <pr> --autonomy off` or `/babysit-pr-oss <pr> --autonomy off`, so that every push
+   waits for you. Without the flag, small fixes are pushed without asking.
 
 ## Cut a release
 

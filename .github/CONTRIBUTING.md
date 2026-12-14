@@ -270,7 +270,8 @@ If Claude Code does not find a short command name below, add the plugin prefix, 
 `/pr-workflow-oss:next-issue`.
 
 1. `/next-issue`, if you don't know what to work on. It fixes the issue it picks, reviews it and
-   commits it. It can also push it, so read the change before you ask for review.
+   commits it. It can also push it, and with push access it can open a pull request that is ready
+   for review. Tell it to ask you before it opens or updates one.
 2. Or work on an issue yourself. Understand the problem before you accept a fix.
 3. `/review-pr-oss --uncommitted` for changes you have not committed, or `--branch` for committed
    ones. Judge each finding yourself.

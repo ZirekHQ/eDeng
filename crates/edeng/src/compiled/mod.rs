@@ -1,5 +1,7 @@
 //! A pack word list in its compiled form, searched where it lies.
 
+mod check;
+mod fingerprint;
 mod read;
 mod write;
 
@@ -33,6 +35,8 @@ struct Image {
 /// What an engine holds against the content of a compiled list.
 pub(crate) struct Checks<'a> {
     sounds: Sounds<'a>,
+    fold_table: &'a FoldTable,
+    fingerprint: u64,
 }
 
 /// Why a compiled list is refused, and at which entry, counted from 1.
@@ -48,6 +52,13 @@ impl Fault {
         Self {
             entry: None,
             message,
+        }
+    }
+
+    fn entry(entry: usize, message: impl Into<String>) -> Self {
+        Self {
+            entry: Some(entry),
+            ..Self::file(message)
         }
     }
 
@@ -135,11 +146,11 @@ fn symbol_table<'a>(says: impl Iterator<Item = &'a Say>) -> Result<Vec<String>, 
     Ok(used.into_iter().map(str::to_string).collect())
 }
 
-fn image(lexicon: Lexicon) -> Result<Image, LexiconError> {
+fn image(lexicon: Lexicon, fingerprint: u64) -> Result<Image, LexiconError> {
     let (exact, folded) = lexicon.into_sorted();
     let says = exact.iter().chain(&folded).map(|(_, say)| say);
     Ok(Image {
-        fingerprint: 0,
+        fingerprint,
         symbols: symbol_table(says)?,
         exact,
         folded,
@@ -154,7 +165,7 @@ impl Phonemizer {
     /// table and inventory of this one.
     pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>> {
         let lexicon = self.parse_lexicon(source)?;
-        let image = image(lexicon).map_err(|error| vec![error])?;
+        let image = image(lexicon, self.fingerprint()).map_err(|error| vec![error])?;
         Ok(write::encode(&image))
     }
 
@@ -190,14 +201,19 @@ impl Phonemizer {
         if !declared {
             return refuse("words.bin needs a [[data]] entry for words.tsv");
         }
-        let inventory = self.inventory();
-        let checks = Checks {
-            sounds: Sounds::new(&inventory),
-        };
-        let compiled = Compiled::load(bytes, &checks, self.format().fold_table());
+        let compiled = Compiled::load(bytes, &self.checks());
         compiled
             .map(WordList::Compiled)
             .map_err(Fault::into_load_error)
+    }
+
+    fn checks(&self) -> Checks<'_> {
+        let inventory = self.inventory();
+        Checks {
+            sounds: Sounds::new(&inventory),
+            fold_table: self.format().fold_table(),
+            fingerprint: self.fingerprint(),
+        }
     }
 }
 

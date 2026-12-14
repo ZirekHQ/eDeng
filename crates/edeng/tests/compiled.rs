@@ -155,6 +155,60 @@ fn a_pack_with_both_files_does_not_load() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_new_inventory_symbol_refuses_an_old_file() -> Result<(), Box<dyn Error>> {
+    let bytes = compile(&source(ROWS))?;
+    let richer = manifest().replace(r#"["k", "t"]"#, r#"["k", "t", "tʰ"]"#);
+    let message = "compiled for another fold table or inventory; compile it again";
+    let expected = Some(("words.bin".to_string(), 1, message.to_string()));
+    assert_eq!(refusal(load(&richer, &[("words.bin", &bytes)])), expected);
+    Ok(())
+}
+
+/// Every truncation of `good`, and every change of one byte of it: all of its
+/// bits, or its lowest.
+fn damaged(good: &[u8]) -> impl Iterator<Item = Vec<u8>> + '_ {
+    let cut = (0..good.len()).map(|end| good.iter().copied().take(end).collect());
+    let turned = (0..good.len()).flat_map(|at| [0xff, 0x01].map(|mask| turn(good, at, mask)));
+    cut.chain(turned)
+}
+
+fn turn(good: &[u8], at: usize, mask: u8) -> Vec<u8> {
+    let bytes = good.iter().enumerate();
+    bytes
+        .map(|(i, &b)| if i == at { b ^ mask } else { b })
+        .collect()
+}
+
+#[test]
+fn no_damaged_file_panics() -> Result<(), Box<dyn Error>> {
+    let manifest = manifest();
+    let mut loaded = 0;
+    for bytes in damaged(&compile(&source(ROWS))?) {
+        if let Ok(engine) = load(&manifest, &[("words.bin", &bytes)]) {
+            loaded += 1;
+            read(&engine);
+        }
+    }
+    assert!(loaded > 0);
+    Ok(())
+}
+
+#[test]
+fn a_key_that_folds_longer_than_written_loads() -> Result<(), Box<dyn Error>> {
+    let wide = manifest().replace(r#"q = "k""#, r#"q = "kakakakaka""#);
+    let engine = Phonemizer::from_toml_named("language.toml", &wide)?;
+    let written = "q".repeat(64);
+    let list = source(&format!("{written}\t/ta/\n"));
+    let bytes = engine.compile_lexicon(&list);
+    let bytes = bytes.map_err(|all| format!("{all:?}"))?;
+    let loaded = load(&wide, &[("words.bin", &bytes)])?;
+    let out = loaded.phonemize(&Input::text(written));
+    let said: String = out.sentences.iter().map(edeng::Sentence::text).collect();
+    assert_eq!(said, "ta.");
+    Ok(())
+}
+
+#[test]
 fn a_compiled_list_needs_a_data_entry() -> Result<(), Box<dyn Error>> {
     let bytes = compile(&source(ROWS))?;
     let message = "words.bin needs a [[data]] entry for words.tsv".to_string();

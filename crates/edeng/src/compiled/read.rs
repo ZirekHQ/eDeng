@@ -1,7 +1,6 @@
 //! Reads and checks the compiled form of a word list.
 
-use super::{Checks, Compiled, Fault, Table, INDEX_BITS, INDEX_MASK, MAGIC, VERSION};
-use crate::fold::FoldTable;
+use super::{check, Checks, Compiled, Fault, Table, INDEX_BITS, INDEX_MASK, MAGIC, VERSION};
 use crate::lexicon::Say;
 use crate::{Part, Phoneme, Stress};
 
@@ -37,6 +36,11 @@ impl<'a> Cursor<'a> {
 
     fn text(&mut self, length: usize) -> Option<&'a str> {
         std::str::from_utf8(self.take(length)?).ok()
+    }
+
+    /// How many bytes of the list are behind the cursor.
+    pub(super) fn at(&self) -> usize {
+        self.at
     }
 
     /// The key of the record at the cursor.
@@ -94,7 +98,7 @@ fn early() -> Fault {
 }
 
 /// The cursor after the magic, version and fingerprint.
-fn header(bytes: &[u8]) -> Result<Cursor<'_>, Fault> {
+fn header<'a>(bytes: &'a [u8], checks: &Checks<'_>) -> Result<Cursor<'a>, Fault> {
     let mut cursor = Cursor { bytes, at: 0 };
     if cursor.take(MAGIC.len()) != Some(MAGIC) {
         return Err(Fault::file("not a compiled word list"));
@@ -104,7 +108,11 @@ fn header(bytes: &[u8]) -> Result<Cursor<'_>, Fault> {
         let message = format!("format version {version} is not supported");
         return Err(Fault::file(message));
     }
-    cursor.array::<8>().ok_or_else(early)?;
+    let fingerprint = cursor.array().map(u64::from_le_bytes);
+    if fingerprint.ok_or_else(early)? != checks.fingerprint {
+        let message = "compiled for another fold table or inventory; compile it again";
+        return Err(Fault::file(message));
+    }
     Ok(cursor)
 }
 
@@ -133,41 +141,16 @@ fn table(cursor: &mut Cursor<'_>) -> Result<Table, Fault> {
 
 impl Compiled {
     /// Checks the whole of `bytes` and keeps a copy of them.
-    pub(super) fn load(
-        bytes: &[u8],
-        checks: &Checks<'_>,
-        fold_table: &FoldTable,
-    ) -> Result<Self, Fault> {
-        let mut cursor = header(bytes)?;
+    pub(super) fn load(bytes: &[u8], checks: &Checks<'_>) -> Result<Self, Fault> {
+        let mut cursor = header(bytes, checks)?;
         let list = Self {
             symbols: symbols(&mut cursor, checks)?,
             exact: table(&mut cursor)?,
             folded: table(&mut cursor)?,
             bytes: bytes.to_vec(),
-            fold_table: fold_table.clone(),
+            fold_table: checks.fold_table.clone(),
         };
-        list.check_records()?;
+        check::records(&list, checks, cursor.at)?;
         Ok(list)
-    }
-
-    fn check_records(&self) -> Result<(), Fault> {
-        let tables = [self.exact, self.folded];
-        let places = tables
-            .into_iter()
-            .flat_map(|table| (0..table.count).map(move |index| (table, index)));
-        for (entry, (table, index)) in (1..).zip(places) {
-            self.check_record(table, index).ok_or_else(|| Fault {
-                entry: Some(entry),
-                message: "the record is damaged".into(),
-            })?;
-        }
-        Ok(())
-    }
-
-    fn check_record(&self, table: Table, index: usize) -> Option<()> {
-        let mut record = record(&self.bytes, table, index)?;
-        std::str::from_utf8(record.key()?).ok()?;
-        record.say(&self.symbols)?;
-        Some(())
     }
 }

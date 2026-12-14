@@ -225,7 +225,7 @@ fn columns<'r>(
     Ok((written, read_say(say, sounds, format.fold_table())?))
 }
 
-fn check_length(column: &str, text: &str, max: usize) -> Result<(), String> {
+pub(crate) fn check_length(column: &str, text: &str, max: usize) -> Result<(), String> {
     match text.chars().nth(max) {
         Some(_) => Err(format!("`{column}` is longer than {max} characters")),
         None => Ok(()),
@@ -275,7 +275,7 @@ fn respelling(say: &str, table: &FoldTable) -> Result<Say, String> {
     }
 }
 
-fn respelling_fault(say: &str, table: &FoldTable) -> Option<String> {
+pub(crate) fn respelling_fault(say: &str, table: &FoldTable) -> Option<String> {
     if say.trim().is_empty() {
         Some("`say` is empty".into())
     } else if say.contains('/') {

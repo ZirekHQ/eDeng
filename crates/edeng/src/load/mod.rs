@@ -291,6 +291,10 @@ impl<'a> Sounds<'a> {
         self.0.contains_key(symbol)
     }
 
+    pub(crate) fn is_vowel(&self, symbol: &str) -> bool {
+        self.0.get(symbol).copied().unwrap_or(false)
+    }
+
     /// Splits IPA into the inventory's symbols, longest symbol first.
     pub(crate) fn segment(&self, ipa: &str) -> Result<Vec<Phoneme>, SegmentError> {
         let mut phonemes = Vec::new();

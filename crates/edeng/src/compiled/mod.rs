@@ -3,6 +3,7 @@
 mod check;
 mod fingerprint;
 mod read;
+mod respelling;
 mod write;
 
 use std::borrow::Cow;
@@ -104,10 +105,17 @@ impl Compiled {
         while low < high {
             let middle = low + (high - low) / 2;
             let mut record = read::record(&self.bytes, table, middle)?;
-            match record.key()?.cmp(key) {
+            let probed = record.key()?;
+            crate::steps::add(probed.len());
+            match probed.cmp(key) {
                 Ordering::Less => low = middle + 1,
                 Ordering::Greater => high = middle,
-                Ordering::Equal => return record.say(&self.symbols),
+                Ordering::Equal => {
+                    let start = record.at();
+                    let say = record.stored()?;
+                    crate::steps::add(record.at() - start);
+                    return say.owned(&self.symbols);
+                }
             }
         }
         None

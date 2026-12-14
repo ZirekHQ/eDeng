@@ -2,15 +2,28 @@
 
 use std::str;
 
-use super::read::record;
+use super::read::{phoneme, record, Parts, Stored};
+use super::respelling::Respellings;
 use super::{Checks, Compiled, Fault, Table};
-use crate::lexicon::{check_length, respelling_fault, Say, MAX_SAY_CHARS};
-use crate::load::Sounds;
-use crate::{Part, Phoneme};
+use crate::lexicon::{check_length, MAX_SAY_CHARS};
 
 /// The longest key a written word can give.
 const MAX_KEY_BYTES: usize = 8192;
 const UNEXPECTED: &str = "unexpected bytes";
+const DAMAGED: &str = "the record is damaged";
+
+/// What the checks need of one symbol of a list.
+struct Symbol {
+    vowel: bool,
+    chars: usize,
+}
+
+/// A list, and what its records are checked against.
+struct Checked<'a> {
+    list: &'a Compiled,
+    symbols: Vec<Symbol>,
+    respellings: Respellings<'a>,
+}
 
 /// How far the records are read: where the last one ends, and its number.
 #[derive(Clone, Copy)]
@@ -22,7 +35,7 @@ struct Place {
 /// One record, and where it ends.
 struct Record<'a> {
     key: &'a str,
-    say: Say,
+    say: Stored<'a>,
     end: usize,
 }
 
@@ -33,8 +46,9 @@ pub(super) fn records(list: &Compiled, checks: &Checks<'_>, start: usize) -> Res
         at: start,
         entry: 0,
     };
-    let exact = table_records(list, checks, (list.exact, true), first)?;
-    let folded = table_records(list, checks, (list.folded, false), exact)?;
+    let mut checked = Checked::new(list, checks);
+    let exact = checked.table((list.exact, true), first)?;
+    let folded = checked.table((list.folded, false), exact)?;
     if folded.at == list.bytes.len() {
         Ok(())
     } else {
@@ -42,47 +56,95 @@ pub(super) fn records(list: &Compiled, checks: &Checks<'_>, start: usize) -> Res
     }
 }
 
-/// `capitals` is whether the keys of `table` are those with an uppercase letter.
-fn table_records(
-    list: &Compiled,
-    checks: &Checks<'_>,
-    (table, capitals): (Table, bool),
-    mut place: Place,
-) -> Result<Place, Fault> {
-    let mut last = None;
-    for index in 0..table.count {
-        place.entry += 1;
-        let fault = |message| Fault::entry(place.entry, message);
-        let record = decoded(list, table, index, place.at).map_err(fault)?;
-        check(&record, last, capitals, checks).map_err(fault)?;
-        (last, place.at) = (Some(record.key), record.end);
+impl<'a> Checked<'a> {
+    fn new(list: &'a Compiled, checks: &Checks<'a>) -> Self {
+        let symbols = list.symbols.iter().map(|symbol| Symbol {
+            vowel: checks.sounds.is_vowel(symbol),
+            chars: symbol.chars().count(),
+        });
+        Self {
+            list,
+            symbols: symbols.collect(),
+            respellings: Respellings::new(checks.fold_table),
+        }
     }
-    Ok(place)
+
+    /// `capitals` is whether the keys of `table` are those with an uppercase
+    /// letter.
+    fn table(
+        &mut self,
+        (table, capitals): (Table, bool),
+        mut place: Place,
+    ) -> Result<Place, Fault> {
+        let mut last = None;
+        for index in 0..table.count {
+            place.entry += 1;
+            let fault = |message| Fault::entry(place.entry, message);
+            let record = self.record(table, index, place.at).map_err(fault)?;
+            if let Some(message) = key_fault(record.key, last, capitals) {
+                return Err(fault(message.into()));
+            }
+            self.say(&record.say).map_err(fault)?;
+            (last, place.at) = (Some(record.key), record.end);
+        }
+        Ok(place)
+    }
+
+    fn record(&self, table: Table, index: usize, at: usize) -> Result<Record<'a>, String> {
+        let damaged = || DAMAGED.to_string();
+        let mut cursor = record(&self.list.bytes, table, index).ok_or_else(damaged)?;
+        if cursor.at() != at {
+            return Err(UNEXPECTED.into());
+        }
+        let key = cursor.key().and_then(|key| str::from_utf8(key).ok());
+        let key = key.ok_or_else(damaged)?;
+        let say = cursor.stored().ok_or_else(damaged)?;
+        let end = cursor.at();
+        Ok(Record { key, say, end })
+    }
+
+    fn say(&mut self, say: &Stored<'_>) -> Result<(), String> {
+        let fault = match *say {
+            Stored::Respelling(text) => check_length("say", text, MAX_SAY_CHARS)
+                .err()
+                .or_else(|| self.respellings.fault(text)),
+            Stored::Phonemes(parts) => ipa_fault(&self.tally(parts).ok_or(DAMAGED)?),
+        };
+        fault.map_or(Ok(()), Err)
+    }
+
+    /// `None` when a code names no stress or no symbol.
+    fn tally(&self, parts: Parts<'_>) -> Option<Tally> {
+        let mut tally = Tally::default();
+        for codes in parts.codes() {
+            let mut count = 0;
+            for code in codes {
+                let (stress, index) = phoneme(code)?;
+                tally.add(self.symbols.get(index)?, stress.is_some());
+                count += 1;
+            }
+            tally.parts += 1;
+            tally.empty |= count == 0;
+        }
+        Some(tally)
+    }
 }
 
-fn decoded(list: &Compiled, table: Table, index: usize, at: usize) -> Result<Record<'_>, String> {
-    let damaged = || "the record is damaged".to_string();
-    let mut cursor = record(&list.bytes, table, index).ok_or_else(damaged)?;
-    if cursor.at() != at {
-        return Err(UNEXPECTED.into());
-    }
-    let key = cursor.key().and_then(|key| str::from_utf8(key).ok());
-    let key = key.ok_or_else(damaged)?;
-    let say = cursor.say(&list.symbols).ok_or_else(damaged)?;
-    let end = cursor.at();
-    Ok(Record { key, say, end })
+/// What an IPA reading holds.
+#[derive(Default)]
+struct Tally {
+    parts: usize,
+    empty: bool,
+    stressed_consonant: bool,
+    /// The characters of the phonemes and their stress marks.
+    chars: usize,
 }
 
-fn check(
-    record: &Record<'_>,
-    last: Option<&str>,
-    capitals: bool,
-    checks: &Checks<'_>,
-) -> Result<(), String> {
-    if let Some(fault) = key_fault(record.key, last, capitals) {
-        return Err(fault.into());
+impl Tally {
+    fn add(&mut self, symbol: &Symbol, stressed: bool) {
+        self.stressed_consonant |= stressed && !symbol.vowel;
+        self.chars += symbol.chars + usize::from(stressed);
     }
-    say_fault(&record.say, checks).map_or(Ok(()), Err)
 }
 
 fn key_fault(key: &str, last: Option<&str>, capitals: bool) -> Option<&'static str> {
@@ -100,34 +162,17 @@ fn key_fault(key: &str, last: Option<&str>, capitals: bool) -> Option<&'static s
     (!placed).then_some("key is in the wrong table")
 }
 
-fn say_fault(say: &Say, checks: &Checks<'_>) -> Option<String> {
-    match say {
-        Say::Respelling(text) => check_length("say", text, MAX_SAY_CHARS)
-            .err()
-            .or_else(|| respelling_fault(text, checks.fold_table)),
-        Say::Phonemes(parts) => ipa_fault(parts, &checks.sounds),
-    }
-}
-
-fn ipa_fault(parts: &[Part], sounds: &Sounds<'_>) -> Option<String> {
-    let mut phonemes = parts.iter().flat_map(|part| &part.phonemes);
-    let stressed = |p: &Phoneme| p.stress.is_some() && !sounds.is_vowel(&p.symbol);
-    if parts.is_empty() || parts.iter().any(|part| part.phonemes.is_empty()) {
+fn ipa_fault(tally: &Tally) -> Option<String> {
+    if tally.parts == 0 || tally.empty {
         Some("`say` has no phonemes".into())
-    } else if phonemes.any(stressed) {
+    } else if tally.stressed_consonant {
         Some("stress on a consonant".into())
     } else {
-        let long = written_length(parts) > MAX_SAY_CHARS;
+        // The shortest `say` that gives these parts has two slashes and a
+        // space between parts.
+        let long = tally.chars + tally.parts + 1 > MAX_SAY_CHARS;
         long.then(|| format!("`say` is longer than {MAX_SAY_CHARS} characters"))
     }
-}
-
-/// The characters of the shortest IPA `say` that gives `parts`: two slashes,
-/// a space between parts, and a mark for each stress.
-fn written_length(parts: &[Part]) -> usize {
-    let phonemes = parts.iter().flat_map(|part| &part.phonemes);
-    let sounds = phonemes.map(|p| p.symbol.chars().count() + usize::from(p.stress.is_some()));
-    sounds.sum::<usize>() + parts.len() + 1
 }
 
 #[cfg(test)]

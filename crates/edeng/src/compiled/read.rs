@@ -1,5 +1,7 @@
 //! Reads and checks the compiled form of a word list.
 
+use std::iter;
+
 use super::{check, Checks, Compiled, Fault, Table, INDEX_BITS, INDEX_MASK, MAGIC, VERSION};
 use crate::lexicon::Say;
 use crate::{Part, Phoneme, Stress};
@@ -49,41 +51,90 @@ impl<'a> Cursor<'a> {
         self.take(length.into())
     }
 
-    /// The reading of the record whose key was just taken.
-    pub(super) fn say(&mut self, symbols: &[String]) -> Option<Say> {
+    /// The reading of the record whose key was just taken, where it lies.
+    pub(super) fn stored(&mut self) -> Option<Stored<'a>> {
         match self.byte()? {
             0 => {
                 let length = self.short()?;
-                let text = self.text(length.into())?;
-                Some(Say::Respelling(text.to_string()))
+                self.text(length.into()).map(Stored::Respelling)
             }
-            1 => self.parts(symbols).map(Say::Phonemes),
+            1 => self.parts().map(Stored::Phonemes),
             _ => None,
         }
     }
 
-    fn parts(&mut self, symbols: &[String]) -> Option<Vec<Part>> {
+    fn parts(&mut self) -> Option<Parts<'a>> {
         let count = self.byte()?;
-        (0..count).map(|_| self.part(symbols)).collect()
+        let start = self.at;
+        for _ in 0..count {
+            self.part()?;
+        }
+        let bytes = self.bytes.get(start..self.at)?;
+        Some(Parts(bytes))
     }
 
-    fn part(&mut self, symbols: &[String]) -> Option<Part> {
+    /// The phoneme codes of one part.
+    fn part(&mut self) -> Option<&'a [u8]> {
         let count = self.byte()?;
-        let phonemes = (0..count).map(|_| phoneme(self.short()?, symbols));
-        let phonemes = phonemes.collect::<Option<_>>()?;
-        Some(Part { phonemes })
+        self.take(2 * usize::from(count))
     }
 }
 
-fn phoneme(code: u16, symbols: &[String]) -> Option<Phoneme> {
+/// A reading that still lies in the bytes of its list.
+pub(super) enum Stored<'a> {
+    Respelling(&'a str),
+    Phonemes(Parts<'a>),
+}
+
+/// The parts of an IPA reading, each a count and that many codes.
+#[derive(Clone, Copy)]
+pub(super) struct Parts<'a>(&'a [u8]);
+
+impl<'a> Parts<'a> {
+    /// The phoneme codes of each part.
+    pub(super) fn codes(self) -> impl Iterator<Item = impl Iterator<Item = u16> + 'a> {
+        let mut cursor = Cursor {
+            bytes: self.0,
+            at: 0,
+        };
+        iter::from_fn(move || cursor.part()).map(|part| {
+            let pairs = part.chunks_exact(2);
+            pairs.filter_map(|pair| pair.try_into().ok().map(u16::from_le_bytes))
+        })
+    }
+
+    fn owned(self, symbols: &[String]) -> Option<Vec<Part>> {
+        let parts = self.codes().map(|codes| {
+            let phonemes = codes.map(|code| {
+                let (stress, index) = phoneme(code)?;
+                let symbol = symbols.get(index)?.clone();
+                Some(Phoneme { symbol, stress })
+            });
+            let phonemes = phonemes.collect::<Option<_>>()?;
+            Some(Part { phonemes })
+        });
+        parts.collect()
+    }
+}
+
+impl Stored<'_> {
+    pub(super) fn owned(self, symbols: &[String]) -> Option<Say> {
+        match self {
+            Self::Respelling(text) => Some(Say::Respelling(text.to_string())),
+            Self::Phonemes(parts) => parts.owned(symbols).map(Say::Phonemes),
+        }
+    }
+}
+
+/// The stress and symbol index of a phoneme code.
+pub(super) fn phoneme(code: u16) -> Option<(Option<Stress>, usize)> {
     let stress = match code >> INDEX_BITS {
         0 => None,
         1 => Some(Stress::Primary),
         2 => Some(Stress::Secondary),
         _ => return None,
     };
-    let symbol = symbols.get(usize::from(code & INDEX_MASK))?.clone();
-    Some(Phoneme { symbol, stress })
+    Some((stress, usize::from(code & INDEX_MASK)))
 }
 
 /// A cursor on record `index` of `table`.

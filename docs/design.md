@@ -188,7 +188,7 @@ One TOML file per language, plus compiled lists for large word data.
 - Every rule carries at least one example. An example tests the output of its own pass, and passes only if the rule fired. Word examples test the whole chain.
 - The exact TOML sections and the rule trace are designed in step 2 of the order of work. The design must express two suffix sets, and a right context that stops at the stem while the left context reads the whole word.
 
-A compiled word list, `words.bin`, holds in this order: magic bytes and a format version, a fingerprint of the fold table and the inventory, a table of IPA symbols, and two tables of records sorted by key (exact spelling and folded spelling).
+A compiled word list, `words.bin`, holds in this order: magic bytes and a format version, a fingerprint of the fold table and the inventory, a table of IPA symbols (strictly rising, each used by at least one entry), and two tables of records sorted by key (exact spelling and folded spelling).
 
 - The engine checks every record when the pack loads, and then finds a word by binary search.
 - The engine copies the bytes once, so that `Phonemizer` needs no lifetime. A list embedded with `include_bytes!` is then in memory twice, also on `wasm32`. An English list would cost about 7 MB this way.

@@ -23,6 +23,7 @@ struct Symbol {
 struct Checked<'a> {
     list: &'a Compiled,
     symbols: Vec<Symbol>,
+    used: Vec<bool>,
     respellings: Respellings<'a>,
 }
 
@@ -50,11 +51,14 @@ pub(super) fn records(list: &Compiled, checks: &Checks<'_>, start: usize) -> Res
     let mut checked = Checked::new(list, checks);
     let exact = checked.table((list.exact, true), first)?;
     let folded = checked.table((list.folded, false), exact)?;
-    if folded.at == list.bytes.len() {
-        Ok(())
-    } else {
-        Err(Fault::file(UNEXPECTED))
+    if folded.at != list.bytes.len() {
+        return Err(Fault::file(UNEXPECTED));
     }
+    checked.unused().map_or(Ok(()), |symbol| {
+        Err(Fault::file(format!(
+            "symbol `{symbol}` is used by no entry"
+        )))
+    })
 }
 
 impl<'a> Checked<'a> {
@@ -66,6 +70,7 @@ impl<'a> Checked<'a> {
         Self {
             list,
             symbols: symbols.collect(),
+            used: vec![false; list.symbols.len()],
             respellings: Respellings::new(checks.fold_table),
         }
     }
@@ -89,6 +94,11 @@ impl<'a> Checked<'a> {
             (last, place.at) = (Some(record.key), record.end);
         }
         Ok(place)
+    }
+
+    fn unused(&self) -> Option<&'a str> {
+        let unused = self.used.iter().position(|&used| !used)?;
+        self.list.symbols.get(unused).map(String::as_str)
     }
 
     fn record(&self, table: Table, index: usize, at: usize) -> Result<Record<'a>, String> {
@@ -115,13 +125,14 @@ impl<'a> Checked<'a> {
     }
 
     /// `None` when a code has a stress value above 2 or names no symbol.
-    fn tally(&self, parts: Parts<'_>) -> Option<Tally> {
+    fn tally(&mut self, parts: Parts<'_>) -> Option<Tally> {
         let mut tally = Tally::default();
         for codes in parts.codes() {
             let mut count = 0;
             for code in codes {
                 let (stress, index) = phoneme(code)?;
                 tally.add(self.symbols.get(index)?, stress.is_some());
+                *self.used.get_mut(index)? = true;
                 count += 1;
             }
             tally.parts += 1;
@@ -178,6 +189,7 @@ fn ipa_fault(tally: &Tally) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::iter;
 
     use crate::compiled::{write::encode, Compiled, Image};
@@ -234,11 +246,14 @@ map = { q = "k" }
     }
 
     fn image(exact: &[(&str, Say)], folded: &[(&str, Say)]) -> Result<Image, LoadError> {
+        let (exact, folded) = (entries(exact), entries(folded));
+        let says = exact.iter().chain(&folded).map(|(_, say)| say);
+        let used: BTreeSet<&str> = says.flat_map(Say::symbols).collect();
         Ok(Image {
             fingerprint: engine()?.fingerprint(),
-            symbols: vec!["a".into(), "k".into()],
-            exact: entries(exact),
-            folded: entries(folded),
+            symbols: used.into_iter().map(str::to_string).collect(),
+            exact,
+            folded,
         })
     }
 
@@ -373,11 +388,34 @@ map = { q = "k" }
     fn a_phoneme_names_a_symbol_of_the_inventory() -> Result<(), LoadError> {
         let missing = Say::Phonemes(vec![part(&[("t", None)])]);
         let damaged = of_entry(1, "the record is damaged");
-        assert_eq!(folded("ka", missing)?, damaged);
+        let mut list = image(&[], &[("ka", missing)])?;
+        list.symbols = vec!["a".into()];
+        assert_eq!(fault(&encode(&list))?, damaged);
         let mut foreign = image(&[], &[])?;
         foreign.symbols = vec!["p".into()];
         let message = "symbol `p` is not in the inventory";
         assert_eq!(fault(&encode(&foreign))?, of_file(message));
+        Ok(())
+    }
+
+    #[test]
+    fn symbols_rise_strictly() -> Result<(), LoadError> {
+        let row = Say::Phonemes(vec![part(&[("a", None), ("k", None)])]);
+        for (first, second) in [("k", "a"), ("a", "a")] {
+            let mut list = image(&[], &[("ka", row.clone())])?;
+            list.symbols = vec![first.into(), second.into()];
+            let message = format!("symbol `{second}` does not follow `{first}` in rising order");
+            assert_eq!(fault(&encode(&list))?, of_file(&message));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_symbol_is_used_by_an_entry() -> Result<(), LoadError> {
+        let mut list = image(&[], &[("ka", ipa(1))])?;
+        list.symbols = vec!["a".into(), "k".into()];
+        let message = "symbol `k` is used by no entry";
+        assert_eq!(fault(&encode(&list))?, of_file(message));
         Ok(())
     }
 
@@ -391,7 +429,8 @@ map = { q = "k" }
 
     #[test]
     fn nothing_lies_between_two_records() -> Result<(), LoadError> {
-        let rows = [("ka", ipa(1)), ("ta", ipa(1))];
+        let with_k = Say::Phonemes(vec![part(&[("k", None)])]);
+        let rows = [("ka", ipa(1)), ("ta", with_k)];
         let mut bytes = encode(&image(&[], &rows)?);
         // Header (14 bytes), symbol section (6 bytes), two table counts, then
         // the offset of the second record.

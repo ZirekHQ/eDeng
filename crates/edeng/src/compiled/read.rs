@@ -180,7 +180,22 @@ fn symbol(cursor: &mut Cursor<'_>, checks: &Checks<'_>) -> Result<String, Fault>
 
 fn symbols(cursor: &mut Cursor<'_>, checks: &Checks<'_>) -> Result<Vec<String>, Fault> {
     let count = cursor.short().ok_or_else(early)?;
-    (0..count).map(|_| symbol(cursor, checks)).collect()
+    let symbols: Vec<String> = (0..count)
+        .map(|_| symbol(cursor, checks))
+        .collect::<Result<_, _>>()?;
+    match symbols.windows(2).find_map(unordered) {
+        Some(fault) => Err(fault),
+        None => Ok(symbols),
+    }
+}
+
+fn unordered(pair: &[String]) -> Option<Fault> {
+    let [low, high] = pair else { return None };
+    (low >= high).then(|| {
+        Fault::file(format!(
+            "symbol `{high}` does not follow `{low}` in rising order"
+        ))
+    })
 }
 
 fn table(cursor: &mut Cursor<'_>) -> Result<Table, Fault> {

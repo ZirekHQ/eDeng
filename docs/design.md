@@ -108,6 +108,7 @@ Engine strategies are generic. They are written from a behaviour description, wi
   - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and never holds until then.
   - Alternative, neighbors only: rejected, because adding `type` later would change the format and the compiled bytes again.
   - Alternative, a separate conditions file: rejected, because a homograph's readings then live in two places.
+  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of one lookup grows with the readings of its word, and a cap would bound it. Revisit when a hostile list matters.
   - A respelling uses only unconditioned readings. `words.bin` stores the condition in each record, format version 2.
 - A reading is IPA, or a respelling in the language's own letters.
 - Sources, highest priority first: text note on the span, caller word list, pack word list.

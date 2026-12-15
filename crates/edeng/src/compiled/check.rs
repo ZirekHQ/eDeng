@@ -1,5 +1,6 @@
 //! Refuses a record that breaks a rule of the word-list parser.
 
+use std::collections::HashSet;
 use std::str;
 
 use super::read::{phoneme, record, Parts, Stored};
@@ -85,6 +86,7 @@ impl<'a> Checked<'a> {
         mut place: Place,
     ) -> Result<Place, Fault> {
         let mut last: Option<(&str, Option<When>)> = None;
+        let mut seen = HashSet::new();
         for index in 0..table.count {
             place.entry += 1;
             let fault = |message| Fault::entry(place.entry, message);
@@ -93,11 +95,16 @@ impl<'a> Checked<'a> {
             if let Some(message) = key_fault(record.key, before, capitals, record.when.as_ref()) {
                 return Err(fault(message.into()));
             }
+            let continues = last.as_ref().is_some_and(|(key, _)| *key == record.key);
+            if repeats(&mut seen, continues, record.when.as_ref()) {
+                return Err(fault("keys are not in order".into()));
+            }
             let bad = record.when.as_ref();
             if let Some(message) = bad.and_then(|when| when.fault(&self.list.fold_table)) {
                 return Err(fault(message));
             }
             self.say(&record.say).map_err(fault)?;
+            crate::steps::add(record.end - place.at);
             place.at = record.end;
             last = Some((record.key, record.when));
         }
@@ -171,6 +178,15 @@ impl Tally {
         self.stressed_consonant |= stressed && !symbol.vowel;
         self.chars += symbol.chars + usize::from(stressed);
     }
+}
+
+/// Whether `when` is a condition that an earlier record of the same key has.
+/// `seen` holds the conditions of the run of that key.
+fn repeats(seen: &mut HashSet<When>, continues: bool, when: Option<&When>) -> bool {
+    if !continues {
+        seen.clear();
+    }
+    when.is_some_and(|when| !seen.insert(when.clone()))
 }
 
 /// `last` is the key and condition of the record before. A key repeats for
@@ -399,6 +415,19 @@ map = { q = "k" }
     fn a_condition_is_not_stored_twice() -> Result<(), LoadError> {
         let run = vec![("ka", after("ta")), ("ka", after("ta"))];
         assert_eq!(readings(run)?, of_entry(2, "keys are not in order"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_condition_is_not_stored_twice_in_a_run() -> Result<(), LoadError> {
+        let run = vec![
+            ("ka", after("ta")),
+            ("ka", after("ka")),
+            ("ka", after("ta")),
+        ];
+        assert_eq!(readings(run)?, of_entry(3, "keys are not in order"));
+        let apart = vec![("ka", after("ta")), ("ta", after("ta"))];
+        assert_eq!(readings(apart)?, None);
         Ok(())
     }
 

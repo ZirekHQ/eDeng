@@ -6,9 +6,9 @@ pub(crate) const MAX_WHEN_CHARS: usize = 128;
 const MAX_NEIGHBOR_CHARS: usize = 64;
 const MAX_TYPE_CHARS: usize = 16;
 
-/// What a reading needs of the words around its token. Every field that is set
-/// must hold.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// What a reading needs of the words around its token. Every `prev` and `next`
+/// that is set must match. A set `kind` never matches yet.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub(crate) struct When {
     /// The folded written word before the token, in its clause.
     pub(crate) prev: Option<String>,
@@ -40,7 +40,7 @@ impl When {
     }
 
     /// The reason a term is malformed or the condition is too long, or `None`
-    /// when the condition is one the parser can give.
+    /// when the condition is valid.
     pub(crate) fn fault(&self, table: &FoldTable) -> Option<String> {
         let neighbors = [("prev", &self.prev), ("next", &self.next)];
         let bad = neighbors.into_iter().find_map(|(name, value)| {
@@ -82,7 +82,7 @@ impl When {
                 .trim()
                 .split_once('=')
                 .ok_or_else(|| format!("`{}` is not `name=value`", term.trim()))?;
-            when.set(name, value, &word)?;
+            when.set(name.trim(), value.trim(), &word)?;
         }
         Ok(when)
     }

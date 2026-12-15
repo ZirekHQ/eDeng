@@ -33,7 +33,11 @@ pub struct Lexicon {
 
 /// The readings of one written word, in the order of the file.
 #[derive(Debug, Clone, Default)]
-struct Entry(Vec<Reading>);
+struct Entry {
+    readings: Vec<Reading>,
+    lines: HashMap<When, usize>,
+    always: Option<usize>,
+}
 
 #[derive(Debug, Clone)]
 struct Reading {
@@ -45,25 +49,21 @@ struct Reading {
 impl Entry {
     /// The first reading whose condition holds.
     fn pick(&self, around: &Around<'_>) -> Option<&Say> {
-        let held = self.0.iter().find(|reading| reading.when.holds(around));
+        let held = self.readings.iter().find(|r| r.when.holds(around));
         held.map(|reading| &reading.say)
     }
 
     fn add(&mut self, written: &str, reading: Reading) -> Result<(), String> {
-        let clash = self
-            .0
-            .iter()
-            .find(|r| r.when == reading.when || r.when.always());
-        match clash {
-            Some(first) if first.when == reading.when => {
-                Err(listed_twice(written, first.line, reading.when.always()))
-            }
-            Some(first) => Err(shadowed(written, first.line)),
-            None => {
-                self.0.push(reading);
-                Ok(())
-            }
+        if let Some(&first) = self.lines.get(&reading.when) {
+            return Err(listed_twice(written, first, reading.when.always()));
         }
+        if let Some(first) = self.always {
+            return Err(shadowed(written, first));
+        }
+        self.always = reading.when.always().then_some(reading.line);
+        self.lines.insert(reading.when.clone(), reading.line);
+        self.readings.push(reading);
+        Ok(())
     }
 }
 
@@ -137,7 +137,7 @@ pub(crate) type Sorted = Vec<(String, When, Say)>;
 fn sorted(table: HashMap<String, Entry>) -> Sorted {
     let readings = table.into_iter().flat_map(|(key, entry)| {
         entry
-            .0
+            .readings
             .into_iter()
             .map(move |r| (key.clone(), r.when, r.say))
     });
@@ -148,7 +148,8 @@ fn sorted(table: HashMap<String, Entry>) -> Sorted {
 
 impl Lexicon {
     /// A capitalized entry matches its spelling only, another by folded form.
-    /// An entry none of whose readings holds is skipped.
+    /// An entry none of whose readings holds is skipped, and the lookup falls
+    /// back to the folded entry.
     pub(crate) fn lookup(&self, written: &str, around: &Around<'_>) -> Option<&Say> {
         let exact = self.exact.get(&spelling(written, &self.table));
         let exact = exact.and_then(|entry| entry.pick(around));
@@ -160,7 +161,7 @@ impl Lexicon {
 
     fn says(&self) -> impl Iterator<Item = &Say> {
         let entries = self.exact.values().chain(self.folded.values());
-        entries.flat_map(|entry| entry.0.iter().map(|reading| &reading.say))
+        entries.flat_map(|entry| entry.readings.iter().map(|reading| &reading.say))
     }
 
     /// The texts of the respelling entries.
@@ -206,7 +207,8 @@ fn shadowed(written: &str, first: usize) -> String {
     )
 }
 
-/// Composed, with each mark as folding writes it, so that both apostrophes of
+/// Composed, with each character that is no letter or combining mark as
+/// folding writes it, so that both apostrophes of
 /// a pack are one.
 pub(crate) fn spelling(written: &str, table: &FoldTable) -> String {
     written.nfc().map(|c| unified(c, table)).collect()
@@ -392,8 +394,9 @@ pub(crate) fn pack_fault(errors: Vec<LexiconError>) -> LoadError {
 impl Phonemizer {
     /// Parses a word list: the header `written`, `say`, `note` and optionally
     /// `when`, then one reading per line, separated by tabs. A `say` between
-    /// slashes is IPA, any other is a respelling. A word may have several
-    /// readings, each with its own `when`. Every faulty line is reported.
+    /// slashes is IPA. Any other `say` is a respelling and holds no slash. A
+    /// word may have several readings, each with its own `when`. Every faulty
+    /// line is reported.
     pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>> {
         let inventory = self.inventory();
         parse(source, &Sounds::new(&inventory), self.format())

@@ -10,9 +10,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The contributor guide lists optional steps for working with AI tools.
 - `parity_sentences.tsv` holds the text inputs of the old crate's inline tests, and `differences.md` lists where each old test runs. Every input gives the old output (#34).
 - A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
-- A release test loads 135,000 respellings with decomposed accents and fails at 500 ms or more. The measured time is about 230 ms (#68).
+- A release test loads 135,000 respellings with decomposed accents and fails when the load takes 2 steps per compiled byte or more. The measured count is 1.6 (#68).
 
 ### Fixed
+
+- A word list with many readings of one word loads in linear time. The parser keeps the conditions of a word in a set, where it scanned every earlier reading (#46).
+- The loader refuses a `words.bin` that repeats a condition of a key with another reading between, as the parser refuses it in a `words.tsv` (#46).
+- A `when` column accepts spaces around `=`, as in `prev = ka` (#46).
 
 - The loader accepts a compiled key whose capital composes to a titlecase letter, such as `ᾈ`. `compile_lexicon` wrote such a key and the loader refused it as being in the wrong table (#40).
 - The engine refuses a `words.bin` whose symbol table is not in strictly rising order, or that holds a symbol no entry uses. `compile_lexicon` never writes such a file (#66).

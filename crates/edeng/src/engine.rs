@@ -177,6 +177,16 @@ impl Phonemizer {
         Self::with_data(&manifest, (name, source), pack)
     }
 
+    /// [`Phonemizer::from_pack`] and the work it does on the data files: the
+    /// bytes it checks and composes. The same pack gives the same count. For
+    /// tests only.
+    #[doc(hidden)]
+    pub fn from_pack_step_count(pack: &Pack<'_>) -> (Result<Self, LoadError>, u64) {
+        let before = steps::total();
+        let loaded = Self::from_pack(pack);
+        (loaded, steps::total().wrapping_sub(before))
+    }
+
     /// The engine of `manifest`, with the data files it declares. `file` is the
     /// name and the text the manifest was read from.
     pub(crate) fn with_data(

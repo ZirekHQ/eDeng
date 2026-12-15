@@ -89,6 +89,7 @@ impl<'a> Respellings<'a> {
 
 /// `text` in NFC. `buffer` holds it when `text` is not composed already.
 fn composed<'a>(text: &'a str, buffer: &'a mut String) -> &'a str {
+    crate::steps::add(text.len());
     if is_nfc_quick(text.chars()) == IsNormalized::Yes {
         return text;
     }

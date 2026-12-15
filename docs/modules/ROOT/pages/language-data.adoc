@@ -28,6 +28,6 @@ out = "..."
 
 A word list gives the reading of a word that the rules do not get right. A pack ships `words.tsv`, or `words.bin` for a large list. `Phonemizer::compile_lexicon` writes the bytes of `words.bin`. The engine checks every record when the pack loads and then searches the bytes in place.
 
-A word may have several readings. An optional fourth column, `when`, gives a reading a condition on the previous word, the next word or the word type. The engine uses the first reading whose condition holds. `words.bin` has format version 2 and stores the condition with each record.
+A word may have several readings. An optional fourth column, `when`, gives a reading a condition on the previous word, the next word or the word type. The engine uses the first reading whose condition holds. List a reading without a condition last: a reading after it is an error, and so is a condition that a word lists twice. `words.bin` has format version 2 and stores the condition with each record.
 
 The format of the text list is in the https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#word-lists[contributor guide].

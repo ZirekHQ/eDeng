@@ -199,6 +199,22 @@ fn a_condition_is_listed_once() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_condition_may_have_spaces_around_its_equals_sign() -> Result<(), Box<dyn Error>> {
+    let spaced = "ta\t/te/\t\tprev = ka\nta\t/ae/\t\tprev=ka\n";
+    let message = "`ta` is already on line 2 with the same condition";
+    assert_eq!(faults(spaced)?, vec![(3, message.to_string())]);
+    Ok(())
+}
+
+#[test]
+fn a_condition_is_listed_once_even_when_others_come_between() -> Result<(), Box<dyn Error>> {
+    let rows = "ta\t/te/\t\tprev=ka\nta\t/ae/\t\tprev=ke\nta\t/ee/\t\tprev=ka\n";
+    let message = "`ta` is already on line 2 with the same condition";
+    assert_eq!(faults(rows)?, vec![(4, message.to_string())]);
+    Ok(())
+}
+
+#[test]
 fn the_same_neighbor_in_another_spelling_is_one_condition() -> Result<(), Box<dyn Error>> {
     let rows = "ta\t/te/\t\tprev=ka\nta\t/ae/\t\tprev=KA\n";
     let message = "`ta` is already on line 2 with the same condition";

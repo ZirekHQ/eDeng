@@ -232,8 +232,8 @@ fn touching_stop(token: &Token<'_>, last: Option<&Token<'_>>) -> bool {
         && last.is_some_and(|last| last.span.end == token.span.start)
 }
 
-/// A sign that touches the amount before it, and no amount after it, stays
-/// there. Any other sign that stands before an amount, with at most a minus
+/// A sign that touches the amount before it, and no amount that touches it
+/// after it, stays there. Any other sign that stands before an amount, with at most a minus
 /// token between them, moves after it. Every other sign stays where it is.
 fn money(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
     let mut out = Vec::with_capacity(tokens.len());
@@ -261,8 +261,8 @@ fn trails(token: &Token<'_>, amount_end: Option<usize>, next: Option<&Token<'_>>
         && !leads
 }
 
-/// Adds `token` to `out`. `held` is empty, or a sign and the tokens after it
-/// that may still stand between it and its amount.
+/// Adds `token` to `out`. `held` is empty, or a sign and the minus tokens
+/// after it that may still stand between it and its amount.
 fn place<'a>(token: Token<'a>, out: &mut Vec<Token<'a>>, held: &mut Vec<Token<'a>>) {
     match token.kind {
         TokenKind::Currency { .. } => {

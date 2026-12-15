@@ -169,8 +169,9 @@ fn image(lexicon: Lexicon, fingerprint: u64) -> Result<Image, LexiconError> {
 impl Phonemizer {
     /// Compiles a word list to the bytes of `words.bin`, which
     /// [`Phonemizer::from_pack`] takes in place of `words.tsv`. It accepts and
-    /// refuses the same sources as [`Phonemizer::parse_lexicon`], and equal
-    /// input gives equal bytes. The bytes load only in an engine with the fold
+    /// refuses the same sources as [`Phonemizer::parse_lexicon`], and also a
+    /// list that uses more symbols than the format allows. Equal input gives
+    /// equal bytes. The bytes load only in an engine with the fold
     /// table and inventory of this one.
     pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>> {
         let lexicon = self.parse_lexicon(source)?;

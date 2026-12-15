@@ -7,8 +7,8 @@ use super::respelling::Respellings;
 use super::{Checks, Compiled, Fault, Table};
 use crate::lexicon::{check_length, MAX_SAY_CHARS};
 
-/// The longest key, in bytes, that a record may hold: a written word composes
-/// to 192 characters at most, and each folds to 192 bytes at most.
+/// The longest key, in bytes, that a record may hold. The loader refuses a
+/// longer one.
 const MAX_KEY_BYTES: usize = 192 * 192;
 const UNEXPECTED: &str = "unexpected bytes";
 const DAMAGED: &str = "the record is damaged";
@@ -432,8 +432,8 @@ map = { q = "k" }
         let with_k = Say::Phonemes(vec![part(&[("k", None)])]);
         let rows = [("ka", ipa(1)), ("ta", with_k)];
         let mut bytes = encode(&image(&[], &rows)?);
-        // Header (14 bytes), symbol section (6 bytes), two table counts, then
-        // the offset of the second record.
+        // Header (14 bytes), symbol section (6 bytes for this image), two table
+        // counts, the offset of the first record, then that of the second.
         let offset = 14 + 6 + 4 + 4 + 4;
         let second = bytes.get(offset).copied().unwrap_or_default();
         set(&mut bytes, offset, second + 1);

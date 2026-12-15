@@ -10,7 +10,7 @@ use edeng::LoadError;
 const MAX_BYTES: usize = 10_000_000;
 const MAX_LOAD: Duration = Duration::from_millis(50);
 
-/// One test for both lists, so that no other load runs beside a timed one.
+/// One test for all four lists, so that no other load runs beside a timed one.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "timed in release builds only")]
 fn a_large_list_stays_within_its_limits() -> Result<(), Box<dyn Error>> {
@@ -29,7 +29,8 @@ fn accented(written: &str) -> String {
     format!("{}Ê", capitalised(written))
 }
 
-/// The fastest of several loads, which leaves out the load of the machine.
+/// The fastest of several loads. A run that other work on the machine slowed
+/// does not count.
 fn fastest_load(bytes: &[u8]) -> Result<Duration, LoadError> {
     let mut fastest = Duration::MAX;
     for _ in 0..5 {

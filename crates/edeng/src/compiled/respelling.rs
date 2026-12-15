@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use unicode_normalization::char::canonical_combining_class;
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
 use crate::fold::{fold, FoldTable};
@@ -21,6 +22,9 @@ struct Letter {
     /// The table reads the letter as a letter. Meaningful only for a key that
     /// is lowercase and composed.
     word: bool,
+    /// The one-letter lowercase of a letter with combining class 0 that is
+    /// stable under composing.
+    lower: Option<char>,
 }
 
 /// Code points below this one are looked up without hashing.
@@ -63,6 +67,13 @@ impl<'a> Respellings<'a> {
         if say.is_ascii() {
             return self.letters.is_sound_ascii(say);
         }
+        match self.letters.is_sound_stable(say) {
+            Some(sound) => sound,
+            None => self.is_sound_composed(say),
+        }
+    }
+
+    fn is_sound_composed(&mut self, say: &str) -> bool {
         let text = composed(say, &mut self.composed);
         if text.chars().any(|c| self.letters.get(c).lost) {
             return false;
@@ -111,6 +122,20 @@ impl<'a> Letters<'a> {
         word
     }
 
+    /// The answer for a `say` of stable letters only, read without a buffer.
+    /// `None` when a letter is unstable or lost, so the composed check decides.
+    fn is_sound_stable(&mut self, say: &str) -> Option<bool> {
+        let mut word = false;
+        for c in say.chars() {
+            let letter = self.get(c);
+            if letter.lost {
+                return None;
+            }
+            word |= self.get(letter.lower?).word;
+        }
+        Some(word)
+    }
+
     fn get(&mut self, c: char) -> Letter {
         let table = self.table;
         let seen = match self.latin.get_mut(c as usize) {
@@ -125,7 +150,23 @@ fn look(c: char, table: &FoldTable) -> Letter {
     Letter {
         lost: c.is_alphanumeric() && fold(c.encode_utf8(&mut [0; 4]), table).is_empty(),
         word: table.reads_letter(c),
+        lower: stable_lowercase(c),
     }
+}
+
+/// The lowercase of `c` when it is one letter and neither it nor `c` combines
+/// with a neighbour, so that lowercasing and composing a text agree letter by
+/// letter.
+fn stable_lowercase(c: char) -> Option<char> {
+    let mut lower = c.to_lowercase();
+    match (lower.next(), lower.next()) {
+        (Some(l), None) if is_stable(c) && is_stable(l) => Some(l),
+        _ => None,
+    }
+}
+
+fn is_stable(c: char) -> bool {
+    canonical_combining_class(c) == 0 && is_nfc_quick(std::iter::once(c)) == IsNormalized::Yes
 }
 
 #[cfg(test)]
@@ -156,6 +197,26 @@ mod tests {
                 for _ in 0..2 {
                     prop_assert_eq!(respellings.fault(&say), respelling_fault(&say, &table));
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn every_character_gets_the_answer_of_the_full_check() {
+        let table = FoldTable::new(None);
+        let mut respellings = Respellings::new(&table);
+        for c in char::MIN..=char::MAX {
+            for say in [
+                format!("{c}"),
+                format!("a{c}"),
+                format!("{c}a"),
+                format!("{c}{c}"),
+            ] {
+                assert_eq!(
+                    respellings.fault(&say),
+                    respelling_fault(&say, &table),
+                    "{say:?}"
+                );
             }
         }
     }

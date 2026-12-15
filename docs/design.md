@@ -192,7 +192,11 @@ A compiled word list, `words.bin`, holds in this order: magic bytes and a format
 
 - The engine checks every record when the pack loads, and then finds a word by binary search.
 - The engine copies the bytes once, so that `Phonemizer` needs no lifetime. A list embedded with `include_bytes!` is then in memory twice, also on `wasm32`. An English list would cost about 7 MB this way.
-- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build. A respelling that is not composed (NFC) takes a slower check, so a large list of such rows loads in more than 50 ms.
+- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build.
+- The respelling check reads a non-ASCII `say` letter by letter when every letter is stable: it has combining class 0, passes the NFC quick check, and lowercases to one letter that is stable too. The loader caches that answer per letter, so composed text is never copied into a buffer. A `say` with an unstable letter (a combining mark, a Hangul jamo, a letter that lowercases to two) or a letter that folding drops goes to the buffered check, which lowercases and composes the text. A large list of such rows still loads more slowly than 50 ms.
+  - Alternative: check NFC once per `say` with the quick check and skip the buffer on `Yes`. Rejected: the lowercase of a composed text can be not composed, so a second check and a second pass remain. That path is the one measured at 46 ms or more.
+  - Alternative: require NFC in the source file and reject other rows. Rejected: it changes what a word list may hold, and the fold stage already normalises.
+  - Result: the capitalised accented list of 135,000 rows loads in about 26 ms.
 
 Alternatives considered for the compiled list:
 

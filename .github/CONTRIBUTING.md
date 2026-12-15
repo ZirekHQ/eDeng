@@ -348,7 +348,7 @@ The workflow needs this setup once. Finish it before the first tag, because GitH
 
 - A GitHub environment named `release`, with required reviewers, limited to tags `v*`.
 - A tag ruleset that restricts the creation of `v*` tags to maintainers.
-- A secret `CARGO_REGISTRY_TOKEN` in that environment. It holds a crates.io token with the scopes `publish-new` and `publish-update`, limited to the crates `edeng*`. Store it only as an environment secret. Every workflow job can read a repository secret.
+- A trusted publisher on crates.io for each of the four crates: repository `ZirekHQ/eDeng`, workflow `release.yaml`, environment `release`. The `publish` job exchanges its GitHub identity for a short-lived token, so no secret is stored. crates.io accepts a trusted publisher only for a crate that exists, so a new crate needs one publish from a maintainer's machine with a token, as in the steps above.
 
 Each packaged crate has a `COPYING` and a `NOTICE` link to the files at the root. A new published crate needs both links and an `include` list in its `Cargo.toml`.
 

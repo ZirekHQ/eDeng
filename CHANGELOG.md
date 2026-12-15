@@ -8,6 +8,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - The contributor guide lists optional steps for working with AI tools.
 - A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
+- A release test loads 135,000 respellings with decomposed accents and fails at 500 ms or more. The measured time is about 230 ms (#68).
 
 ### Fixed
 

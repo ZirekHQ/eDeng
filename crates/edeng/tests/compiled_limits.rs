@@ -9,15 +9,25 @@ use edeng::LoadError;
 
 const MAX_BYTES: usize = 10_000_000;
 const MAX_LOAD: Duration = Duration::from_millis(50);
+const MAX_DECOMPOSED_LOAD: Duration = Duration::from_millis(500);
 
-/// One test for all four lists, so that no other load runs beside a timed one.
+/// One test for all the lists, so that no other load runs beside a timed one.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "timed in release builds only")]
 fn a_large_list_stays_within_its_limits() -> Result<(), Box<dyn Error>> {
-    check(&big_list::tsv(big_list::LARGE))?;
-    check(&big_list::rows(big_list::LARGE, str::to_string))?;
-    check(&big_list::rows(big_list::LARGE, capitalised))?;
-    check(&big_list::rows(big_list::LARGE, accented))
+    check(&big_list::tsv(big_list::LARGE), MAX_LOAD)?;
+    check(&big_list::rows(big_list::LARGE, str::to_string), MAX_LOAD)?;
+    check(&big_list::rows(big_list::LARGE, capitalised), MAX_LOAD)?;
+    check(&big_list::rows(big_list::LARGE, accented), MAX_LOAD)?;
+    check(
+        &big_list::rows(big_list::LARGE, decomposed),
+        MAX_DECOMPOSED_LOAD,
+    )
+}
+
+/// Takes the buffered check, so it has its own limit.
+fn decomposed(written: &str) -> String {
+    format!("{}E\u{302}", capitalised(written))
 }
 
 fn capitalised(written: &str) -> String {
@@ -42,7 +52,7 @@ fn fastest_load(bytes: &[u8]) -> Result<Duration, LoadError> {
     Ok(fastest)
 }
 
-fn check(source: &str) -> Result<(), Box<dyn Error>> {
+fn check(source: &str, limit: Duration) -> Result<(), Box<dyn Error>> {
     let bytes = big_list::compile(source)?;
     let load = fastest_load(&bytes)?;
     println!(
@@ -52,6 +62,6 @@ fn check(source: &str) -> Result<(), Box<dyn Error>> {
     );
     assert!(source.len() < MAX_BYTES, "{} B", source.len());
     assert!(bytes.len() < MAX_BYTES);
-    assert!(load < MAX_LOAD, "{load:?}");
+    assert!(load < limit, "load {load:?} exceeds {limit:?}");
     Ok(())
 }

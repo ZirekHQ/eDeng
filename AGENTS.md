@@ -33,6 +33,7 @@ These rules apply to all engine code.
 
 # Docs
 - Keep docs current in the same change as the code: `README.md`, `CHANGELOG.md`, `AGENTS.md`, `.github/CONTRIBUTING.md` and doc comments.
+- `docs/antora.yml` and `docs/modules/ROOT/` are an Antora component. A new page goes into `docs/modules/ROOT/nav.adoc`.
 - Put each design decision that outlasts the change in [`docs/design.md`](docs/design.md): the choice, the alternatives considered, and why. Specs and plans from an AI session stay out of the repository.
 
 # Git

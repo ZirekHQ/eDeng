@@ -240,6 +240,14 @@ Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 - Public data used under the permission is CC0, public domain, MIT or BSD. Other GPL-compatible data goes only into GPL-only packs.
 - Every word list and model records its source.
 
+### User documentation
+
+User documentation is an Antora component in `docs/`, built by the ZirekHQ docs site (`ZirekHQ.github.io`), like the other ZirekHQ repositories. A `notify-docs` workflow tells the site about changes under `docs/`.
+
+- Alternative: a `docs/` folder with its own playbook and site build. Rejected: every ZirekHQ project would then ship its own site, theme and search.
+- Alternative: the README only. Rejected: the library needs pages for usage, language data and architecture, and the site gives them one search and one version list.
+- `docs/design.md` stays a Markdown file outside the component. It is a note for contributors, not user documentation.
+
 ## 13. eSpeak NG
 
 eDeng holds the main copy of the Kurmanji rules.

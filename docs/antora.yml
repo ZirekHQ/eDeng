@@ -1,0 +1,5 @@
+name: edeng
+title: eDeng
+version: true
+nav:
+  - modules/ROOT/nav.adoc

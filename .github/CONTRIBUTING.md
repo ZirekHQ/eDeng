@@ -238,6 +238,10 @@ Update docs in the same PR as the code: `README.md`, `CHANGELOG.md`, `AGENTS.md`
 `docs/` and doc comments. A renamed crate, feature, flag, command or workflow changes everywhere it
 appears.
 
+The pages under `docs/modules/ROOT/pages/` are an Antora component that the ZirekHQ docs site
+builds. Add a new page to `docs/modules/ROOT/nav.adoc`. Run `cargo xtask check` for the code gates;
+the site build runs in the `ZirekHQ.github.io` repository.
+
 Record each design decision that outlasts your change in [`docs/design.md`](../docs/design.md): the
 choice, the alternatives you considered, and why. Keep specs and plans out of the repository.
 

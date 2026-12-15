@@ -18,6 +18,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- An Antora documentation component in `docs/` (`antora.yml` and pages under `docs/modules/ROOT/`), and a `notify-docs` workflow that tells the docs site about changes under `docs/` (#51).
 - A currency in `[numbers.currencies]` may have a `minor` word. A sign that touches a number on both sides, with exactly two digits after it, reads both amounts: `5€50` reads as five euro, fifty sent in the Kurmanji pack. Other digit counts keep the rule of #55, and a currency without `minor` is read as before (#62).
 - Compiled word lists: `Phonemizer::compile_lexicon` makes the bytes of `words.bin`, and a pack may hold that file in place of `words.tsv`. The engine searches it in place instead of building a table of its entries (#40).
 - Release workflow: a `v*` tag on a commit of `main` runs `cargo xtask check` and a publish dry run and, after approval of the `release` environment, publishes `edeng`, `edeng-normalize`, `edeng-testkit` and `edeng-kmr` to crates.io. Each package holds its sources, `COPYING`, `NOTICE` and the README, without the integration tests (#32).

@@ -1,0 +1,21 @@
+= Installation
+
+Releases are pre-releases, and `cargo add` skips them unless you name the version.
+
+[source,shell]
+----
+cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1
+----
+
+The minimum supported Rust version is 1.85. The library forbids `unsafe` code and builds for `wasm32-unknown-unknown`.
+
+== Build from source
+
+[source,shell]
+----
+git clone https://github.com/ZirekHQ/eDeng
+cd eDeng
+cargo build --release
+----
+
+`rust-toolchain.toml` installs `clippy`, `rustfmt` and the `wasm32-unknown-unknown` target.

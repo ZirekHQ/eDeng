@@ -1,0 +1,36 @@
+= eDeng
+
+eDeng turns text into phonemes for speech engines. Language rules live in plain TOML files that native speakers can read and edit. Each rule carries example words that run as tests.
+
+== Status
+
+Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals.
+
+== Crates
+
+[cols="1,3"]
+|===
+|Crate |Contents
+
+|`edeng`
+|The engine.
+
+|`edeng-normalize`
+|Number types and number reading.
+
+|`edeng-testkit`
+|Runs the examples and golden tests of language packs.
+
+|`edeng-kmr`
+|The Kurmanji pack.
+|===
+
+== Plan
+
+* First users: `dengjen` and `dengjen-nvda`.
+* Flagship language: Kurmanji. Then English, Spanish and Arabic.
+* Pure Rust, no C library, data bundled with the crate.
+
+== Licence
+
+GPL-3.0-or-later. Contributions need the https://github.com/ZirekHQ/eDeng/blob/main/CLA.md[Contributor License Agreement].

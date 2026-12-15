@@ -3,6 +3,7 @@
 mod acronym;
 mod boundary;
 mod clause;
+mod compiled;
 mod engine;
 mod examples;
 mod expand;

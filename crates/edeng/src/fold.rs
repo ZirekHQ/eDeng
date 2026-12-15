@@ -28,6 +28,24 @@ impl FoldTable {
         }
     }
 
+    /// The letters kept as written, in no order. `None` keeps every letter.
+    pub(crate) fn alphabet(&self) -> Option<impl Iterator<Item = &char>> {
+        self.alphabet.as_ref().map(|letters| letters.iter())
+    }
+
+    /// Each mapped letter and what it is read as, in no order.
+    pub(crate) fn map(&self) -> impl Iterator<Item = (char, &str)> {
+        self.map.iter().map(|(&from, to)| (from, to.as_str()))
+    }
+
+    /// Whether the table reads `c` as a letter. `c` must already be lowercase
+    /// and composed, as the steps of [`fold`] leave it.
+    pub(crate) fn reads_letter(&self, c: char) -> bool {
+        let mut read = String::new();
+        self.push(c, &mut read);
+        read.chars().any(char::is_alphabetic)
+    }
+
     fn push(&self, c: char, out: &mut String) {
         if let Some(read) = self.map.get(&c) {
             out.push_str(read);

@@ -132,6 +132,15 @@ AB	Yekîtiya Ewropayê	a note is optional
 - A respelling uses pack entries that hold IPA. It uses no caller entry and no other respelling.
 - A part of a respelling with no IPA entry follows the same spelling rules as a word in text, so a letter run may be spelled out.
 
+### Compiled word lists
+
+A pack may hold `words.bin` in place of `words.tsv`. The `[[data]]` entry still names `words.tsv`. A pack that holds both files does not load. The engine searches `words.bin` as it is, so a large list loads fast and builds no table of its entries.
+
+- `Phonemizer::compile_lexicon` makes the bytes. It refuses the same sources as `Phonemizer::parse_lexicon`.
+- The bytes load only in an engine with the same fold table and inventory. Compile again after a change to either.
+- A language crate compiles its list in its build script. See `crates/edeng-kmr/build.rs`. Git holds only the TSV file.
+- The engine checks every record when it loads `words.bin`. An invalid record is a load error that names its entry, and a fault of the file as a whole, such as wrong magic bytes, names `words.bin`. The check does not detect every changed byte.
+
 ## Spelling
 
 A pack may hold one `[spelling]` section, with letter names in IPA:
@@ -171,7 +180,7 @@ The engine rejects a pack that breaks one of these limits, and names the file an
 - A value in the `map` of `[fold]` has at most 16 characters.
 - A word or reading in `[numbers]` has at most 128 characters: number words, sounds, units, titles, currency words and signs, and fixed readings.
 - A unit or title name in `[numbers]` has letters only, so `m²`, `km/h` and `°C` are rejected.
-- A unit, title or currency word is one word, without a space.
+- A unit, title or currency word is one word, without a space. This holds for the optional `minor` word of a currency, which names one hundredth of it and is read after a two-digit amount that the sign touches on both sides, as in `5€50`.
 - A key in the `map` of `[fold]` lowercases to one letter, and no two keys lowercase to the same letter.
 - The rules whose `match` starts with the same letter have a context cost of at most 4096 together.
 
@@ -188,17 +197,18 @@ with `Phonemizer::step_count`, which sees only the scans and rules that the engi
 new scan with `steps::add`, and add input that reaches it to the test. The same file times
 `phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run it.
 
-`fuzz/` holds a fuzz target that reads arbitrary text, notes and caller word lists with the
-Kurmanji pack. The `Fuzz` workflow runs it every week for 10 minutes. It needs a nightly toolchain
-and `cargo-fuzz`:
+`fuzz/` holds two fuzz targets. `phonemize` reads arbitrary text, notes and caller word lists
+with the Kurmanji pack. `compiled` reads arbitrary `words.bin` files with a small pack. The `Fuzz` workflow
+runs each one every week for 10 minutes. They need a nightly toolchain and `cargo-fuzz`:
 
 ```sh
 cargo install cargo-fuzz --locked --version 0.13.2
 cargo +nightly fuzz run phonemize -- -max_total_time=600 -timeout=10
+cargo +nightly fuzz run compiled -- -max_total_time=600 -timeout=10
 ```
 
-A failing input is saved under `fuzz/artifacts/phonemize/`. Run it again with
-`cargo +nightly fuzz run phonemize <file>`, then add a test for the fault.
+A failing input is saved under `fuzz/artifacts/<target>/`. Run it again with
+`cargo +nightly fuzz run <target> <file>`, then add a test for the fault.
 
 ## Accuracy
 
@@ -227,6 +237,13 @@ lines that differ from the same line of the expected file. Write the sentences o
 Update docs in the same PR as the code: `README.md`, `CHANGELOG.md`, `AGENTS.md`, the pages under
 `docs/` and doc comments. A renamed crate, feature, flag, command or workflow changes everywhere it
 appears.
+
+The pages under `docs/modules/ROOT/pages/` are an Antora component that the ZirekHQ docs site
+builds. Add a new page to `docs/modules/ROOT/nav.adoc`. Run `cargo xtask check` for the code gates;
+the site build runs in the `ZirekHQ.github.io` repository.
+
+Record each design decision that outlasts your change in [`docs/design.md`](../docs/design.md): the
+choice, the alternatives you considered, and why. Keep specs and plans out of the repository.
 
 ## Commits and PRs
 

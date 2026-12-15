@@ -1,0 +1,24 @@
+= Architecture
+
+The engine owns the processing steps. The language pack owns their content.
+
+== Processing
+
+. Split text into tokens. Apply the caller's text notes.
+. Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
+. Look up the whole token in the caller's word list. Then test for an acronym.
+. Split camel case into words and hyphenated words into parts.
+. Look up each part in the caller's list, then in the pack's list. A lookup tries the exact spelling first. After a miss, it tries the folded form: lowercase, NFC, per-language folding. A capitalized entry matches its exact spelling only.
+. Choose how to read each word: letter names, spelled prefix, or passes.
+. Run the language's passes.
+. Build sentences, clauses and words.
+
+Choosing a reading for a homograph over the whole clause is planned. It needs a trained model.
+
+== Output
+
+The output is a tree of sentences, clauses, words, parts and phonemes. Each word holds its source byte range and its stress on the vowels.
+
+== Design decisions
+
+The choices, the alternatives considered and the reasons are in https://github.com/ZirekHQ/eDeng/blob/main/docs/design.md[`docs/design.md`].

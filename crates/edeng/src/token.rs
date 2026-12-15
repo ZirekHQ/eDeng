@@ -29,8 +29,12 @@ pub(crate) enum TokenKind<'a> {
         suffix: &'a str,
     },
     Minus,
-    /// A currency sign, as the word of its currency.
-    Currency(String),
+    /// A currency sign, as the word of its currency and the word for one
+    /// hundredth of it.
+    Currency {
+        word: String,
+        minor: Option<String>,
+    },
     /// A symbol with a fixed reading.
     Fixed(String),
     /// A unit after a number.
@@ -294,7 +298,7 @@ fn rewritten<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> {
 /// `rewritten` for the kinds that the lists of a pack name.
 fn rewritten_listed<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> {
     match kind {
-        TokenKind::Currency(word) => TokenKind::Currency(word),
+        TokenKind::Currency { word, minor } => TokenKind::Currency { word, minor },
         TokenKind::Fixed(symbol) => TokenKind::Fixed(symbol),
         TokenKind::Unit { word, .. } => TokenKind::Unit { written, word },
         TokenKind::Title { word, stop, .. } => TokenKind::Title {

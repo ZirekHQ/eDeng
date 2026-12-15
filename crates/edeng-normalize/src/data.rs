@@ -21,6 +21,9 @@ pub struct NumberData {
     pub ordinals: Vec<String>,
     /// ISO 4217 currency code to the word for the currency.
     pub currencies: BTreeMap<String, String>,
+    /// ISO 4217 currency code to the word for one hundredth of the currency. A
+    /// currency without that word has no entry.
+    pub minor: BTreeMap<String, String>,
     /// Written currency sign to its ISO 4217 code.
     pub signs: BTreeMap<String, String>,
     /// Written unit to its word.

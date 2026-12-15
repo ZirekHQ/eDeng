@@ -150,6 +150,13 @@
     "Currency": {
       "additionalProperties": false,
       "properties": {
+        "minor": {
+          "description": "The word for one hundredth of the currency, read after a two-digit\namount that the sign stands before, as in `5€50`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "sign": {
           "type": "string"
         },

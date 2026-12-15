@@ -6,7 +6,7 @@ eDeng turns text into phonemes for speech engines. Language rules live in plain 
 
 ## Status
 
-Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals. Callers can put notes on spans of the text, such as exact phonemes or a respelling (a note that cannot be applied is listed in `ignored_notes`), and can add their own word list; the format is in [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#word-lists).
+Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals. Callers can put notes on spans of the text, such as exact phonemes or a respelling (a note that cannot be applied is listed in `ignored_notes`), and can add their own word list. A language pack can ship a large word list in compiled form. The word list format is in [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#word-lists).
 
 ## Crates
 

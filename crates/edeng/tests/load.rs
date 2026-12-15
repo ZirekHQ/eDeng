@@ -671,7 +671,7 @@ fn assert_fixed_section_lines(cases: &[(&str, usize)]) {
 }
 
 /// Sections with `{}` in one spoken string each, and the line of that string.
-const LONG_STRINGS: [(&str, usize); 7] = [
+const LONG_STRINGS: [(&str, usize); 8] = [
     (
         "[numbers.sounds]\n\
          units = [\"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\"]\n\
@@ -685,6 +685,10 @@ const LONG_STRINGS: [(&str, usize); 7] = [
     ("[numbers.titles]\nDr = \"{}\"", 12),
     (
         "[numbers.currencies]\nEUR = { sign = \"€\", word = \"{}\" }",
+        12,
+    ),
+    (
+        "[numbers.currencies]\nEUR = { sign = \"€\", word = \"a\", minor = \"{}\" }",
         12,
     ),
     ("[numbers.fixed]\n\"%\" = \"{}\"", 12),
@@ -775,6 +779,10 @@ fn empty_names_and_readings_are_rejected_by_line() {
             "[numbers.currencies]\nEUR = { sign = \"a\", word = \"\" }",
             12,
         ),
+        (
+            "[numbers.currencies]\nEUR = { sign = \"€\", word = \"a\", minor = \"\" }",
+            12,
+        ),
         ("[numbers.fixed]\n\"%\" = \"\"", 12),
     ]);
 }
@@ -798,6 +806,10 @@ fn a_unit_title_or_currency_word_with_a_space_is_rejected_by_line() {
         ("[numbers.titles]\nDr = \"a\\tb\"", 12),
         (
             "[numbers.currencies]\nEUR = { sign = \"€\", word = \"a b\" }",
+            12,
+        ),
+        (
+            "[numbers.currencies]\nEUR = { sign = \"€\", word = \"a\", minor = \"a b\" }",
             12,
         ),
     ]);

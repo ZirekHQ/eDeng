@@ -1,0 +1,21 @@
+= Usage
+
+`edeng_kmr::phonemizer()` returns a `Phonemizer` for Kurmanji. `Input::text` wraps the text, and `phonemize` returns the sentences, clauses, words and phonemes.
+
+[source,rust]
+----
+use edeng::Input;
+
+let phonemizer = edeng_kmr::phonemizer()?;
+let result = phonemizer.phonemize(&Input::text("..."));
+----
+
+`Phonemizer::sentences` lazily iterates over the sentences of one input. `Phonemizer` is `Send + Sync`.
+
+== Notes
+
+`Input::with_note` puts a note on a span of the text: exact phonemes, a chosen reading, or a respelling. A note that cannot be applied is listed in `ignored_notes`. Characters that the engine cannot read are listed in `skipped`.
+
+== Word lists
+
+A caller can add a word list with `Phonemizer::parse_lexicon` and `with_lexicon`. A large list can be compiled once with `Phonemizer::compile_lexicon`. The format is in xref:language-data.adoc#word-lists[Language data].

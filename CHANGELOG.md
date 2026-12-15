@@ -10,11 +10,18 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- The loader accepts a compiled key whose capital composes to a titlecase letter, such as `ᾈ`. `compile_lexicon` wrote such a key and the loader refused it as being in the wrong table (#40).
+- The engine refuses a `words.bin` whose symbol table is not in strictly rising order, or that holds a symbol no entry uses. `compile_lexicon` never writes such a file (#66).
+- A large word list with capitalised respellings loads in under 50 ms, like one in lowercase. A respelling that is not composed (NFC) is still checked more slowly (#65).
+- A large word list of capitalised, accented respellings loads in about 26 ms, where it took 46 ms or more. The loader reads a stable letter without copying the text. A respelling with a combining mark is still checked more slowly (#67).
 - A currency sign that touches the number before it stays with that number: `5€ 10€` gives each amount its own sign, and `10€ 5` reads as ten euro, then five. A sign that touches a number on both sides, as in `5€6`, belongs to the second (#55).
 - `cargo xtask check` also builds `edeng-testkit` for `wasm32`, so every package in `crates/` is built for that target (#17).
 
 ### Added
 
+- An Antora documentation component in `docs/` (`antora.yml` and pages under `docs/modules/ROOT/`), and a `notify-docs` workflow that tells the docs site about changes under `docs/` (#51).
+- A currency in `[numbers.currencies]` may have a `minor` word. A sign that touches a number on both sides, with exactly two digits after it, reads both amounts: `5€50` reads as five euro, fifty sent in the Kurmanji pack. Other digit counts keep the rule of #55, and a currency without `minor` is read as before (#62).
+- Compiled word lists: `Phonemizer::compile_lexicon` makes the bytes of `words.bin`, and a pack may hold that file in place of `words.tsv`. The engine searches it in place instead of building a table of its entries (#40).
 - Release workflow: a `v*` tag on a commit of `main` runs `cargo xtask check` and a publish dry run and, after approval of the `release` environment, publishes `edeng`, `edeng-normalize`, `edeng-testkit` and `edeng-kmr` to crates.io. Each package holds its sources, `COPYING`, `NOTICE` and the README, without the integration tests (#32).
 - The Kurmanji pack reads plain numbers, decimals, dates, times, ordinals, money, units and titles (#33).
 - File comparison: `cargo xtask compare-file <corpus.txt> <expected.txt>` prints the lines of a corpus that eDeng does not read as the expected file says, punctuation included (#34).

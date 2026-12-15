@@ -117,6 +117,7 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - Each language fills them with words and grammar in data.
 - A type may produce words or sound fragments with join rules. Kurmanji version 1 cardinals are sound fragments, as today. Letter rules cannot produce them. Dates and ordinals are words.
 - Types are designed against all four languages before Kurmanji code starts. The design includes fixture tables for each language.
+- A currency sign between two amounts that touch it, as in `5€50`, reads as the whole amount, the currency word, the two-digit amount and the currency's `minor` word, but only when the pack gives the currency a `minor` word. Any other digit count keeps the rule that the sign belongs to the second number (`5€6` reads five, then six euro). Rejected: any digit count, because `5€6` would then change meaning (#55) and `5€500` has no hundredths; a built-in minor word, because the engine would then guess the language's names instead of reading them from the pack. The count of two digits is fixed in the engine. A currency with another count needs a new key when a pack needs it.
 - Roman numerals, URLs, code identifiers and mixed scripts are token classes. Their rules are not designed yet.
 
 ## 7. Trained models
@@ -134,6 +135,7 @@ impl Phonemizer {
     pub fn with_model(self, model: Box<dyn Model>) -> Self;
     pub fn sentences<'a>(&'a self, input: &'a Input) -> impl Iterator<Item = Sentence> + 'a;
     pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>>;
+    pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>>;
     pub fn with_lexicon(self, lexicon: Lexicon) -> Result<Self, ForeignSymbol>;
     pub fn inventory(&self) -> Inventory<'_>;
     pub fn phonemize(&self, input: &Input) -> Phonemization;
@@ -186,6 +188,22 @@ One TOML file per language, plus compiled lists for large word data.
 - Every rule carries at least one example. An example tests the output of its own pass, and passes only if the rule fired. Word examples test the whole chain.
 - The exact TOML sections and the rule trace are designed in step 2 of the order of work. The design must express two suffix sets, and a right context that stops at the stem while the left context reads the whole word.
 
+A compiled word list, `words.bin`, holds in this order: magic bytes and a format version, a fingerprint of the fold table and the inventory, a table of IPA symbols (strictly rising, each used by at least one entry), and two tables of records sorted by key (exact spelling and folded spelling).
+
+- The engine checks every record when the pack loads, and then finds a word by binary search.
+- The engine copies the bytes once, so that `Phonemizer` needs no lifetime. A list embedded with `include_bytes!` is then in memory twice, also on `wasm32`. An English list would cost about 7 MB this way.
+- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build.
+- The respelling check reads a non-ASCII `say` letter by letter when every letter is stable: it has combining class 0, passes the NFC quick check, and lowercases to one letter that is stable too. The loader caches that answer per letter, so composed text is never copied into a buffer. A `say` with an unstable letter (a combining mark, a Hangul jamo, a letter that lowercases to two) or a letter that folding drops goes to the buffered check, which lowercases and composes the text. A large list of such rows still loads more slowly than 50 ms.
+  - Alternative: check NFC once per `say` with the quick check and skip the buffer on `Yes`. Rejected: the lowercase of a composed text can be not composed, so a second check and a second pass remain. That path is the one measured at 46 ms or more.
+  - Alternative: require NFC in the source file and reject other rows. Rejected: it changes what a word list may hold, and the fold stage already normalises.
+  - Result: the capitalised accented list of 135,000 rows loads in about 26 ms.
+
+Alternatives considered for the compiled list:
+
+- **Format:** a sorted binary file, not binary loaded into hash maps (74 MB in memory) and not compressed TSV. The sorted file is 3.5 MB and loads in about 6 ms.
+- **Search code:** our own sorted table, not the `fst` crate. `fst` gives a file about 1.6 MB smaller, but a downloaded file must not be able to crash the engine, and our own reader checks every offset and length.
+- **Who makes the file:** a build script, not a committed binary or a release workflow. The file always matches the TSV, and git holds only text.
+
 ## 11. Testing
 
 All levels exist before release 0.1.
@@ -222,6 +240,14 @@ Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 - Public data used under the permission is CC0, public domain, MIT or BSD. Other GPL-compatible data goes only into GPL-only packs.
 - Every word list and model records its source.
 
+### User documentation
+
+User documentation is an Antora component in `docs/`, built by the ZirekHQ docs site (`ZirekHQ.github.io`), like the other ZirekHQ repositories. A `notify-docs` workflow tells the site about changes under `docs/`.
+
+- Alternative: a `docs/` folder with its own playbook and site build. Rejected: every ZirekHQ project would then ship its own site, theme and search.
+- Alternative: the README only. Rejected: the library needs pages for usage, language data and architecture, and the site gives them one search and one version list.
+- `docs/design.md` stays a Markdown file outside the component. It is a note for contributors, not user documentation.
+
 ## 13. eSpeak NG
 
 eDeng holds the main copy of the Kurmanji rules.
@@ -256,7 +282,6 @@ The English voice is trained after 0.1. The formant synthesizer is a separate pr
 ## 16. Open items
 
 - Licences of public English word data and tagger training data.
-- Caller word list file format.
 - Language pack format, versioning and hosting.
 - Tagger design.
 - Whether `edeng-ssml` ships in 0.1.

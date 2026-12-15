@@ -8,9 +8,12 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true
-include = ["/src/**", "/pack/**", "/COPYING", "/NOTICE"]
+include = ["/build.rs", "/src/**", "/pack/**", "/COPYING", "/NOTICE"]
 
 [dependencies]
+edeng = { workspace = true }
+
+[build-dependencies]
 edeng = { workspace = true }
 
 [dev-dependencies]

@@ -80,7 +80,7 @@ cm = "santîmetre"
 TL = "lîre"
 
 [numbers.currencies]
-EUR = { sign = "€", word = "euro" }
+EUR = { sign = "€", word = "euro", minor = "sent" }
 GBP = { sign = "£", word = "sterlîn" }
 TRY = { sign = "₺", word = "lîre" }
 

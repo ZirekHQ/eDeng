@@ -1,0 +1,18 @@
+= Contributing
+
+The full guide is https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md[`.github/CONTRIBUTING.md`]. Contributions need the https://github.com/ZirekHQ/eDeng/blob/main/CLA.md[Contributor License Agreement].
+
+== Before you open a PR
+
+Run the gates that CI runs:
+
+[source,shell]
+----
+cargo xtask check
+----
+
+`cargo xtask check` runs format, lint, test (doctests included), the `wasm32` build, the fuzz target type-check and the data audit. It stops at the first failure.
+
+== Trace a word
+
+`cargo xtask trace kmr <word>` shows which pass rules read a word.

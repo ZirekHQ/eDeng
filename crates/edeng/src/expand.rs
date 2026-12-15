@@ -1,6 +1,6 @@
 //! Money, units, titles and fixed symbols, as the pack lists them.
 
-use edeng_normalize::{NumberData, Value};
+use edeng_normalize::{Amount, Digits, NumberData, Value};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::spoken::speaks;
@@ -77,7 +77,8 @@ fn symbol<'a>(text: &str, data: &NumberData) -> Option<(TokenKind<'a>, usize)> {
     let currencies = signs.filter_map(|(sign, code)| {
         let len = met(text, sign)?;
         let word = data.currencies.get(code)?.clone();
-        Some((TokenKind::Currency(word), len))
+        let minor = data.minor.get(code).cloned();
+        Some((TokenKind::Currency { word, minor }, len))
     });
     let fixed = data.fixed.iter().filter_map(|sign| {
         let len = met(text, sign)?;
@@ -87,9 +88,96 @@ fn symbol<'a>(text: &str, data: &NumberData) -> Option<(TokenKind<'a>, usize)> {
 }
 
 /// Names the units and titles of `tokens` and puts each currency sign after the
-/// amount it belongs to.
+/// amount it belongs to. A sign between an amount and a two-digit amount is read
+/// with the hundredths of its currency, as in `5€50`.
 pub(crate) fn expand<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Vec<Token<'a>> {
-    money(absorb(named(tokens, data)))
+    minors(money(absorb(named(tokens, data))))
+}
+
+/// Reads each whole amount, sign and two-digit amount that touch one another,
+/// as in `5€50`, as the amount, the currency word, the other amount and the
+/// word for one hundredth, when the currency has that word.
+fn minors(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut at = 0;
+    while let Some(window) = tokens.get(at..).filter(|window| !window.is_empty()) {
+        let split = cents(window);
+        at += split.as_ref().map_or(1, |_| 3);
+        match split {
+            Some(split) => out.extend(split),
+            None => out.extend(window.first().cloned()),
+        }
+    }
+    out
+}
+
+/// Splits `[amount, two-digit amount, sign]`, as `money` orders them, into the
+/// amount, the currency word, the two-digit amount and the hundredths word.
+/// Returns `None` when the sign has no `minor` word or the window does not
+/// match.
+fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
+    let [whole, hundredths, sign, after @ ..] = window else {
+        return None;
+    };
+    let TokenKind::Currency {
+        word,
+        minor: Some(minor),
+    } = &sign.kind
+    else {
+        return None;
+    };
+    if !stands_between([whole, sign, hundredths], after.first()) {
+        return None;
+    }
+    let sign_token = |word: &String| Token {
+        kind: TokenKind::Currency {
+            word: word.clone(),
+            minor: None,
+        },
+        span: sign.span,
+    };
+    let kind = hundredths_of(hundredths)?;
+    let hundredths = Token {
+        kind,
+        span: hundredths.span,
+    };
+    Some([
+        whole.clone(),
+        sign_token(word),
+        hundredths,
+        sign_token(minor),
+    ])
+}
+
+/// Whether the sign touches both amounts, the first has no fraction, and no
+/// other sign follows.
+fn stands_between([whole, sign, hundredths]: [&Token<'_>; 3], next: Option<&Token<'_>>) -> bool {
+    let touching = whole.span.end == sign.span.start && sign.span.end == hundredths.span.start;
+    let signed = matches!(next.map(|t| &t.kind), Some(TokenKind::Currency { .. }));
+    touching && !signed && is_whole(whole)
+}
+
+/// Whether the token is an amount without a fraction.
+fn is_whole(token: &Token<'_>) -> bool {
+    matches!(&token.kind, TokenKind::Value(Value::Cardinal { amount, .. }) if amount.fraction.is_none())
+}
+
+/// Returns a two-digit amount without a fraction as a cardinal below 100, or
+/// `None` for any other token.
+fn hundredths_of(token: &Token<'_>) -> Option<TokenKind<'static>> {
+    let TokenKind::Value(Value::Cardinal {
+        amount, agreement, ..
+    }) = &token.kind
+    else {
+        return None;
+    };
+    let digits = amount.integer.as_str();
+    if digits.len() != 2 || amount.fraction.is_some() {
+        return None;
+    }
+    let digits = Digits::new(digits.strip_prefix('0').unwrap_or(digits))?;
+    let amount = Amount::new(false, digits, None);
+    Some(TokenKind::Value(Value::cardinal(amount, *agreement)))
 }
 
 /// Whether the token is an amount: a number that is not a time or a date.
@@ -144,8 +232,8 @@ fn touching_stop(token: &Token<'_>, last: Option<&Token<'_>>) -> bool {
         && last.is_some_and(|last| last.span.end == token.span.start)
 }
 
-/// A sign that touches the amount before it, and no amount after it, stays
-/// there. Any other sign that stands before an amount, with at most a minus
+/// A sign that touches the amount before it, and no amount that touches it
+/// after it, stays there. Any other sign that stands before an amount, with at most a minus
 /// token between them, moves after it. Every other sign stays where it is.
 fn money(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
     let mut out = Vec::with_capacity(tokens.len());
@@ -168,14 +256,16 @@ fn money(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
 /// `amount_end` and no amount that follows it without a gap.
 fn trails(token: &Token<'_>, amount_end: Option<usize>, next: Option<&Token<'_>>) -> bool {
     let leads = next.is_some_and(|n| n.span.start == token.span.end && is_amount(Some(n)));
-    matches!(token.kind, TokenKind::Currency(_)) && amount_end == Some(token.span.start) && !leads
+    matches!(token.kind, TokenKind::Currency { .. })
+        && amount_end == Some(token.span.start)
+        && !leads
 }
 
-/// Adds `token` to `out`. `held` is empty, or a sign and the tokens after it
-/// that may still stand between it and its amount.
+/// Adds `token` to `out`. `held` is empty, or a sign and the minus tokens
+/// after it that may still stand between it and its amount.
 fn place<'a>(token: Token<'a>, out: &mut Vec<Token<'a>>, held: &mut Vec<Token<'a>>) {
     match token.kind {
-        TokenKind::Currency(_) => {
+        TokenKind::Currency { .. } => {
             out.append(held);
             held.push(token);
         }
@@ -251,7 +341,7 @@ mod tests {
         km = "kilo"
         QQ = "lira"
         [currencies]
-        EUR = { sign = "€", word = "eu" }
+        EUR = { sign = "€", word = "eu", minor = "ce" }
         TRY = { sign = "₺", word = "li" }
         [titles]
         Zz = "zed"
@@ -279,7 +369,7 @@ mod tests {
         match &token.kind {
             TokenKind::Word(word) => format!("w:{word}"),
             TokenKind::Value(_) => written.to_string(),
-            TokenKind::Currency(word) => format!("c:{word}"),
+            TokenKind::Currency { word, .. } => format!("c:{word}"),
             TokenKind::Fixed(symbol) => format!("f:{symbol}"),
             TokenKind::Unit { word, .. } => format!("u:{word}"),
             other => named(other),
@@ -346,6 +436,30 @@ mod tests {
             ("€€5", "c:eu 5 c:eu"),
             ("5 € ₺ 6", "5 c:eu 6 c:li"),
             ("10 € 5 € 6", "10 5 c:eu 6 c:eu"),
+        ])
+    }
+
+    #[test]
+    fn a_sign_between_two_digits_and_two_more_reads_the_hundredths() -> Outcome {
+        assert_expanded(&[
+            ("5€50", "5 c:eu 50 c:ce"),
+            ("5€05", "5 c:eu 05 c:ce"),
+            ("10€99 ab", "10 c:eu 99 c:ce w:ab"),
+            ("5€\u{200b}50", "5 c:eu 50 c:ce"),
+        ])
+    }
+
+    #[test]
+    fn a_sign_keeps_the_amount_after_it_unless_two_digits_follow_it() -> Outcome {
+        assert_expanded(&[
+            ("5€5", "5 5 c:eu"),
+            ("5€500", "5 500 c:eu"),
+            ("5€50,5", "5 50,5 c:eu"),
+            ("5€50€", "5 50 c:eu c:eu"),
+            ("5€ 50", "5 c:eu 50"),
+            ("5 €50", "5 50 c:eu"),
+            ("5,5€50", "5,5 50 c:eu"),
+            ("5₺50", "5 50 c:li"),
         ])
     }
 

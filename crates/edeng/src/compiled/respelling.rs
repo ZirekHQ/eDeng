@@ -1,8 +1,9 @@
 //! The respelling check of a large list, which looks at each letter once.
 //!
-//! An ASCII `say` with no `/` is read letter by letter, without building the
-//! folded text. Any other `say` without a `/` is lowercased into a buffer, and
-//! composed only when it is not composed already.
+//! A `say` with no `/` whose letters are all ASCII or all stable is read letter
+//! by letter, without building the folded text. Any other `say` without a `/`
+//! is lowercased into a buffer, and composed only when it is not composed
+//! already.
 //! A blank `say` and a `say` with a `/` go to the check of the word-list
 //! parser.
 

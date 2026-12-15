@@ -780,7 +780,7 @@ fn empty_names_and_readings_are_rejected_by_line() {
             12,
         ),
         (
-            "[numbers.currencies]\nEUR = { sign = \"a\", word = \"a\", minor = \"\" }",
+            "[numbers.currencies]\nEUR = { sign = \"€\", word = \"a\", minor = \"\" }",
             12,
         ),
         ("[numbers.fixed]\n\"%\" = \"\"", 12),

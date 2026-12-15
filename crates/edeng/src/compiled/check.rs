@@ -166,10 +166,11 @@ fn key_fault(key: &str, last: Option<&str>, capitals: bool) -> Option<&'static s
     if last.is_some_and(|last| last >= key) {
         return Some("keys are not in order");
     }
+    let lowercase = |c: char| c.to_lowercase().eq([c]);
     let placed = if capitals {
-        key.chars().any(char::is_uppercase)
+        key.chars().any(|c| c.is_uppercase() || !lowercase(c))
     } else {
-        key.chars().all(|c| c.to_lowercase().eq([c]))
+        key.chars().all(lowercase)
     };
     (!placed).then_some("key is in the wrong table")
 }
@@ -339,6 +340,17 @@ map = { q = "k" }
         assert_eq!(folded("Ka", ipa(1))?, wrong);
         let exact = image(&[("ka", ipa(1))], &[])?;
         assert_eq!(fault(&encode(&exact))?, wrong);
+        Ok(())
+    }
+
+    #[test]
+    fn an_exact_key_may_hold_a_titlecase_letter() -> Result<(), LoadError> {
+        let titlecase = image(&[("\u{1F88}", ipa(1))], &[])?;
+        assert_eq!(fault(&encode(&titlecase))?, None);
+        assert_eq!(
+            folded("\u{1F88}", ipa(1))?,
+            of_entry(1, "key is in the wrong table")
+        );
         Ok(())
     }
 

@@ -10,7 +10,7 @@ let phonemizer = edeng_kmr::phonemizer()?;
 let result = phonemizer.phonemize(&Input::text("..."));
 ----
 
-`Phonemizer::sentences` takes one sentence at a time. `Phonemizer` is `Send + Sync`.
+`Phonemizer::sentences` lazily iterates over the sentences of one input. `Phonemizer` is `Send + Sync`.
 
 == Notes
 

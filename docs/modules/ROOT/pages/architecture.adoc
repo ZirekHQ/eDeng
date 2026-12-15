@@ -8,12 +8,12 @@ The engine owns the processing steps. The language pack owns their content.
 . Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
 . Look up the whole token in the caller's word list. Then test for an acronym.
 . Split camel case into words and hyphenated words into parts.
-. Fold letters in each part: lowercase, NFC, per-language folding.
-. Look up each part in the caller's list, then in the pack's list.
-. Choose readings for homographs over the whole clause.
+. Look up each part in the caller's list, then in the pack's list. A lookup tries the exact spelling first. After a miss, it tries the folded form: lowercase, NFC, per-language folding. A capitalized entry matches its exact spelling only.
 . Choose how to read each word: letter names, spelled prefix, or passes.
 . Run the language's passes.
 . Build sentences, clauses and words.
+
+Choosing a reading for a homograph over the whole clause is planned. It needs a trained model.
 
 == Output
 

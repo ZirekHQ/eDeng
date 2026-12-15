@@ -6,7 +6,7 @@ The loader rejects unknown keys and checks every symbol and class reference. Err
 
 == Passes
 
-A pack lists its passes in order. The types are `letters`, `stress` and `sounds`. `sounds` may appear more than once. Each pass runs once, in one direction, and never re-reads its own output.
+A pack lists its passes in order: one `letters` pass, then at most one `stress` pass. Each pass runs once, in one direction, and never re-reads its own output.
 
 In a `letters` pass, the longest `match` among the rules whose context holds wins. With equal length, the first rule in the file wins.
 

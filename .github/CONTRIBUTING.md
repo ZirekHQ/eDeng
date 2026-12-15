@@ -139,7 +139,7 @@ A pack may hold `words.bin` in place of `words.tsv`. The `[[data]]` entry still 
 - `Phonemizer::compile_lexicon` makes the bytes. It refuses the same sources as `Phonemizer::parse_lexicon`.
 - The bytes load only in an engine with the same fold table and inventory. Compile again after a change to either.
 - A language crate compiles its list in its build script. See `crates/edeng-kmr/build.rs`. Git holds only the TSV file.
-- A damaged `words.bin` is a load error that names the entry.
+- The engine checks every record when it loads `words.bin`. An invalid record is a load error that names its entry, and a fault of the file as a whole, such as wrong magic bytes, names `words.bin`. The check does not detect every changed byte.
 
 ## Spelling
 

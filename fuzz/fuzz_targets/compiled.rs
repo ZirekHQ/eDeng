@@ -4,7 +4,7 @@
 use edeng::{Input, Pack, Phonemizer};
 use libfuzzer_sys::fuzz_target;
 
-/// A small pack, because each input loads it and its examples run at load.
+/// A small pack, because each input loads it and its examples are validated at load.
 const MANIFEST: &str = r#"schema = 1
 min_engine = "0.1.0"
 language = "xx"
@@ -55,10 +55,15 @@ fn header() -> Vec<u8> {
         eprintln!("the fuzz pack does not load: {error}");
         std::process::exit(1)
     });
-    let empty = engine.compile_lexicon("written\tsay\tnote\n").ok();
-    let header = empty.and_then(|bytes| bytes.get(..HEADER_BYTES).map(<[u8]>::to_vec));
+    let empty = engine
+        .compile_lexicon("written\tsay\tnote\n")
+        .unwrap_or_else(|errors| {
+            eprintln!("an empty word list does not compile: {errors:?}");
+            std::process::exit(1)
+        });
+    let header = empty.get(..HEADER_BYTES).map(<[u8]>::to_vec);
     header.unwrap_or_else(|| {
-        eprintln!("an empty word list does not compile");
+        eprintln!("an empty word list is shorter than its header");
         std::process::exit(1)
     })
 }

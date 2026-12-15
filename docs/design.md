@@ -193,6 +193,12 @@ A compiled word list, `words.bin`, holds in this order: magic bytes and a format
 - The engine copies the bytes once, so that `Phonemizer` needs no lifetime. A list embedded with `include_bytes!` is then in memory twice, also on `wasm32`. An English list would cost about 7 MB this way.
 - A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build. A respelling with a capital letter, or one that is not composed (NFC), takes a slower check, so a large list of such rows loads in more than 50 ms.
 
+Alternatives considered for the compiled list:
+
+- **Format:** a sorted binary file, not binary loaded into hash maps (74 MB in memory) and not compressed TSV. The sorted file is 3.5 MB and loads in about 6 ms.
+- **Search code:** our own sorted table, not the `fst` crate. `fst` gives a file about 1.6 MB smaller, but a downloaded file must not be able to crash the engine, and our own reader checks every offset and length.
+- **Who makes the file:** a build script, not a committed binary or a release workflow. The file always matches the TSV, and git holds only text.
+
 ## 11. Testing
 
 All levels exist before release 0.1.

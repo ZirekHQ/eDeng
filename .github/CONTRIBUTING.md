@@ -239,6 +239,9 @@ Update docs in the same PR as the code: `README.md`, `CHANGELOG.md`, `AGENTS.md`
 `docs/` and doc comments. A renamed crate, feature, flag, command or workflow changes everywhere it
 appears.
 
+Record each design decision that outlasts your change in [`docs/design.md`](../docs/design.md): the
+choice, the alternatives you considered, and why. Keep specs and plans out of the repository.
+
 ## Commits and PRs
 
 We squash-merge, so the PR title becomes the commit on `main`. Use a Conventional Commit title with

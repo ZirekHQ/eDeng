@@ -14,12 +14,17 @@ use crate::fold::{fold, FoldTable};
 use crate::lexicon::{pack_fault, spelling, Lexicon, Say, Sorted, WORD_LIST};
 use crate::load::format::Manifest;
 use crate::load::{LoadError, Pack, Sounds};
+use crate::when::Around;
 use crate::{LexiconError, Phonemizer};
 
 /// File name of the compiled word list of a pack.
 const COMPILED_LIST: &str = "words.bin";
 const MAGIC: &[u8; 4] = b"eDWL";
-const VERSION: u16 = 1;
+const VERSION: u16 = 2;
+/// Bits of the flag byte of a record, one for each condition it has.
+const PREV: u8 = 1;
+const NEXT: u8 = 2;
+const KIND: u8 = 4;
 /// Low bits of a phoneme code that hold the symbol index. The bits above hold
 /// the stress.
 const INDEX_BITS: u32 = 14;
@@ -92,34 +97,57 @@ pub(crate) struct Compiled {
 
 impl Compiled {
     /// What [`Lexicon::lookup`] gives for the list this was compiled from.
-    fn lookup(&self, written: &str) -> Option<Say> {
+    fn lookup(&self, written: &str, around: &Around<'_>) -> Option<Say> {
         let exact = spelling(written, &self.fold_table);
-        let found = self.find(self.exact, exact.as_bytes());
+        let found = self.find(self.exact, exact.as_bytes(), around);
         found.or_else(|| {
             let folded = fold(written, &self.fold_table);
-            self.find(self.folded, folded.as_bytes())
+            self.find(self.folded, folded.as_bytes(), around)
         })
     }
 
-    fn find(&self, table: Table, key: &[u8]) -> Option<Say> {
+    fn find(&self, table: Table, key: &[u8], around: &Around<'_>) -> Option<Say> {
         let (mut low, mut high) = (0, table.count);
         while low < high {
             let middle = low + (high - low) / 2;
-            let mut record = read::record(&self.bytes, table, middle)?;
-            let probed = record.key()?;
+            let probed = read::record(&self.bytes, table, middle)?.key()?;
             crate::steps::add(probed.len());
             match probed.cmp(key) {
                 Ordering::Less => low = middle + 1,
                 Ordering::Greater => high = middle,
-                Ordering::Equal => {
-                    let start = record.at();
-                    let say = record.stored()?;
-                    crate::steps::add(record.at() - start);
-                    return say.owned(&self.symbols);
-                }
+                Ordering::Equal => return self.pick(table, middle, key, around),
             }
         }
         None
+    }
+
+    /// The first reading of the run of `key` whose condition holds. `index` is
+    /// any record of the run.
+    fn pick(&self, table: Table, index: usize, key: &[u8], around: &Around<'_>) -> Option<Say> {
+        let first = (0..index)
+            .rev()
+            .take_while(|&before| self.has_key(table, before, key));
+        let start = first.last().unwrap_or(index);
+        for at in start..table.count {
+            let mut record = read::record(&self.bytes, table, at)?;
+            if record.key()? != key {
+                return None;
+            }
+            let from = record.at();
+            let when = record.when()?;
+            let say = record.stored()?;
+            crate::steps::add(record.at() - from);
+            if when.is_none_or(|when| when.holds(around)) {
+                return say.owned(&self.symbols);
+            }
+        }
+        None
+    }
+
+    fn has_key(&self, table: Table, index: usize, key: &[u8]) -> bool {
+        let probed = read::record(&self.bytes, table, index).and_then(|mut r| r.key());
+        crate::steps::add(key.len());
+        probed == Some(key)
     }
 }
 
@@ -137,10 +165,10 @@ impl Default for WordList {
 }
 
 impl WordList {
-    pub(crate) fn lookup(&self, written: &str) -> Option<Cow<'_, Say>> {
+    pub(crate) fn lookup(&self, written: &str, around: &Around<'_>) -> Option<Cow<'_, Say>> {
         match self {
-            Self::Parsed(lexicon) => lexicon.lookup(written).map(Cow::Borrowed),
-            Self::Compiled(compiled) => compiled.lookup(written).map(Cow::Owned),
+            Self::Parsed(lexicon) => lexicon.lookup(written, around).map(Cow::Borrowed),
+            Self::Compiled(compiled) => compiled.lookup(written, around).map(Cow::Owned),
         }
     }
 }
@@ -157,7 +185,7 @@ fn symbol_table<'a>(says: impl Iterator<Item = &'a Say>) -> Result<Vec<String>, 
 
 fn image(lexicon: Lexicon, fingerprint: u64) -> Result<Image, LexiconError> {
     let (exact, folded) = lexicon.into_sorted();
-    let says = exact.iter().chain(&folded).map(|(_, say)| say);
+    let says = exact.iter().chain(&folded).map(|(.., say)| say);
     Ok(Image {
         fingerprint,
         symbols: symbol_table(says)?,

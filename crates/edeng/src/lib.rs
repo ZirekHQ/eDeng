@@ -24,6 +24,7 @@ mod token;
 mod trace;
 mod tree;
 mod visible;
+mod when;
 
 pub use engine::{Inventory, Phonemizer};
 #[doc(hidden)]

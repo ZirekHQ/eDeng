@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- `words.bin` has format version 2, which stores a condition with each record. An engine refuses a version 1 file with `format version 1 is not supported`. Compile the list again (#46).
 - The contributor guide lists optional steps for working with AI tools.
 - A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
 - A release test loads 135,000 respellings with decomposed accents and fails at 500 ms or more. The measured time is about 230 ms (#68).
@@ -21,6 +22,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- A word list may give one word several readings. A header with a fourth column, `written`, `say`, `note`, `when`, lets a row carry a condition: `prev=<word>`, `next=<word>` or `type=<name>`, joined by commas. The engine uses the first reading whose condition holds, so a reading without a condition goes last. `prev` and `next` name the folded written word next to the token in its clause. A `type` is checked for its form, but never holds until a tagger supplies word types (#46).
 - An Antora documentation component in `docs/` (`antora.yml` and pages under `docs/modules/ROOT/`), and a `notify-docs` workflow that tells the docs site about changes under `docs/` (#51).
 - A currency in `[numbers.currencies]` may have a `minor` word. A sign that touches a number on both sides, with exactly two digits after it, reads both amounts: `5€50` reads as five euro, fifty sent in the Kurmanji pack. Other digit counts keep the rule of #55, and a currency without `minor` is read as before (#62).
 - Compiled word lists: `Phonemizer::compile_lexicon` makes the bytes of `words.bin`, and a pack may hold that file in place of `words.tsv`. The engine searches it in place instead of building a table of its entries (#40).

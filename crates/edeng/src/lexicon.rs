@@ -1,7 +1,7 @@
 //! Word lists, and how a listed word is read.
 
 use std::borrow::Cow;
-use std::collections::hash_map::{Entry as Slot, HashMap};
+use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
 
@@ -12,11 +12,13 @@ use crate::fold::{fold, FoldTable};
 use crate::load::{LoadError, Sounds};
 use crate::part::{self, is_single};
 use crate::token::{is_letter, TokenFormat};
+use crate::when::{Around, When, MAX_WHEN_CHARS};
 use crate::{Part, Phonemizer};
 
 /// File name of the word list of a pack.
 pub(crate) const WORD_LIST: &str = "words.tsv";
 const HEADER: &str = "written\tsay\tnote";
+const HEADER_WHEN: &str = "written\tsay\tnote\twhen";
 const MAX_WRITTEN_CHARS: usize = 64;
 pub(crate) const MAX_SAY_CHARS: usize = 128;
 
@@ -29,10 +31,40 @@ pub struct Lexicon {
     table: FoldTable,
 }
 
+/// The readings of one written word, in the order of the file.
+#[derive(Debug, Clone, Default)]
+struct Entry(Vec<Reading>);
+
 #[derive(Debug, Clone)]
-struct Entry {
+struct Reading {
     line: usize,
+    when: When,
     say: Say,
+}
+
+impl Entry {
+    /// The first reading whose condition holds.
+    fn pick(&self, around: &Around<'_>) -> Option<&Say> {
+        let held = self.0.iter().find(|reading| reading.when.holds(around));
+        held.map(|reading| &reading.say)
+    }
+
+    fn add(&mut self, written: &str, reading: Reading) -> Result<(), String> {
+        let clash = self
+            .0
+            .iter()
+            .find(|r| r.when == reading.when || r.when.always());
+        match clash {
+            Some(first) if first.when == reading.when => {
+                Err(listed_twice(written, first.line, reading.when.always()))
+            }
+            Some(first) => Err(shadowed(written, first.line)),
+            None => {
+                self.0.push(reading);
+                Ok(())
+            }
+        }
+    }
 }
 
 /// A line of a word list that does not parse.
@@ -98,27 +130,37 @@ impl Say {
     }
 }
 
-/// The entries of one table in the byte order of their keys.
-pub(crate) type Sorted = Vec<(String, Say)>;
+/// The readings of one table in the byte order of their keys. The readings of
+/// a key keep the order of the file.
+pub(crate) type Sorted = Vec<(String, When, Say)>;
 
 fn sorted(table: HashMap<String, Entry>) -> Sorted {
-    let says = table.into_iter().map(|(key, entry)| (key, entry.say));
-    let mut says: Vec<_> = says.collect();
-    says.sort_by(|(a, _), (b, _)| a.cmp(b));
-    says
+    let readings = table.into_iter().flat_map(|(key, entry)| {
+        entry
+            .0
+            .into_iter()
+            .map(move |r| (key.clone(), r.when, r.say))
+    });
+    let mut readings: Vec<_> = readings.collect();
+    readings.sort_by(|(a, ..), (b, ..)| a.cmp(b));
+    readings
 }
 
 impl Lexicon {
     /// A capitalized entry matches its spelling only, another by folded form.
-    pub(crate) fn lookup(&self, written: &str) -> Option<&Say> {
+    /// An entry none of whose readings holds is skipped.
+    pub(crate) fn lookup(&self, written: &str, around: &Around<'_>) -> Option<&Say> {
         let exact = self.exact.get(&spelling(written, &self.table));
-        let found = exact.or_else(|| self.folded.get(&fold(written, &self.table)));
-        found.map(|entry| &entry.say)
+        let exact = exact.and_then(|entry| entry.pick(around));
+        exact.or_else(|| {
+            let folded = self.folded.get(&fold(written, &self.table));
+            folded.and_then(|entry| entry.pick(around))
+        })
     }
 
     fn says(&self) -> impl Iterator<Item = &Say> {
         let entries = self.exact.values().chain(self.folded.values());
-        entries.map(|entry| &entry.say)
+        entries.flat_map(|entry| entry.0.iter().map(|reading| &reading.say))
     }
 
     /// The texts of the respelling entries.
@@ -139,24 +181,29 @@ impl Lexicon {
         (sorted(self.exact), sorted(self.folded))
     }
 
-    fn add(&mut self, written: &str, entry: Entry) -> Result<(), String> {
+    fn add(&mut self, written: &str, reading: Reading) -> Result<(), String> {
         let (map, key) = if written.chars().any(char::is_uppercase) {
             (&mut self.exact, spelling(written, &self.table))
         } else {
             (&mut self.folded, fold(written, &self.table))
         };
-        match map.entry(key) {
-            Slot::Vacant(slot) => {
-                slot.insert(entry);
-                Ok(())
-            }
-            Slot::Occupied(first) => Err(listed_twice(written, first.get().line)),
-        }
+        map.entry(key).or_default().add(written, reading)
     }
 }
 
-fn listed_twice(written: &str, first: usize) -> String {
-    format!("`{written}` is already on line {first}")
+fn listed_twice(written: &str, first: usize, always: bool) -> String {
+    let same = if always {
+        ""
+    } else {
+        " with the same condition"
+    };
+    format!("`{written}` is already on line {first}{same}")
+}
+
+fn shadowed(written: &str, first: usize) -> String {
+    format!(
+        "`{written}` has a reading on line {first} that always holds, so this one is never used"
+    )
 }
 
 /// Composed, with each mark as folding writes it, so that both apostrophes of
@@ -185,44 +232,74 @@ fn parse(
         ..Lexicon::default()
     };
     let mut lines = (1..).zip(source.lines());
-    let mut errors: Vec<_> = header_fault(lines.next()).into_iter().collect();
+    let header = header(lines.next());
+    let mut errors: Vec<_> = header.as_ref().err().cloned().into_iter().collect();
+    let reader = Reader {
+        sounds,
+        format,
+        conditions: header.unwrap_or(false),
+    };
     let rows = lines.filter(|(_, row)| !row.trim().is_empty());
-    errors.extend(rows.filter_map(|row| row_fault(row, sounds, format, &mut lexicon)));
+    errors.extend(rows.filter_map(|row| row_fault(row, &reader, &mut lexicon)));
     errors.is_empty().then_some(lexicon).ok_or(errors)
+}
+
+/// What a row is read against.
+struct Reader<'a> {
+    sounds: &'a Sounds<'a>,
+    format: &'a TokenFormat,
+    /// Whether the header has a `when` column.
+    conditions: bool,
 }
 
 /// Adds the row to `lexicon`, or says why it cannot.
 fn row_fault(
     (line, row): (usize, &str),
-    sounds: &Sounds<'_>,
-    format: &TokenFormat,
+    reader: &Reader<'_>,
     lexicon: &mut Lexicon,
 ) -> Option<LexiconError> {
-    let read = columns(row, sounds, format);
-    let added = read.and_then(|(written, say)| lexicon.add(written, Entry { line, say }));
+    let read = columns(row, reader);
+    let added =
+        read.and_then(|(written, when, say)| lexicon.add(written, Reading { line, when, say }));
     added.err().map(|message| LexiconError { line, message })
 }
 
-fn header_fault(first: Option<(usize, &str)>) -> Option<LexiconError> {
+/// Whether the header has a `when` column, or why it is not a header.
+fn header(first: Option<(usize, &str)>) -> Result<bool, LexiconError> {
     let header = first.map(|(_, line)| line.trim_start_matches('\u{feff}'));
-    (header != Some(HEADER)).then(|| LexiconError {
-        line: 1,
-        message: "the first line must be `written`, `say`, `note`, separated by tabs".into(),
-    })
+    match header {
+        Some(HEADER) => Ok(false),
+        Some(HEADER_WHEN) => Ok(true),
+        _ => Err(LexiconError {
+            line: 1,
+            message: "the first line must be `written`, `say`, `note`, separated by tabs".into(),
+        }),
+    }
 }
 
-fn columns<'r>(
-    row: &'r str,
-    sounds: &Sounds<'_>,
-    format: &TokenFormat,
-) -> Result<(&'r str, Say), String> {
-    let mut columns = row.split('\t');
-    let first = (columns.next(), columns.next());
-    let ((Some(written), Some(say)), _, None) = (first, columns.next(), columns.next()) else {
+fn columns<'r>(row: &'r str, reader: &Reader<'_>) -> Result<(&'r str, When, Say), String> {
+    let width = if reader.conditions { 4 } else { 3 };
+    let cells: Vec<&str> = row.split('\t').take(width + 1).collect();
+    let (Some(&written), Some(&say), true) = (cells.first(), cells.get(1), cells.len() <= width)
+    else {
         return Err("expected `written`, `say` and an optional note, separated by tabs".into());
     };
-    check_written(written, format)?;
-    Ok((written, read_say(say, sounds, format.fold_table())?))
+    check_written(written, reader.format)?;
+    let when = condition(cells.get(3).copied().unwrap_or_default(), reader)?;
+    let say = read_say(say, reader.sounds, reader.format.fold_table())?;
+    Ok((written, when, say))
+}
+
+fn condition(column: &str, reader: &Reader<'_>) -> Result<When, String> {
+    check_length("when", column, MAX_WHEN_CHARS)?;
+    let table = reader.format.fold_table();
+    let word = |text: &str| {
+        let checked = check_written(text, reader.format);
+        checked.map_err(|why| why.replace("`written`", "a word of `when`"))?;
+        Ok(fold(text, table))
+    };
+    let when = When::parse(column, word)?;
+    when.fault(table).map_or(Ok(when), Err)
 }
 
 pub(crate) fn check_length(column: &str, text: &str, max: usize) -> Result<(), String> {
@@ -313,9 +390,10 @@ pub(crate) fn pack_fault(errors: Vec<LexiconError>) -> LoadError {
 }
 
 impl Phonemizer {
-    /// Parses a word list: the header `written`, `say`, `note`, then one word
-    /// per line, separated by tabs. A `say` between slashes is IPA, any other
-    /// is a respelling. Every faulty line is reported.
+    /// Parses a word list: the header `written`, `say`, `note` and optionally
+    /// `when`, then one reading per line, separated by tabs. A `say` between
+    /// slashes is IPA, any other is a respelling. A word may have several
+    /// readings, each with its own `when`. Every faulty line is reported.
     pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>> {
         let inventory = self.inventory();
         parse(source, &Sounds::new(&inventory), self.format())
@@ -351,22 +429,32 @@ impl Phonemizer {
     }
 
     /// The parts of a whole token that the caller lists.
-    pub(crate) fn listed(&self, token: &str, clause_final: bool) -> Option<Vec<Part>> {
-        let say = self.caller.lookup(token)?;
+    pub(crate) fn listed(
+        &self,
+        token: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Part>> {
+        let say = self.caller.lookup(token, around)?;
         Some(self.say(say, clause_final))
     }
 
     /// The parts of one hyphen piece of a word.
-    pub(crate) fn sounds(&self, piece: &str, clause_final: bool) -> Vec<Part> {
-        match self.caller.lookup(piece) {
+    pub(crate) fn sounds(&self, piece: &str, clause_final: bool, around: &Around<'_>) -> Vec<Part> {
+        match self.caller.lookup(piece, around) {
             Some(say) => self.say(say, clause_final),
-            None => self.pack_sounds(piece, clause_final),
+            None => self.pack_sounds(piece, clause_final, around),
         }
     }
 
     /// [`Self::sounds`] without the caller list.
-    pub(crate) fn pack_sounds(&self, piece: &str, clause_final: bool) -> Vec<Part> {
-        match self.words.lookup(piece) {
+    pub(crate) fn pack_sounds(
+        &self,
+        piece: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Vec<Part> {
+        match self.words.lookup(piece, around) {
             Some(say) => self.say(&say, clause_final),
             None => self.by_rules(piece, clause_final),
         }
@@ -395,7 +483,11 @@ impl Phonemizer {
 
     /// Uses pack phonemes only, so that no entry leads to another respelling.
     fn respelled_piece(&self, piece: &str, clause_final: bool) -> Vec<Part> {
-        match self.words.lookup(piece).map(Cow::into_owned) {
+        match self
+            .words
+            .lookup(piece, &Around::default())
+            .map(Cow::into_owned)
+        {
             Some(Say::Phonemes(parts)) => parts,
             _ => self.by_rules(piece, clause_final),
         }

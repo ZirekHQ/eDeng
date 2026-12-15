@@ -2,8 +2,11 @@
 
 use std::iter;
 
-use super::{check, Checks, Compiled, Fault, Table, INDEX_BITS, INDEX_MASK, MAGIC, VERSION};
+use super::{
+    check, Checks, Compiled, Fault, Table, INDEX_BITS, INDEX_MASK, KIND, MAGIC, NEXT, PREV, VERSION,
+};
 use crate::lexicon::Say;
+use crate::when::When;
 use crate::{Part, Phoneme, Stress};
 
 /// Reads forward through the bytes of a list.
@@ -51,8 +54,31 @@ impl<'a> Cursor<'a> {
         self.take(length.into())
     }
 
-    /// The reading of the record whose key was just taken. It borrows from the
-    /// list bytes.
+    /// The condition of the record whose key was just taken. `None` when the
+    /// flag byte is not valid. `Some(None)` when the record has no condition.
+    pub(super) fn when(&mut self) -> Option<Option<When>> {
+        let flags = self.byte()?;
+        match flags {
+            0 => return Some(None),
+            1..=7 => {}
+            _ => return None,
+        }
+        let mut word = |flag| match flags & flag {
+            0 => Some(None),
+            _ => {
+                let length = self.short()?;
+                self.text(length.into()).map(|text| Some(text.to_string()))
+            }
+        };
+        Some(Some(When {
+            prev: word(PREV)?,
+            next: word(NEXT)?,
+            kind: word(KIND)?,
+        }))
+    }
+
+    /// The reading of the record whose condition was just taken. It borrows
+    /// from the list bytes.
     pub(super) fn stored(&mut self) -> Option<Stored<'a>> {
         match self.byte()? {
             0 => {

@@ -104,6 +104,11 @@ Engine strategies are generic. They are written from a behaviour description, wi
 ## 5. Homographs and the word list
 
 - A word entry holds one or more readings. A reading may carry a condition: word type, or neighboring words.
+- A condition is an optional fourth TSV column, `when`: comma-joined terms `prev=<word>`, `next=<word>` and `type=<name>`, all of which must hold. A word repeats once per reading. The first reading that holds wins, and a reading with no condition goes last.
+  - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and never holds until then.
+  - Alternative, neighbors only: rejected, because adding `type` later would change the format and the compiled bytes again.
+  - Alternative, a separate conditions file: rejected, because a homograph's readings then live in two places.
+  - A respelling uses only unconditioned readings. `words.bin` stores the condition in each record, format version 2.
 - A reading is IPA, or a respelling in the language's own letters.
 - Sources, highest priority first: text note on the span, caller word list, pack word list.
 - An entry with a capital letter matches only that spelling.

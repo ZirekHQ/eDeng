@@ -6,6 +6,7 @@ use super::read::{phoneme, record, Parts, Stored};
 use super::respelling::Respellings;
 use super::{Checks, Compiled, Fault, Table};
 use crate::lexicon::{check_length, MAX_SAY_CHARS};
+use crate::when::When;
 
 /// The longest key, in bytes, that a record may hold. The loader refuses a
 /// longer one.
@@ -37,6 +38,7 @@ struct Place {
 /// One record, and where it ends.
 struct Record<'a> {
     key: &'a str,
+    when: Option<When>,
     say: Stored<'a>,
     end: usize,
 }
@@ -82,16 +84,22 @@ impl<'a> Checked<'a> {
         (table, capitals): (Table, bool),
         mut place: Place,
     ) -> Result<Place, Fault> {
-        let mut last = None;
+        let mut last: Option<(&str, Option<When>)> = None;
         for index in 0..table.count {
             place.entry += 1;
             let fault = |message| Fault::entry(place.entry, message);
             let record = self.record(table, index, place.at).map_err(fault)?;
-            if let Some(message) = key_fault(record.key, last, capitals) {
+            let before = last.as_ref().map(|(key, when)| (*key, when.as_ref()));
+            if let Some(message) = key_fault(record.key, before, capitals, record.when.as_ref()) {
                 return Err(fault(message.into()));
             }
+            let bad = record.when.as_ref();
+            if let Some(message) = bad.and_then(|when| when.fault(&self.list.fold_table)) {
+                return Err(fault(message));
+            }
             self.say(&record.say).map_err(fault)?;
-            (last, place.at) = (Some(record.key), record.end);
+            place.at = record.end;
+            last = Some((record.key, record.when));
         }
         Ok(place)
     }
@@ -109,9 +117,15 @@ impl<'a> Checked<'a> {
         }
         let key = cursor.key().and_then(|key| str::from_utf8(key).ok());
         let key = key.ok_or_else(damaged)?;
+        let when = cursor.when().ok_or_else(damaged)?;
         let say = cursor.stored().ok_or_else(damaged)?;
         let end = cursor.at();
-        Ok(Record { key, say, end })
+        Ok(Record {
+            key,
+            when,
+            say,
+            end,
+        })
     }
 
     fn say(&mut self, say: &Stored<'_>) -> Result<(), String> {
@@ -159,12 +173,27 @@ impl Tally {
     }
 }
 
-fn key_fault(key: &str, last: Option<&str>, capitals: bool) -> Option<&'static str> {
+/// `last` is the key and condition of the record before. A key repeats for
+/// each reading of a word, and the loader lets none follow a reading that
+/// always holds or has the same condition.
+fn key_fault(
+    key: &str,
+    last: Option<(&str, Option<&When>)>,
+    capitals: bool,
+    when: Option<&When>,
+) -> Option<&'static str> {
     if key.is_empty() || key.len() > MAX_KEY_BYTES {
         return Some("bad key length");
     }
-    if last.is_some_and(|last| last >= key) {
+    if last.is_some_and(|(last, _)| last > key) {
         return Some("keys are not in order");
+    }
+    let same = |(last, before): (&str, Option<&When>)| last == key && before == when;
+    if last.is_some_and(same) {
+        return Some("keys are not in order");
+    }
+    if last.is_some_and(|(last, before)| last == key && before.is_none_or(When::always)) {
+        return Some("a reading follows one that always holds");
     }
     let lowercase = |c: char| c.to_lowercase().eq([c]);
     let placed = if capitals {
@@ -195,6 +224,7 @@ mod tests {
 
     use crate::compiled::{write::encode, Compiled, Image};
     use crate::lexicon::{Say, Sorted};
+    use crate::when::When;
     use crate::{LoadError, Part, Phoneme, Phonemizer, Stress};
 
     const MANIFEST: &str = r#"schema = 1
@@ -242,13 +272,15 @@ map = { q = "k" }
     }
 
     fn entries(rows: &[(&str, Say)]) -> Sorted {
-        let owned = rows.iter().map(|(key, say)| (key.to_string(), say.clone()));
+        let owned = rows
+            .iter()
+            .map(|(key, say)| (key.to_string(), When::default(), say.clone()));
         owned.collect()
     }
 
     fn image(exact: &[(&str, Say)], folded: &[(&str, Say)]) -> Result<Image, LoadError> {
         let (exact, folded) = (entries(exact), entries(folded));
-        let says = exact.iter().chain(&folded).map(|(_, say)| say);
+        let says = exact.iter().chain(&folded).map(|(.., say)| say);
         let used: BTreeSet<&str> = says.flat_map(Say::symbols).collect();
         Ok(Image {
             fingerprint: engine()?.fingerprint(),
@@ -300,8 +332,8 @@ map = { q = "k" }
         set(&mut other, 0, b'x');
         assert_eq!(fault(&other)?, of_file("not a compiled word list"));
         let mut newer = good()?;
-        set(&mut newer, 4, 2);
-        let message = "format version 2 is not supported";
+        set(&mut newer, 4, 3);
+        let message = "format version 3 is not supported";
         assert_eq!(fault(&newer)?, of_file(message));
         Ok(())
     }
@@ -322,6 +354,71 @@ map = { q = "k" }
             let found = fault(&encode(&image(&[], &rows)?))?;
             assert_eq!(found, of_entry(2, "keys are not in order"));
         }
+        Ok(())
+    }
+
+    fn after(prev: &str) -> When {
+        When {
+            prev: Some(prev.into()),
+            ..When::default()
+        }
+    }
+
+    /// The fault of a list whose folded entries are `rows`, of one symbol.
+    fn readings(rows: Vec<(&str, When)>) -> Result<Found, LoadError> {
+        let folded = rows
+            .into_iter()
+            .map(|(key, when)| (key.to_string(), when, ipa(1)))
+            .collect();
+        let mut list = image(&[], &[])?;
+        list.symbols = vec!["a".into()];
+        list.folded = folded;
+        fault(&encode(&list))
+    }
+
+    #[test]
+    fn a_key_repeats_for_each_condition_up_to_one_that_always_holds() -> Result<(), LoadError> {
+        let run = vec![
+            ("ka", after("ta")),
+            ("ka", after("ka")),
+            ("ka", When::default()),
+        ];
+        assert_eq!(readings(run)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn nothing_follows_a_reading_that_always_holds() -> Result<(), LoadError> {
+        let run = vec![("ka", When::default()), ("ka", after("ta"))];
+        let message = "a reading follows one that always holds";
+        assert_eq!(readings(run)?, of_entry(2, message));
+        Ok(())
+    }
+
+    #[test]
+    fn a_condition_is_not_stored_twice() -> Result<(), LoadError> {
+        let run = vec![("ka", after("ta")), ("ka", after("ta"))];
+        assert_eq!(readings(run)?, of_entry(2, "keys are not in order"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_condition_holds_words_as_folding_writes_them() -> Result<(), LoadError> {
+        let message = "`prev` is not a folded word";
+        assert_eq!(readings(vec![("ka", after("Ta"))])?, of_entry(1, message));
+        assert_eq!(readings(vec![("ka", after("q"))])?, of_entry(1, message));
+        let empty = "`prev` is empty or longer than 64 characters";
+        assert_eq!(readings(vec![("ka", after(""))])?, of_entry(1, empty));
+        Ok(())
+    }
+
+    #[test]
+    fn a_flag_byte_names_only_conditions_that_exist() -> Result<(), LoadError> {
+        let mut bytes = encode(&image(&[], &[("ka", ipa(1))])?);
+        let at = bytes.len() - 6;
+        assert_eq!(bytes.get(at).copied(), Some(0));
+        set(&mut bytes, at, 8);
+        assert_eq!(fault(&bytes)?, of_entry(1, "the record is damaged"));
         Ok(())
     }
 

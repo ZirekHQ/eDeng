@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - The contributor guide lists optional steps for working with AI tools.
+- A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
 
 ### Fixed
 

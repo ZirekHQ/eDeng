@@ -432,6 +432,20 @@ map = { q = "k" }
     }
 
     #[test]
+    fn a_symbol_at_any_index_is_used_by_an_entry() -> Result<(), LoadError> {
+        let cases = [("a", ["k", "t"]), ("k", ["a", "t"])];
+        for (unused, used) in cases {
+            let sound = |symbol: &str| Say::Phonemes(vec![part(&[(symbol, None)])]);
+            let rows = [("ka", sound(used[0])), ("ta", sound(used[1]))];
+            let mut list = image(&[], &rows)?;
+            list.symbols = vec!["a".into(), "k".into(), "t".into()];
+            let message = format!("symbol `{unused}` is used by no entry");
+            assert_eq!(fault(&encode(&list))?, of_file(&message));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn nothing_follows_the_last_record() -> Result<(), LoadError> {
         let mut longer = good()?;
         longer.push(0);

@@ -30,7 +30,7 @@ impl FoldTable {
 
     /// The letters kept as written, in no order. `None` keeps every letter.
     pub(crate) fn alphabet(&self) -> Option<impl Iterator<Item = &char>> {
-        self.alphabet.as_ref().map(|letters| letters.iter())
+        self.alphabet.as_ref().map(HashSet::iter)
     }
 
     /// Each mapped letter and what it is read as, in no order.

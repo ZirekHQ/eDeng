@@ -22,6 +22,7 @@ for arg in "$@"; do
     state=*) state=${arg#state=} ;;
     branch=*) branch=${arg#branch=} ;;
     content=*) content=${arg#content=} ;;
+    *) ;;
   esac
 done
 
@@ -74,4 +75,5 @@ case "$path" in
       cat "$SCENARIO/comments.json"
     fi
     ;;
+  *) ;;
 esac

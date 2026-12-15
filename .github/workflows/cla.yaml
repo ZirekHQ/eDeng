@@ -53,9 +53,10 @@ jobs:
           set -euo pipefail
 
           post_status() {
-            gh api "repos/${REPO}/statuses/${head_sha}" -f state="$1" -f context=CLA \
-              -f description="${2:0:139}" -f target_url="$RUN_URL" >/dev/null
-            echo "$1: $2"
+            local state=$1 description=$2
+            gh api "repos/${REPO}/statuses/${head_sha}" -f state="$state" -f context=CLA \
+              -f description="${description:0:139}" -f target_url="$RUN_URL" >/dev/null
+            echo "$state: $description"
           }
 
           # A run that fails below must not leave an earlier success on this commit.
@@ -173,7 +174,8 @@ jobs:
           }
 
           signature() {
-            jq -n --argjson id "$1" --arg login "$2" --arg url "$3" --arg version "$CLA_VERSION" \
+            local id=$1 login=$2 url=$3
+            jq -n --argjson id "$id" --arg login "$login" --arg url "$url" --arg version "$CLA_VERSION" \
               --argjson pr "$PR" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
               '{login: $login, user_id: $id, cla_version: $version, pull_request: $pr, comment: $url, recorded_at: $date}' \
               | base64 -w0

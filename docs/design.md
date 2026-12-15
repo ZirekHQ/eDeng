@@ -117,6 +117,7 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - Each language fills them with words and grammar in data.
 - A type may produce words or sound fragments with join rules. Kurmanji version 1 cardinals are sound fragments, as today. Letter rules cannot produce them. Dates and ordinals are words.
 - Types are designed against all four languages before Kurmanji code starts. The design includes fixture tables for each language.
+- A currency sign between two amounts that touch it, as in `5€50`, reads as the whole amount, the currency word, the two-digit amount and the currency's `minor` word, but only when the pack gives the currency a `minor` word. Any other digit count keeps the rule that the sign belongs to the second number (`5€6` reads five, then six euro). Rejected: any digit count, because `5€6` would then change meaning (#55) and `5€500` has no hundredths; a built-in minor word, because the engine would then guess the language's names instead of reading them from the pack. The count of two digits is fixed in the engine. A currency with another count needs a new key when a pack needs it.
 - Roman numerals, URLs, code identifiers and mixed scripts are token classes. Their rules are not designed yet.
 
 ## 7. Trained models

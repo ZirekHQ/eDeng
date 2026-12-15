@@ -248,6 +248,8 @@ fn currency_units_and_titles_are_spelled_as_words() -> Outcome {
         ("5€ 10€", "pênc euro deh euro"),
         ("5€ 10", "pênc euro deh"),
         ("10€ 5", "deh euro pênc"),
+        ("5€50", "pênc euro pêncî sent"),
+        ("5€5", "pênc pênc euro"),
         ("5 km", "pênc kîlometre"),
         ("Dr. Ali", "doktor Ali"),
     ])?;

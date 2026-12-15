@@ -69,7 +69,7 @@ fn reading(
 fn listed(last: Option<&Token<'_>>, kind: &TokenKind<'_>, format: &TokenFormat) -> Vec<Piece> {
     match kind {
         TokenKind::Unit { written, word } => unit(last, written, word, &format.numbers),
-        TokenKind::Currency(word) | TokenKind::Title { word, .. } => {
+        TokenKind::Currency { word, .. } | TokenKind::Title { word, .. } => {
             vec![Piece::Written(word.clone())]
         }
         TokenKind::Fixed(symbol) => {

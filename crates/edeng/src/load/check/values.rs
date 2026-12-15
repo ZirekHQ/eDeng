@@ -169,6 +169,10 @@ impl Checker<'_, '_> {
             self.spoken_text(&currency.sign, "sign")?;
             self.spoken_text(&currency.word, "word")?;
             self.unspaced(&currency.word, "word")?;
+            currency.minor.iter().try_for_each(|minor| {
+                self.spoken_text(minor, "minor")?;
+                self.unspaced(minor, "minor")
+            })?;
             self.own_sign(&currency.sign, format, &mut seen)
         })
     }

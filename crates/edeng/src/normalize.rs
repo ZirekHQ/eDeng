@@ -111,6 +111,11 @@ fn add_names(data: &mut NumberData, numbers: &Numbers) {
     let words = currencies.clone();
     let words = words.map(|(code, c)| (code.clone(), c.word.get_ref().clone()));
     data.currencies = words.collect();
+    let minor = currencies.clone().filter_map(|(code, c)| {
+        let word = c.minor.as_ref()?.get_ref().clone();
+        Some((code.clone(), word))
+    });
+    data.minor = minor.collect();
     let visible = |sign: &str| Visible::new(sign).text.into_owned();
     let signs = currencies.map(|(code, c)| (visible(c.sign.get_ref()), code.clone()));
     data.signs = signs.filter(|(sign, _)| !sign.is_empty()).collect();

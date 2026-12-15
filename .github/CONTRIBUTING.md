@@ -180,7 +180,7 @@ The engine rejects a pack that breaks one of these limits, and names the file an
 - A value in the `map` of `[fold]` has at most 16 characters.
 - A word or reading in `[numbers]` has at most 128 characters: number words, sounds, units, titles, currency words and signs, and fixed readings.
 - A unit or title name in `[numbers]` has letters only, so `m²`, `km/h` and `°C` are rejected.
-- A unit, title or currency word is one word, without a space.
+- A unit, title or currency word is one word, without a space. This holds for the optional `minor` word of a currency, which names one hundredth of it and is read after a two-digit amount that the sign touches on both sides, as in `5€50`.
 - A key in the `map` of `[fold]` lowercases to one letter, and no two keys lowercase to the same letter.
 - The rules whose `match` starts with the same letter have a context cost of at most 4096 together.
 

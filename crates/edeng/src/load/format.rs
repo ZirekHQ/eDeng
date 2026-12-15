@@ -533,6 +533,10 @@ pub(crate) struct Currency {
     pub sign: Spanned<String>,
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub word: Spanned<String>,
+    /// The word for one hundredth of the currency, read after a two-digit
+    /// amount that the sign stands before, as in `5€50`.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<String>"))]
+    pub minor: Option<Spanned<String>>,
 }
 
 /// A text and what the whole chain reads in it.

@@ -140,7 +140,6 @@ A pack may hold `words.bin` in place of `words.tsv`. The `[[data]]` entry still 
 - The bytes load only in an engine with the same fold table and inventory. Compile again after a change to either.
 - A language crate compiles its list in its build script. See `crates/edeng-kmr/build.rs`. Git holds only the TSV file.
 - A damaged `words.bin` is a load error that names the entry.
-- Keep `say` values in lowercase. A respelling with capital letters takes longer to check when the pack loads.
 
 ## Spelling
 

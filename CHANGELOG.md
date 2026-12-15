@@ -10,6 +10,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A large word list with capitalised respellings loads in under 50 ms, like one in lowercase. A respelling that is not composed (NFC) is still checked more slowly (#65).
 - A currency sign that touches the number before it stays with that number: `5€ 10€` gives each amount its own sign, and `10€ 5` reads as ten euro, then five. A sign that touches a number on both sides, as in `5€6`, belongs to the second (#55).
 - `cargo xtask check` also builds `edeng-testkit` for `wasm32`, so every package in `crates/` is built for that target (#17).
 

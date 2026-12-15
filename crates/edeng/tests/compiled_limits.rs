@@ -15,7 +15,18 @@ const MAX_LOAD: Duration = Duration::from_millis(50);
 #[cfg_attr(debug_assertions, ignore = "timed in release builds only")]
 fn a_large_list_stays_within_its_limits() -> Result<(), Box<dyn Error>> {
     check(&big_list::tsv(big_list::LARGE))?;
-    check(&big_list::rows(big_list::LARGE, str::to_string))
+    check(&big_list::rows(big_list::LARGE, str::to_string))?;
+    check(&big_list::rows(big_list::LARGE, capitalised))?;
+    check(&big_list::rows(big_list::LARGE, accented))
+}
+
+fn capitalised(written: &str) -> String {
+    let (first, rest) = written.split_at(1);
+    format!("{}{rest}", first.to_uppercase())
+}
+
+fn accented(written: &str) -> String {
+    format!("{}Ê", capitalised(written))
 }
 
 /// The fastest of several loads, which leaves out the load of the machine.

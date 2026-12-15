@@ -1,12 +1,14 @@
 //! The respelling check of a large list, which looks at each letter once.
 //!
-//! A `say` with no `/`, no case change and no composing folds letter by
-//! letter. Every other `say` goes to the check of the word-list parser.
+//! An ASCII `say` with no `/` is read letter by letter, without building the
+//! folded text. Any other `say` without a `/` is lowercased into a buffer, and
+//! composed only when it is not composed already.
+//! A blank `say` and a `say` with a `/` go to the check of the word-list
+//! parser.
 
 use std::collections::HashMap;
-use std::iter;
 
-use unicode_normalization::{is_nfc_quick, IsNormalized};
+use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
 use crate::fold::{fold, FoldTable};
 use crate::lexicon::respelling_fault;
@@ -16,29 +18,30 @@ use crate::lexicon::respelling_fault;
 struct Letter {
     /// A letter or digit that folding drops.
     lost: bool,
-    /// Folding gives at least one letter.
+    /// The table reads the letter as a letter. Meaningful only for a key that
+    /// is lowercase and composed.
     word: bool,
 }
 
 /// Code points below this one are looked up without hashing.
 const LATIN: usize = 0x300;
 
-/// Outer `None`: not looked up yet. Inner `None`: lowercasing changes the
-/// letter.
-type Seen = Option<Option<Letter>>;
+type Seen = Option<Letter>;
 
 pub(super) struct Respellings<'a> {
     table: &'a FoldTable,
-    latin: Vec<Seen>,
-    others: HashMap<char, Seen>,
+    letters: Letters<'a>,
+    lowered: String,
+    composed: String,
 }
 
 impl<'a> Respellings<'a> {
     pub(super) fn new(table: &'a FoldTable) -> Self {
         Self {
             table,
-            latin: vec![None; LATIN],
-            others: HashMap::new(),
+            letters: Letters::new(table),
+            lowered: String::new(),
+            composed: String::new(),
         }
     }
 
@@ -54,20 +57,61 @@ impl<'a> Respellings<'a> {
     /// Whether `say` is without fault. `false` when only the full check can
     /// tell.
     fn is_sound(&mut self, say: &str) -> bool {
-        if say.contains('/') || is_nfc_quick(say.chars()) != IsNormalized::Yes {
+        if say.contains('/') {
             return false;
         }
+        if say.is_ascii() {
+            return self.letters.is_sound_ascii(say);
+        }
+        let text = composed(say, &mut self.composed);
+        if text.chars().any(|c| self.letters.get(c).lost) {
+            return false;
+        }
+        self.lowered.clear();
+        self.lowered
+            .extend(say.chars().flat_map(char::to_lowercase));
+        let text = composed(&self.lowered, &mut self.composed);
+        text.chars().any(|c| self.letters.get(c).word)
+    }
+}
+
+/// `text` in NFC. `buffer` holds it when `text` is not composed already.
+fn composed<'a>(text: &'a str, buffer: &'a mut String) -> &'a str {
+    if is_nfc_quick(text.chars()) == IsNormalized::Yes {
+        return text;
+    }
+    buffer.clear();
+    buffer.extend(text.nfc());
+    buffer
+}
+
+struct Letters<'a> {
+    table: &'a FoldTable,
+    latin: Vec<Seen>,
+    others: HashMap<char, Seen>,
+}
+
+impl<'a> Letters<'a> {
+    fn new(table: &'a FoldTable) -> Self {
+        Self {
+            table,
+            latin: vec![None; LATIN],
+            others: HashMap::new(),
+        }
+    }
+
+    fn is_sound_ascii(&mut self, say: &str) -> bool {
         let mut word = false;
         for c in say.chars() {
-            match self.letter(c) {
-                Some(letter) if !letter.lost => word |= letter.word,
-                _ => return false,
+            if self.get(c).lost {
+                return false;
             }
+            word |= self.get(c.to_ascii_lowercase()).word;
         }
         word
     }
 
-    fn letter(&mut self, c: char) -> Option<Letter> {
+    fn get(&mut self, c: char) -> Letter {
         let table = self.table;
         let seen = match self.latin.get_mut(c as usize) {
             Some(seen) => seen,
@@ -77,15 +121,11 @@ impl<'a> Respellings<'a> {
     }
 }
 
-fn look(c: char, table: &FoldTable) -> Option<Letter> {
-    let kept = c.to_lowercase().eq(iter::once(c));
-    kept.then(|| {
-        let read = fold(c.encode_utf8(&mut [0; 4]), table);
-        Letter {
-            lost: c.is_alphanumeric() && read.is_empty(),
-            word: read.chars().any(char::is_alphabetic),
-        }
-    })
+fn look(c: char, table: &FoldTable) -> Letter {
+    Letter {
+        lost: c.is_alphanumeric() && fold(c.encode_utf8(&mut [0; 4]), table).is_empty(),
+        word: table.reads_letter(c),
+    }
 }
 
 #[cfg(test)]
@@ -101,7 +141,7 @@ mod tests {
     }
 
     /// Letters that each take a different path through both checks.
-    const LETTERS: &str = "[abzAêÊİẞ /'.,1-βΩ\u{301}\u{302}\u{1100}\u{1161}\u{2126}]{0,12}";
+    const LETTERS: &str = "[abzAeEêÊİẞΣσ /'.,1-βΩ\u{301}\u{302}\u{1100}\u{1161}\u{2126}]{0,12}";
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(2048))]
@@ -124,5 +164,13 @@ mod tests {
     fn a_plain_respelling_is_cleared_without_the_full_check() {
         let table = FoldTable::new(None);
         assert!(Respellings::new(&table).is_sound("baba êz"));
+    }
+
+    #[test]
+    fn a_capitalised_respelling_is_cleared_by_the_quick_check() {
+        let table = FoldTable::new(None);
+        let mut respellings = Respellings::new(&table);
+        assert!(respellings.is_sound("Baba"));
+        assert!(respellings.is_sound("Êz E\u{301}"));
     }
 }

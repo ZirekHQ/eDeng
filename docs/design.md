@@ -191,7 +191,7 @@ A compiled word list, `words.bin`, holds in this order: magic bytes and a format
 
 - The engine checks every record when the pack loads, and then finds a word by binary search.
 - The engine copies the bytes once, so that `Phonemizer` needs no lifetime. A list embedded with `include_bytes!` is then in memory twice, also on `wasm32`. An English list would cost about 7 MB this way.
-- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build. A respelling with a capital letter, or one that is not composed (NFC), takes a slower check, so a large list of such rows loads in more than 50 ms.
+- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build. A respelling that is not composed (NFC) takes a slower check, so a large list of such rows loads in more than 50 ms.
 
 Alternatives considered for the compiled list:
 

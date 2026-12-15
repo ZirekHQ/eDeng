@@ -38,6 +38,14 @@ impl FoldTable {
         self.map.iter().map(|(&from, to)| (from, to.as_str()))
     }
 
+    /// Whether the table reads `c` as a letter. `c` must already be lowercase
+    /// and composed, as the steps of [`fold`] leave it.
+    pub(crate) fn reads_letter(&self, c: char) -> bool {
+        let mut read = String::new();
+        self.push(c, &mut read);
+        read.chars().any(char::is_alphabetic)
+    }
+
     fn push(&self, c: char, out: &mut String) {
         if let Some(read) = self.map.get(&c) {
             out.push_str(read);

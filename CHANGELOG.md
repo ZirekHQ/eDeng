@@ -8,6 +8,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - `words.bin` has format version 2, which stores a condition with each record. An engine refuses a version 1 file with `format version 1 is not supported`. Compile the list again (#46).
 - The contributor guide lists optional steps for working with AI tools.
+- `parity_sentences.tsv` holds the text inputs of the old crate's inline tests, and `differences.md` lists where each old test runs. Every input gives the old output (#34).
 - A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
 - A release test loads 135,000 respellings with decomposed accents and fails at 500 ms or more. The measured time is about 230 ms (#68).
 

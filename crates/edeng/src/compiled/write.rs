@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::{Image, INDEX_BITS, INDEX_MASK, KIND, MAGIC, NEXT, PREV, VERSION};
-use crate::lexicon::Say;
+use crate::lexicon::{Listed, Say};
 use crate::when::When;
 use crate::{Phoneme, Stress};
 
@@ -31,9 +31,9 @@ pub(super) fn encode(image: &Image) -> Vec<u8> {
     let mut records = Vec::new();
     for table in [&image.exact, &image.folded] {
         head.extend(long(table.len()));
-        for (key, when, say) in table {
+        for listed in table {
             head.extend(long(start + records.len()));
-            record(&mut records, (key, when, say), &indexes);
+            record(&mut records, listed, &indexes);
         }
     }
     head.extend(records);
@@ -53,10 +53,11 @@ fn header(image: &Image) -> Vec<u8> {
     out
 }
 
-fn record(out: &mut Vec<u8>, (key, when, say): (&str, &When, &Say), indexes: &Indexes<'_>) {
-    text(out, key);
-    condition(out, when);
-    match say {
+fn record(out: &mut Vec<u8>, listed: &Listed, indexes: &Indexes<'_>) {
+    text(out, &listed.key);
+    condition(out, &listed.when);
+    out.extend(long(listed.rank));
+    match &listed.say {
         Say::Respelling(respelling) => {
             out.push(0);
             text(out, respelling);

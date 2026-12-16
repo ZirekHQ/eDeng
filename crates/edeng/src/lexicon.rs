@@ -35,8 +35,15 @@ pub struct Lexicon {
 #[derive(Debug, Clone, Default)]
 struct Entry {
     readings: Vec<Reading>,
-    lines: HashMap<When, usize>,
+    slots: HashMap<When, Slot>,
     always: Option<usize>,
+}
+
+/// Where the reading of one condition is in the file and in its entry.
+#[derive(Debug, Clone, Copy)]
+struct Slot {
+    line: usize,
+    at: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -48,20 +55,27 @@ struct Reading {
 
 impl Entry {
     /// The first reading whose condition holds.
-    fn pick(&self, around: &Around<'_>) -> Option<&Say> {
-        let held = self.readings.iter().find(|r| r.when.holds(around));
-        held.map(|reading| &reading.say)
+    fn pick(&self, around: Around<'_>) -> Option<&Say> {
+        let held = around
+            .conditions()
+            .filter_map(|terms| self.slots.get(&terms.to_when()));
+        let first = held.min_by_key(|slot| slot.at)?;
+        self.readings.get(first.at).map(|reading| &reading.say)
     }
 
     fn add(&mut self, written: &str, reading: Reading) -> Result<(), String> {
-        if let Some(&first) = self.lines.get(&reading.when) {
-            return Err(listed_twice(written, first, reading.when.always()));
+        if let Some(first) = self.slots.get(&reading.when) {
+            return Err(listed_twice(written, first.line, reading.when.always()));
         }
         if let Some(first) = self.always {
             return Err(shadowed(written, first));
         }
         self.always = reading.when.always().then_some(reading.line);
-        self.lines.insert(reading.when.clone(), reading.line);
+        let slot = Slot {
+            line: reading.line,
+            at: self.readings.len(),
+        };
+        self.slots.insert(reading.when.clone(), slot);
         self.readings.push(reading);
         Ok(())
     }
@@ -130,19 +144,32 @@ impl Say {
     }
 }
 
-/// The readings of one table in the byte order of their keys. The readings of
-/// a key keep the order of the file.
-pub(crate) type Sorted = Vec<(String, When, Say)>;
+/// One reading of a table of a compiled list.
+#[derive(Debug, Clone)]
+pub(crate) struct Listed {
+    pub(crate) key: String,
+    pub(crate) when: When,
+    /// The place of the reading among those of its key in the file.
+    pub(crate) rank: usize,
+    pub(crate) say: Say,
+}
+
+/// The readings of one table in the byte order of their keys, and those of a
+/// key in the order of their conditions.
+pub(crate) type Sorted = Vec<Listed>;
 
 fn sorted(table: HashMap<String, Entry>) -> Sorted {
     let readings = table.into_iter().flat_map(|(key, entry)| {
-        entry
-            .readings
-            .into_iter()
-            .map(move |r| (key.clone(), r.when, r.say))
+        let ranked = entry.readings.into_iter().enumerate();
+        ranked.map(move |(rank, r)| Listed {
+            key: key.clone(),
+            when: r.when,
+            rank,
+            say: r.say,
+        })
     });
     let mut readings: Vec<_> = readings.collect();
-    readings.sort_by(|(a, ..), (b, ..)| a.cmp(b));
+    readings.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.when.cmp(&b.when)));
     readings
 }
 
@@ -152,10 +179,10 @@ impl Lexicon {
     /// back to the folded entry.
     pub(crate) fn lookup(&self, written: &str, around: &Around<'_>) -> Option<&Say> {
         let exact = self.exact.get(&spelling(written, &self.table));
-        let exact = exact.and_then(|entry| entry.pick(around));
+        let exact = exact.and_then(|entry| entry.pick(*around));
         exact.or_else(|| {
             let folded = self.folded.get(&fold(written, &self.table));
-            folded.and_then(|entry| entry.pick(around))
+            folded.and_then(|entry| entry.pick(*around))
         })
     }
 

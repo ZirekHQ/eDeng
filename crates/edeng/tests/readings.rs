@@ -229,3 +229,49 @@ fn the_same_neighbor_in_another_spelling_is_one_condition() -> Result<(), Box<dy
     assert_eq!(faults(rows)?, vec![(3, message.to_string())]);
     Ok(())
 }
+
+fn neighbor(index: usize) -> String {
+    let digits = |n: usize| (0..9).filter_map(move |d| "ktae".chars().nth((n >> (2 * d)) & 3));
+    digits(index).collect()
+}
+
+fn homograph(count: usize) -> String {
+    let rows = (0..count).map(|i| format!("ta\t/te/\t\tprev={}\n", neighbor(i)));
+    format!("{}ta\t/ae/\n", rows.collect::<String>())
+}
+
+fn lookup_steps(count: usize) -> Result<u64, Box<dyn Error>> {
+    let engine = compiled_wide(&homograph(count))?;
+    Ok(engine.step_count(&Input::text("ka ta")))
+}
+
+#[test]
+fn the_readings_of_a_word_do_not_slow_its_lookup() -> Result<(), Box<dyn Error>> {
+    let small = lookup_steps(10)?;
+    let large = lookup_steps(100_000)?;
+    assert!(large < small + 2_000, "{small} and {large}");
+    Ok(())
+}
+
+#[test]
+fn the_file_order_picks_between_conditions_that_both_hold() -> Result<(), Box<dyn Error>> {
+    let prev_first = "ta\t/te/\t\tprev=ka\nta\t/ke/\t\tnext=ka\nta\t/ae/\n";
+    let next_first = "ta\t/ke/\t\tnext=ka\nta\t/te/\t\tprev=ka\nta\t/ae/\n";
+    for engine in both(prev_first)? {
+        assert_eq!(say(&engine, "ka ta ka"), "ka te ka.");
+    }
+    for engine in both(next_first)? {
+        assert_eq!(say(&engine, "ka ta ka"), "ka ke ka.");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_condition_with_both_neighbors_wins_when_it_comes_first() -> Result<(), Box<dyn Error>> {
+    let rows = "ta\t/ke/\t\tprev=ka,next=ka\nta\t/te/\t\tprev=ka\nta\t/ae/\n";
+    for engine in both(rows)? {
+        assert_eq!(say(&engine, "ka ta ka"), "ka ke ka.");
+        assert_eq!(say(&engine, "ka ta"), "ka te.");
+    }
+    Ok(())
+}

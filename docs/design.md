@@ -108,8 +108,9 @@ Engine strategies are generic. They are written from a behaviour description, wi
   - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and never holds until then.
   - Alternative, neighbors only: rejected, because adding `type` later would change the format and the compiled bytes again.
   - Alternative, a separate conditions file: rejected, because a homograph's readings then live in two places.
-  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of one lookup grows with the readings of its word, and a cap would bound it. Revisit when a hostile list matters.
-  - A respelling uses only unconditioned readings. `words.bin` stores the condition in each record, format version 2.
+  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of a lookup does not grow with the readings of its word (#73). A word lists each condition once, and only four conditions can hold at a token: none, the previous word, the next word, or both. The lookup finds each of the four by key and takes the one that comes first in the file. With a tagger the count grows to eight.
+  - Alternative, index the readings by their first term: rejected, because a hostile list can give 100,000 readings the same first term.
+  - A respelling uses only unconditioned readings. `words.bin` stores the condition and the place in the file (the rank) of each record, format version 2. The records of one key sort by condition, so the lookup searches them in place. The ranks of a key number its readings from 0, and the reading without a condition has the last rank.
 - A reading is IPA, or a respelling in the language's own letters.
 - Sources, highest priority first: text note on the span, caller word list, pack word list.
 - An entry with a capital letter matches only that spelling.

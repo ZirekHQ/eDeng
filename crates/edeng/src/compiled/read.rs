@@ -6,7 +6,7 @@ use super::{
     check, Checks, Compiled, Fault, Table, INDEX_BITS, INDEX_MASK, KIND, MAGIC, NEXT, PREV, VERSION,
 };
 use crate::lexicon::Say;
-use crate::when::When;
+use crate::when::Terms;
 use crate::{Part, Phoneme, Stress};
 
 /// Reads forward through the bytes of a list.
@@ -55,30 +55,35 @@ impl<'a> Cursor<'a> {
     }
 
     /// The condition of the record whose key was just taken. `None` when the
-    /// flag byte is not valid. `Some(None)` when the record has no condition.
-    pub(super) fn when(&mut self) -> Option<Option<When>> {
+    /// bytes run out, the flag byte is not valid or a term is not UTF-8. A
+    /// record with no condition has no terms.
+    pub(super) fn terms(&mut self) -> Option<Terms<'a>> {
         let flags = self.byte()?;
-        match flags {
-            0 => return Some(None),
-            1..=7 => {}
-            _ => return None,
+        if flags > PREV | NEXT | KIND {
+            return None;
         }
         let mut word = |flag| match flags & flag {
             0 => Some(None),
             _ => {
                 let length = self.short()?;
-                self.text(length.into()).map(|text| Some(text.to_string()))
+                self.text(length.into()).map(Some)
             }
         };
-        Some(Some(When {
+        Some(Terms {
             prev: word(PREV)?,
             next: word(NEXT)?,
             kind: word(KIND)?,
-        }))
+        })
     }
 
-    /// The reading of the record whose condition was just taken. It borrows
-    /// from the list bytes.
+    /// The place of the record among those of its key in the source, counted
+    /// from 0. The record whose condition was just taken has it.
+    pub(super) fn rank(&mut self) -> Option<usize> {
+        self.long()
+    }
+
+    /// The reading of the record whose rank was just taken. It borrows from
+    /// the list bytes.
     pub(super) fn stored(&mut self) -> Option<Stored<'a>> {
         match self.byte()? {
             0 => {

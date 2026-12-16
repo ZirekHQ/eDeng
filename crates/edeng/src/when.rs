@@ -1,5 +1,7 @@
 //! Conditions of a reading in a word list.
 
+use std::iter;
+
 use crate::fold::{fold, FoldTable};
 
 pub(crate) const MAX_WHEN_CHARS: usize = 128;
@@ -8,7 +10,7 @@ const MAX_TYPE_CHARS: usize = 16;
 
 /// What a reading needs of the words around its token. Every `prev` and `next`
 /// that is set must match. A set `kind` never matches yet.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct When {
     /// The folded written word before the token, in its clause.
     pub(crate) prev: Option<String>,
@@ -25,18 +27,46 @@ pub(crate) struct Around<'a> {
     pub(crate) next: Option<&'a str>,
 }
 
+/// The terms of a condition, borrowed. They sort as a [`When`] does, which is
+/// the order of the readings of one key in a compiled list.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Terms<'a> {
+    pub(crate) prev: Option<&'a str>,
+    pub(crate) next: Option<&'a str>,
+    pub(crate) kind: Option<&'a str>,
+}
+
+impl Terms<'_> {
+    pub(crate) fn to_when(self) -> When {
+        let owned = |term: Option<&str>| term.map(str::to_string);
+        When {
+            prev: owned(self.prev),
+            next: owned(self.next),
+            kind: owned(self.kind),
+        }
+    }
+}
+
+impl<'a> Around<'a> {
+    /// Every condition that holds here: none, either neighbor, or both. No
+    /// condition on a type holds yet. A word has at most one reading for each,
+    /// so these bound the readings a lookup has to consider.
+    pub(crate) fn conditions(self) -> impl Iterator<Item = Terms<'a>> {
+        let prevs = iter::once(None).chain(self.prev.map(Some));
+        let nexts = move || iter::once(None).chain(self.next.map(Some));
+        prevs.flat_map(move |prev| {
+            nexts().map(move |next| Terms {
+                prev,
+                next,
+                kind: None,
+            })
+        })
+    }
+}
+
 impl When {
     pub(crate) fn always(&self) -> bool {
         *self == Self::default()
-    }
-
-    pub(crate) fn holds(&self, around: &Around<'_>) -> bool {
-        let neighbor = |wanted: &Option<String>, found: Option<&str>| {
-            wanted.as_deref().is_none_or(|wanted| found == Some(wanted))
-        };
-        self.kind.is_none()
-            && neighbor(&self.prev, around.prev)
-            && neighbor(&self.next, around.next)
     }
 
     /// The reason a term is malformed or the condition is too long, or `None`
@@ -137,19 +167,61 @@ mod tests {
         assert_eq!(when.map(|w| w.always()), Ok(true));
     }
 
+    fn terms(when: &When) -> Terms<'_> {
+        Terms {
+            prev: when.prev.as_deref(),
+            next: when.next.as_deref(),
+            kind: when.kind.as_deref(),
+        }
+    }
+
+    fn holds(when: &When, around: Around<'_>) -> bool {
+        around.conditions().any(|found| found == terms(when))
+    }
+
     #[test]
     fn terms_all_have_to_hold() {
         let when = When::parse("prev=the, next=of", same).unwrap_or_default();
         let around = |prev, next| Around { prev, next };
-        assert!(when.holds(&around(Some("the"), Some("of"))));
-        assert!(!when.holds(&around(Some("the"), None)));
-        assert!(!when.holds(&around(Some("a"), Some("of"))));
+        assert!(holds(&when, around(Some("the"), Some("of"))));
+        assert!(!holds(&when, around(Some("the"), None)));
+        assert!(!holds(&when, around(Some("a"), Some("of"))));
     }
 
     #[test]
     fn a_type_never_holds_without_a_tagger() {
         let when = When::parse("type=noun", same).unwrap_or_default();
-        assert!(!when.holds(&Around::default()));
+        assert!(!holds(&when, Around::default()));
+    }
+
+    #[test]
+    fn no_neighbor_leaves_only_the_condition_that_always_holds() {
+        let found: Vec<_> = Around::default().conditions().collect();
+        assert_eq!(found, vec![Terms::default()]);
+    }
+
+    #[test]
+    fn two_neighbors_leave_four_conditions() {
+        let around = Around {
+            prev: Some("a"),
+            next: Some("e"),
+        };
+        assert_eq!(around.conditions().count(), 4);
+    }
+
+    #[test]
+    fn terms_sort_as_a_condition_does() {
+        let columns = ["prev=b", "next=a", "prev=a,next=a", "type=n", ""];
+        let parsed: Result<Vec<_>, _> = columns
+            .map(|column| When::parse(column, same))
+            .into_iter()
+            .collect();
+        let mut whens = parsed.unwrap_or_default();
+        assert_eq!(whens.len(), columns.len());
+        whens.sort_by(|a, b| terms(a).cmp(&terms(b)));
+        let mut again = whens.clone();
+        again.sort();
+        assert_eq!(whens, again);
     }
 
     #[test]

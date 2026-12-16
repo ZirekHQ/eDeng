@@ -7,14 +7,15 @@ mod respelling;
 mod write;
 
 use std::borrow::Cow;
-use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::ops::Range;
 
+use self::read::{Cursor, Stored};
 use crate::fold::{fold, FoldTable};
 use crate::lexicon::{pack_fault, spelling, Lexicon, Say, Sorted, WORD_LIST};
 use crate::load::format::Manifest;
 use crate::load::{LoadError, Pack, Sounds};
-use crate::when::Around;
+use crate::when::{Around, Terms};
 use crate::{LexiconError, Phonemizer};
 
 /// File name of the compiled word list of a pack.
@@ -106,49 +107,82 @@ impl Compiled {
         })
     }
 
+    /// The first reading of `key` whose condition holds.
     fn find(&self, table: Table, key: &[u8], around: &Around<'_>) -> Option<Say> {
-        let (mut low, mut high) = (0, table.count);
-        while low < high {
-            let middle = low + (high - low) / 2;
-            let probed = read::record(&self.bytes, table, middle)?.key()?;
-            crate::steps::add(probed.len());
-            match probed.cmp(key) {
-                Ordering::Less => low = middle + 1,
-                Ordering::Greater => high = middle,
-                Ordering::Equal => return self.pick(table, middle, key, around),
-            }
-        }
-        None
+        let run = self.run(table, key)?;
+        let held = around
+            .conditions()
+            .filter_map(|terms| self.seek(table, &run, terms));
+        let first = held.min_by_key(|found| found.rank)?;
+        first.stored.owned(&self.symbols)
     }
 
-    /// The first reading of the run of `key` whose condition holds. `index` is
-    /// any record of the run.
-    fn pick(&self, table: Table, index: usize, key: &[u8], around: &Around<'_>) -> Option<Say> {
-        let first = (0..index)
-            .rev()
-            .take_while(|&before| self.has_key(table, before, key));
-        let start = first.last().unwrap_or(index);
-        for at in start..table.count {
-            let mut record = read::record(&self.bytes, table, at)?;
-            if record.key()? != key {
-                return None;
-            }
-            let from = record.at();
-            let when = record.when()?;
-            let say = record.stored()?;
-            crate::steps::add(record.at() - from);
-            if when.is_none_or(|when| when.holds(around)) {
-                return say.owned(&self.symbols);
-            }
+    /// The records of `key`, or `None` when the table has none.
+    fn run(&self, table: Table, key: &[u8]) -> Option<Range<usize>> {
+        let start = self.bound(table, 0..table.count, |probed| probed.key < key)?;
+        let first = (start < table.count).then(|| self.probe(table, start));
+        if first??.key != key {
+            return None;
         }
-        None
+        let end = self.bound(table, start..table.count, |probed| probed.key == key)?;
+        Some(start..end)
     }
 
-    fn has_key(&self, table: Table, index: usize, key: &[u8]) -> bool {
-        let probed = read::record(&self.bytes, table, index).and_then(|mut r| r.key());
-        crate::steps::add(key.len());
-        probed == Some(key)
+    /// The reading of `run` that has the condition `wanted`.
+    fn seek(&self, table: Table, run: &Range<usize>, wanted: Terms<'_>) -> Option<Found<'_>> {
+        let at = self.bound(table, run.clone(), |probed| probed.terms < wanted)?;
+        let mut probed = (at < run.end).then(|| self.probe(table, at))??;
+        if probed.terms != wanted {
+            return None;
+        }
+        let from = probed.rest.at();
+        let rank = probed.rest.rank()?;
+        let stored = probed.rest.stored()?;
+        crate::steps::add(probed.rest.at() - from);
+        Some(Found { rank, stored })
     }
+
+    /// The first record of `range` that `before` does not name, where `before`
+    /// names a leading part of the range.
+    fn bound(
+        &self,
+        table: Table,
+        range: Range<usize>,
+        before: impl Fn(&Probed<'_>) -> bool,
+    ) -> Option<usize> {
+        let Range { mut start, mut end } = range;
+        while start < end {
+            let middle = start + (end - start) / 2;
+            if before(&self.probe(table, middle)?) {
+                start = middle + 1;
+            } else {
+                end = middle;
+            }
+        }
+        Some(start)
+    }
+
+    fn probe(&self, table: Table, index: usize) -> Option<Probed<'_>> {
+        let mut rest = read::record(&self.bytes, table, index)?;
+        let from = rest.at();
+        let key = rest.key()?;
+        let terms = rest.terms()?;
+        crate::steps::add(rest.at() - from);
+        Some(Probed { key, terms, rest })
+    }
+}
+
+/// A record of a table, read up to its condition.
+struct Probed<'a> {
+    key: &'a [u8],
+    terms: Terms<'a>,
+    rest: Cursor<'a>,
+}
+
+/// A reading that a lookup found, and its place among those of its key.
+struct Found<'a> {
+    rank: usize,
+    stored: Stored<'a>,
 }
 
 /// The word list of a pack, in the form the pack holds it.
@@ -185,7 +219,7 @@ fn symbol_table<'a>(says: impl Iterator<Item = &'a Say>) -> Result<Vec<String>, 
 
 fn image(lexicon: Lexicon, fingerprint: u64) -> Result<Image, LexiconError> {
     let (exact, folded) = lexicon.into_sorted();
-    let says = exact.iter().chain(&folded).map(|(.., say)| say);
+    let says = exact.iter().chain(&folded).map(|listed| &listed.say);
     Ok(Image {
         fingerprint,
         symbols: symbol_table(says)?,

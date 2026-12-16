@@ -1,6 +1,7 @@
 //! The American English language pack for eDeng.
 //!
-//! The pack holds the sound set only. It reads no words yet.
+//! The pack reads common spelling patterns and puts primary stress on the first
+//! vowel that is not reduced. It has no exception lists, so many words are read wrong.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

@@ -2,13 +2,18 @@ use toml::Spanned;
 
 use super::Checker;
 use crate::boundary::VOWEL_CLASS;
-use crate::load::format::{BoundaryName, Manifest, Pass};
+use crate::load::format::{BoundaryName, Manifest, Pass, Strategy};
 use crate::LoadError;
 
 impl Checker<'_, '_> {
     /// A letters pass takes none of the keys of a stress pass.
     pub(super) fn letters_keys(&self, pass: &Pass) -> Result<(), LoadError> {
-        let lists = [&pass.unstressed, &pass.unless_final, &pass.initial];
+        let lists = [
+            &pass.unstressed,
+            &pass.unless_final,
+            &pass.initial,
+            &pass.reduced,
+        ];
         let at = [
             pass.strategy.as_ref().map(|v| v.span().start),
             pass.boundary.as_ref().map(|v| v.span().start),
@@ -25,14 +30,59 @@ impl Checker<'_, '_> {
         if let Some(rule) = pass.rules.first() {
             return Err(self.source.reject(rule, "a stress pass has no rules"));
         }
-        if pass.strategy.is_none() {
+        let Some(strategy) = &pass.strategy else {
             return Err(self
                 .source
                 .reject(&pass.kind, "a stress pass needs `strategy`"));
+        };
+        match strategy.get_ref() {
+            Strategy::SuffixFinal => self.suffix_final(manifest, pass)?,
+            Strategy::FirstFull => self.first_full(manifest, pass)?,
+        }
+        self.stress_examples(pass)
+    }
+
+    fn suffix_final(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
+        if let Some(reduced) = &pass.reduced {
+            let message = "`suffix-final` takes no `reduced`";
+            return Err(self.source.reject(reduced, message));
         }
         self.stress_boundary(manifest, pass)?;
-        self.stress_words(pass)?;
-        self.stress_examples(pass)
+        self.stress_words(pass)
+    }
+
+    fn first_full(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
+        if let Some(at) = suffix_final_key(pass) {
+            let message = "`first-full` takes no `boundary`, `plural` or word list";
+            return Err(self.source.error(at, message));
+        }
+        self.reduced_vowels(manifest, pass)
+    }
+
+    fn reduced_vowels(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
+        let Some(reduced) = &pass.reduced else {
+            let message = "a `first-full` pass needs `reduced`";
+            return Err(self.source.reject(&pass.kind, message));
+        };
+        if reduced.get_ref().is_empty() {
+            return Err(self.source.reject(reduced, "`reduced` is empty"));
+        }
+        let mut listed = reduced.get_ref().iter();
+        listed.try_for_each(|sound| self.inventory_vowel(manifest, sound))
+    }
+
+    fn inventory_vowel(
+        &self,
+        manifest: &Manifest,
+        sound: &Spanned<String>,
+    ) -> Result<(), LoadError> {
+        let text = sound.get_ref();
+        let mut vowels = manifest.inventory.vowels.iter();
+        if vowels.any(|vowel| vowel.get_ref() == text) {
+            return Ok(());
+        }
+        let message = format!("`{text}` in `reduced` is not a vowel of the inventory");
+        Err(self.source.reject(sound, message))
     }
 
     fn stress_boundary(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
@@ -82,6 +132,16 @@ impl Checker<'_, '_> {
             self.ipa(&example.get_ref().out)
         })
     }
+}
+
+fn suffix_final_key(pass: &Pass) -> Option<usize> {
+    let lists = [&pass.unstressed, &pass.unless_final, &pass.initial];
+    let at = [
+        pass.boundary.as_ref().map(|v| v.span().start),
+        pass.plural.as_ref().map(|v| v.span().start),
+        lists.into_iter().flatten().map(|v| v.span().start).next(),
+    ];
+    at.into_iter().flatten().next()
 }
 
 /// Whether the manifest has the boundary section of `name`, and its name.

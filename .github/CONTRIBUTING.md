@@ -87,7 +87,16 @@ Each rule needs `examples`, pairs of a word and the output of the pass for it. A
 
 ## Stress pass
 
-A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels of each word:
+A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels of each word. Its `strategy` is `first-full` or `suffix-final`.
+
+`first-full` puts primary stress on the first vowel that is not in `reduced`, or on the first vowel when all are. Each sound in `reduced` must be a vowel of the inventory. It takes no `boundary`, `plural` or word list, and each example has `rule = "default"`:
+
+    [[pass]]
+    type = "stress"
+    strategy = "first-full"
+    reduced = ["..."]
+
+`suffix-final` stresses the end of the stem, with word lists for the exceptions:
 
     [[pass]]
     type = "stress"

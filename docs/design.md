@@ -200,6 +200,14 @@ Version 1 has 24 consonants and 17 vowels, written in IPA. They are the sounds o
 - Alternative, one sound for each of the 39 CMUdict phonemes: not taken, because it has no `ə`, the most common English vowel.
 - Alternative, finer sounds such as the flap: not taken, because CMUdict does not mark them and rules would have to guess them.
 
+### American English letters and stress
+
+The letter rules are written by hand from common spelling patterns. They reduce unstressed vowels to `ə` or `ɚ` where the spelling shows it, such as a final `er` or `le`. The `first-full` strategy then puts primary stress on the first vowel that is not reduced.
+
+- Alternative, the NRL letter-to-sound rules: not taken here. They are a larger public rule set, but they write other sounds and no stress.
+- Alternative, stress from suffixes and syllable weight: not taken, because the golden words do not need it and no accuracy number can guide it yet.
+- Limit: a word with an unstressed first vowel that its spelling does not show, such as `hotel`, gets the wrong stress. Irregular words need an exception list, which the pack does not have yet.
+
 ## 10. Data format
 
 One TOML file per language, plus compiled lists for large word data.

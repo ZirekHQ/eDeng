@@ -567,6 +567,16 @@
             "null"
           ]
         },
+        "reduced": {
+          "description": "Vowels of the inventory that take primary stress only when every vowel of\nthe word is reduced. Read by `first-full` only.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "rule": {
           "items": {
             "$ref": "#/$defs/Rule"
@@ -742,7 +752,8 @@
     },
     "Strategy": {
       "enum": [
-        "suffix-final"
+        "suffix-final",
+        "first-full"
       ],
       "type": "string"
     },

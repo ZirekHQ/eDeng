@@ -190,6 +190,10 @@ pub(crate) struct Pass {
     /// Stems that are stressed on their first vowel.
     #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
     pub initial: Option<List>,
+    /// Vowels of the inventory that take primary stress only when every vowel of
+    /// the word is reduced. Read by `first-full` only.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
+    pub reduced: Option<List>,
     /// Examples of a stress pass.
     #[serde(default, rename = "example")]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<StressExample>"))]
@@ -209,6 +213,7 @@ pub(crate) enum PassKind {
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Strategy {
     SuffixFinal,
+    FirstFull,
 }
 
 /// A suffix set of `[boundary]`.

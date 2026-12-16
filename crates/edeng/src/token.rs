@@ -138,6 +138,20 @@ impl TokenFormat {
         word.chars().filter(spoken).collect()
     }
 
+    /// The marks that `spoken` removes from a word, as one text each.
+    pub(crate) fn glued_marks(&self) -> impl Iterator<Item = String> + '_ {
+        let sets = [
+            &self.marks.question,
+            &self.marks.exclamation,
+            &self.marks.full_stop,
+            &self.marks.comma,
+            &self.marks.colon,
+        ];
+        sets.into_iter()
+            .flat_map(|set| set.chars())
+            .map(String::from)
+    }
+
     fn reads(&self, run: &str) -> bool {
         fold(run, &self.fold).chars().any(|c| c != '\'')
     }

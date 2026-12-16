@@ -130,6 +130,22 @@ AB	Yekîtiya Ewropayê	a note is optional
 - `say` has at most 128 characters. `/…/` is IPA from the inventory, and each space starts a new part. A `say` that starts with `/` must end with `/`. Anything else is a respelling. A respelling must not contain `/`. Folding must keep each of its letters and digits, and at least one letter.
 - A caller entry is looked up for the whole word, then for each hyphen and camel part. A pack entry is looked up for each part. A caller entry wins.
 - A respelling uses pack entries that hold IPA. It uses no caller entry and no other respelling.
+
+A word may have several readings. Give the header a fourth column, `when`, and list the word once for each reading:
+
+```text
+written	say	note	when
+read	/ɹˈɛd/		prev=has
+read	/ɹˈiːd/
+```
+
+- `when` is empty, or terms joined by commas that must all hold: `prev=<word>`, `next=<word>`, `type=<name>`. A term appears once.
+- `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word.
+- The engine uses the first reading whose condition holds, in file order. A reading without a condition always holds, so it goes last, and a reading after it is an error. A condition is listed once for a word.
+- `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. No tagger supplies word types yet, so a `type` reading is never used.
+- The pieces of a hyphenated or camel-case token use the neighbors of the whole token.
+- A respelling uses only the reading of a word that has no condition. A word whose readings all fail is read by the rules.
+- A caller entry wins over a pack entry for the same token, as before. A condition does not change that order.
 - A part of a respelling with no IPA entry follows the same spelling rules as a word in text, so a letter run may be spelled out.
 
 ### Compiled word lists
@@ -137,6 +153,7 @@ AB	Yekîtiya Ewropayê	a note is optional
 A pack may hold `words.bin` in place of `words.tsv`. The `[[data]]` entry still names `words.tsv`. A pack that holds both files does not load. The engine searches `words.bin` as it is, so a large list loads fast and builds no table of its entries.
 
 - `Phonemizer::compile_lexicon` makes the bytes. It refuses the same sources as `Phonemizer::parse_lexicon`.
+- `words.bin` has a format version, now 2. An engine refuses another version, so compile the list again after an engine upgrade.
 - The bytes load only in an engine with the same fold table and inventory. Compile again after a change to either.
 - A language crate compiles its list in its build script. See `crates/edeng-kmr/build.rs`. Git holds only the TSV file.
 - The engine checks every record when it loads `words.bin`. An invalid record is a load error that names its entry, and a fault of the file as a whole, such as wrong magic bytes, names `words.bin`. The check does not detect every changed byte.
@@ -331,7 +348,7 @@ The workflow needs this setup once. Finish it before the first tag, because GitH
 
 - A GitHub environment named `release`, with required reviewers, limited to tags `v*`.
 - A tag ruleset that restricts the creation of `v*` tags to maintainers.
-- A secret `CARGO_REGISTRY_TOKEN` in that environment. It holds a crates.io token with the scopes `publish-new` and `publish-update`, limited to the crates `edeng*`. Store it only as an environment secret. Every workflow job can read a repository secret.
+- A trusted publisher on crates.io for each of the four crates: repository `ZirekHQ/eDeng`, workflow `release.yaml`, environment `release`. The `publish` job exchanges its GitHub identity for a short-lived token, so no secret is stored. crates.io accepts a trusted publisher only for a crate that exists, so a new crate needs one publish from a maintainer's machine with a token, as in the steps above.
 
 Each packaged crate has a `COPYING` and a `NOTICE` link to the files at the root. A new published crate needs both links and an `include` list in its `Cargo.toml`.
 

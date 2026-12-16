@@ -38,6 +38,7 @@ impl Phonemizer {
         mark.section(table.map().map(|(from, to)| format!("{from}{to}")));
         mark.section(inventory.vowels.iter().cloned());
         mark.section(inventory.consonants.iter().cloned());
+        mark.section(self.format().glued_marks());
         mark.0
     }
 }
@@ -76,6 +77,45 @@ map = { q = "k", x = "k" }
         let first = mark("", "")?;
         assert_eq!(mark(r#"["k", "t"]"#, r#"["t", "k"]"#)?, first);
         assert_eq!(mark(r#""aektxz""#, r#""zxtkea""#)?, first);
+        Ok(())
+    }
+
+    const TOKENS: &str = r#"
+[tokens]
+joiners = "-'"
+comma = ",;"
+colon = ":"
+question = "?"
+exclamation = "!"
+full_stop = "."
+ellipsis = ["..."]
+dashes = "–"
+brackets = "()"
+minus = "−"
+hyphen_minus = "-"
+minus_after = "("
+lowercase_continues = true
+camel_split = true
+"#;
+
+    fn marked(from: &str, to: &str) -> Result<u64, LoadError> {
+        let manifest = format!("{MANIFEST}{}", TOKENS.replace(from, to));
+        Ok(Phonemizer::from_toml_named("language.toml", &manifest)?.fingerprint())
+    }
+
+    #[test]
+    fn a_change_of_a_mark_that_spoken_text_drops_changes_it() -> Result<(), LoadError> {
+        let first = marked("", "")?;
+        for (from, to) in [
+            (r#"comma = ",;""#, r#"comma = ",""#),
+            (r#"colon = ":""#, r#"colon = ":;""#),
+            (r#"question = "?""#, r#"question = "?¿""#),
+            (r#"exclamation = "!""#, r#"exclamation = "!¡""#),
+            (r#"full_stop = ".""#, r#"full_stop = ".。""#),
+        ] {
+            assert_ne!(marked(from, to)?, first, "{to}");
+        }
+        assert_eq!(marked(r#"brackets = "()""#, r#"brackets = "[]""#)?, first);
         Ok(())
     }
 

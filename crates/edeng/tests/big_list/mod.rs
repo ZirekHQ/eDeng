@@ -71,7 +71,9 @@ pub fn compile(source: &str) -> Result<Vec<u8>, Box<dyn Error>> {
     Ok(bytes.map_err(|all| format!("{all:?}"))?)
 }
 
-pub fn load(bytes: &[u8]) -> Result<Phonemizer, LoadError> {
+/// The engine of a compiled list, and the steps its load took.
+pub fn load(bytes: &[u8]) -> Result<(Phonemizer, u64), LoadError> {
     let files = [("language.toml", MANIFEST.as_bytes()), ("words.bin", bytes)];
-    Phonemizer::from_pack(&Pack::new(&files))
+    let (loaded, steps) = Phonemizer::from_pack_step_count(&Pack::new(&files));
+    loaded.map(|engine| (engine, steps))
 }

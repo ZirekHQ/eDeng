@@ -2,8 +2,9 @@
 
 use std::collections::HashMap;
 
-use super::{Image, INDEX_BITS, INDEX_MASK, MAGIC, VERSION};
-use crate::lexicon::Say;
+use super::{Image, INDEX_BITS, INDEX_MASK, KIND, MAGIC, NEXT, PREV, VERSION};
+use crate::lexicon::{Listed, Say};
+use crate::when::When;
 use crate::{Phoneme, Stress};
 
 /// The index of each symbol of the symbol table.
@@ -30,9 +31,9 @@ pub(super) fn encode(image: &Image) -> Vec<u8> {
     let mut records = Vec::new();
     for table in [&image.exact, &image.folded] {
         head.extend(long(table.len()));
-        for (key, say) in table {
+        for listed in table {
             head.extend(long(start + records.len()));
-            record(&mut records, (key, say), &indexes);
+            record(&mut records, listed, &indexes);
         }
     }
     head.extend(records);
@@ -52,9 +53,11 @@ fn header(image: &Image) -> Vec<u8> {
     out
 }
 
-fn record(out: &mut Vec<u8>, (key, say): (&str, &Say), indexes: &Indexes<'_>) {
-    text(out, key);
-    match say {
+fn record(out: &mut Vec<u8>, listed: &Listed, indexes: &Indexes<'_>) {
+    text(out, &listed.key);
+    condition(out, &listed.when);
+    out.extend(long(listed.rank));
+    match &listed.say {
         Say::Respelling(respelling) => {
             out.push(0);
             text(out, respelling);
@@ -68,6 +71,21 @@ fn record(out: &mut Vec<u8>, (key, say): (&str, &Say), indexes: &Indexes<'_>) {
                 out.extend(codes.flat_map(u16::to_le_bytes));
             }
         }
+    }
+}
+
+/// A flag byte, then the text of each condition that the flags name.
+fn condition(out: &mut Vec<u8>, when: &When) {
+    let words = [(PREV, &when.prev), (NEXT, &when.next), (KIND, &when.kind)];
+    out.push(
+        words
+            .iter()
+            .filter(|(_, word)| word.is_some())
+            .map(|(flag, _)| flag)
+            .sum(),
+    );
+    for word in words.iter().filter_map(|(_, word)| word.as_deref()) {
+        text(out, word);
     }
 }
 

@@ -13,7 +13,7 @@ static HEAP: dhat::Alloc = dhat::Alloc;
 fn kept(count: usize) -> Result<(usize, usize, usize), Box<dyn Error>> {
     let bytes = big_list::compile(&big_list::tsv(count))?;
     let before = dhat::HeapStats::get();
-    let engine = big_list::load(&bytes)?;
+    let (engine, _) = big_list::load(&bytes)?;
     let after = dhat::HeapStats::get();
     drop(engine);
     let blocks = after.curr_blocks - before.curr_blocks;

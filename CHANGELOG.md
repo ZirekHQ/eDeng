@@ -6,7 +6,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The cost of looking up a word no longer grows with its readings. A lookup tries the four conditions that can hold, and `words.bin` stores its records of one key sorted by condition, each with its place in the file. A test with 100,000 readings of one word fails when a lookup takes 2,000 more steps than one with 10 (#73).
+- `words.bin` has format version 2, which stores a condition and a rank with each record. An engine refuses a version 1 file with `format version 1 is not supported`. Compile the list again (#46).
+- A compiled word list is refused when the question, exclamation, full stop, comma or colon marks of the language changed since it was compiled, because a stored condition depends on them. Compile the list again (#46).
+- The `publish` job of the `Release` workflow uses trusted publishing instead of the `CARGO_REGISTRY_TOKEN` secret. Add a trusted publisher on crates.io for each crate (`ZirekHQ/eDeng`, `release.yaml`, environment `release`) and delete the secret.
 - The contributor guide lists optional steps for working with AI tools.
+- `parity_sentences.tsv` holds the text inputs of the old crate's inline tests, and `differences.md` lists where each old test runs. Every input gives the old output (#34).
+- A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
+- A release test loads 135,000 respellings with decomposed accents and fails when the load takes 2 steps per compiled byte or more. The measured count is 1.6 (#68).
 
 ### Fixed
 
@@ -19,6 +26,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- A word list may give one word several readings. A header with a fourth column, `written`, `say`, `note`, `when`, lets a row carry a condition: `prev=<word>`, `next=<word>` or `type=<name>`, joined by commas. The engine uses the first reading whose condition holds, so a reading without a condition goes last. A condition may not repeat within a word, in `words.tsv` or in `words.bin`, and the parser checks it in linear time. A `when` column accepts spaces around `=`. `prev` and `next` name the folded written word next to the token in its clause. A `type` is checked for its form, but never holds until a tagger supplies word types. Unread input between two words keeps each from being the neighbor of the other (#46). A list folds the neighbors of a token with its own fold table, so a caller list parsed by one engine matches the same way in another. A `when` word no longer needs to be stable under folding (#46).
 - An Antora documentation component in `docs/` (`antora.yml` and pages under `docs/modules/ROOT/`), and a `notify-docs` workflow that tells the docs site about changes under `docs/` (#51).
 - A currency in `[numbers.currencies]` may have a `minor` word. A sign that touches a number on both sides, with exactly two digits after it, reads both amounts: `5€50` reads as five euro, fifty sent in the Kurmanji pack. Other digit counts keep the rule of #55, and a currency without `minor` is read as before (#62).
 - Compiled word lists: `Phonemizer::compile_lexicon` makes the bytes of `words.bin`, and a pack may hold that file in place of `words.tsv`. The engine searches it in place instead of building a table of its entries (#40).

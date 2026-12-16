@@ -104,6 +104,13 @@ Engine strategies are generic. They are written from a behaviour description, wi
 ## 5. Homographs and the word list
 
 - A word entry holds one or more readings. A reading may carry a condition: word type, or neighboring words.
+- A condition is an optional fourth TSV column, `when`: comma-joined terms `prev=<word>`, `next=<word>` and `type=<name>`, all of which must hold. A word repeats once per reading. The first reading that holds wins, and a reading with no condition goes last.
+  - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and never holds until then.
+  - Alternative, neighbors only: rejected, because adding `type` later would change the format and the compiled bytes again.
+  - Alternative, a separate conditions file: rejected, because a homograph's readings then live in two places.
+  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of a lookup does not grow with the readings of its word (#73). A word lists each condition once, and only four conditions can hold at a token: none, the previous word, the next word, or both. The lookup finds each of the four by key and takes the one that comes first in the file. With a tagger the count grows to eight.
+  - Alternative, index the readings by their first term: rejected, because a hostile list can give 100,000 readings the same first term.
+  - A respelling uses only unconditioned readings. `words.bin` stores the condition and the place in the file (the rank) of each record, format version 2. The records of one key sort by condition, so the lookup searches them in place. The ranks of a key number its readings from 0, and the reading without a condition has the last rank.
 - A reading is IPA, or a respelling in the language's own letters.
 - Sources, highest priority first: text note on the span, caller word list, pack word list.
 - An entry with a capital letter matches only that spelling.
@@ -188,12 +195,12 @@ One TOML file per language, plus compiled lists for large word data.
 - Every rule carries at least one example. An example tests the output of its own pass, and passes only if the rule fired. Word examples test the whole chain.
 - The exact TOML sections and the rule trace are designed in step 2 of the order of work. The design must express two suffix sets, and a right context that stops at the stem while the left context reads the whole word.
 
-A compiled word list, `words.bin`, holds in this order: magic bytes and a format version, a fingerprint of the fold table and the inventory, a table of IPA symbols (strictly rising, each used by at least one entry), and two tables of records sorted by key (exact spelling and folded spelling).
+A compiled word list, `words.bin`, holds in this order: magic bytes and a format version, a fingerprint of the fold table, the inventory and the marks that the spoken form of a word drops (question, exclamation, full stop, comma and colon), a table of IPA symbols (strictly rising, each used by at least one entry), and two tables of records sorted by key (exact spelling and folded spelling).
 
 - The engine checks every record when the pack loads, and then finds a word by binary search.
 - The engine copies the bytes once, so that `Phonemizer` needs no lifetime. A list embedded with `include_bytes!` is then in memory twice, also on `wasm32`. An English list would cost about 7 MB this way.
-- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and under 50 ms to load in a release build.
-- The respelling check reads a non-ASCII `say` letter by letter when every letter is stable: it has combining class 0, passes the NFC quick check, and lowercases to one letter that is stable too. The loader caches that answer per letter, so composed text is never copied into a buffer. A `say` with an unstable letter (a combining mark, a Hangul jamo, a letter that lowercases to two) or a letter that folding drops goes to the buffered check, which lowercases and composes the text. A large list of such rows still loads more slowly than 50 ms.
+- A large list meets these limits for 135,000 entries: under 10 MB compiled and as TSV, and a load of under 2 steps per compiled byte (`MAX_STEPS_PER_BYTE` in `compiled_limits.rs`). The step count is the same on every machine, so the test does not depend on the speed of a runner.
+- The respelling check reads a non-ASCII `say` letter by letter when every letter is stable: it has combining class 0, passes the NFC quick check, and lowercases to one letter that is stable too. The loader caches that answer per letter, so composed text is never copied into a buffer. A `say` with an unstable letter (a combining mark, a Hangul jamo, a letter that lowercases to two) or a letter that folding drops goes to the buffered check, which lowercases and composes the text. A large list of such rows takes more steps to load than one of stable rows. A list of 135,000 rows whose `say` ends in a decomposed accent (`E` and U+0302) takes about 1.6 steps per compiled byte, and a test fails when a load takes 2 or more.
   - Alternative: check NFC once per `say` with the quick check and skip the buffer on `Yes`. Rejected: the lowercase of a composed text can be not composed, so a second check and a second pass remain. That path is the one measured at 46 ms or more.
   - Alternative: require NFC in the source file and reject other rows. Rejected: it changes what a word list may hold, and the fold stage already normalises.
   - Result: the capitalised accented list of 135,000 rows loads in about 26 ms.

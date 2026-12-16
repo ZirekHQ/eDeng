@@ -12,6 +12,7 @@ use crate::part;
 use crate::spoken::{readings, speaks};
 use crate::token::{strays, Token, TokenFormat, TokenKind};
 use crate::visible::is_invisible;
+use crate::when::Around;
 use crate::{Break, Clause, Note, Part, Phonemizer, ReadAs, Sentence, Span, Word};
 
 /// The input of one stretch of text that was not used.
@@ -71,15 +72,22 @@ struct Written<'t> {
     span: Span,
     ends_clause: bool,
     acronyms: bool,
+    around: Around<'t>,
 }
 
 impl<'t> Written<'t> {
-    fn new(text: &'t str, span: Span, ends_clause: bool, acronyms: bool) -> Self {
+    fn new(
+        text: &'t str,
+        span: Span,
+        (ends_clause, acronyms): (bool, bool),
+        around: Around<'t>,
+    ) -> Self {
         Self {
             text,
             span,
             ends_clause,
             acronyms,
+            around,
         }
     }
 }
@@ -102,6 +110,8 @@ struct Builder<'e> {
     covered: Vec<String>,
     /// Whether unread input follows the last word of the clause.
     unread_last: bool,
+    /// The held-word counts at which unread input stood in the open clause.
+    gaps: Vec<usize>,
     unused: Unused,
     pieces: Vec<Piece>,
 }
@@ -121,7 +131,7 @@ fn noted(engine: &Phonemizer, token: Written<'_>, note: Option<&Note>) -> Word {
 fn numbered(engine: &Phonemizer, text: &str, span: Span, ends_clause: bool) -> Word {
     let camel_split = engine.format().camel_split;
     let clause_final = ends_clause && part::is_single(text, camel_split);
-    let sounds = |piece: &str| engine.pack_sounds(piece, clause_final);
+    let sounds = |piece: &str| engine.pack_sounds(piece, clause_final, &Around::default());
     part::word(text, span, camel_split, sounds)
 }
 
@@ -137,10 +147,11 @@ fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Word {
     let camel_split = engine.format().camel_split;
     let clause_final = token.ends_clause && part::is_single(text, camel_split);
     let acronym = || token.acronyms.then(|| engine.acronym(text)).flatten();
-    if let Some(parts) = engine.listed(text, clause_final).or_else(acronym) {
+    let listed = engine.listed(text, clause_final, &token.around);
+    if let Some(parts) = listed.or_else(acronym) {
         return part::of(span, parts);
     }
-    let sounds = |piece: &str| engine.sounds(piece, clause_final);
+    let sounds = |piece: &str| engine.sounds(piece, clause_final, &token.around);
     part::word(text, span, camel_split, sounds)
 }
 
@@ -285,6 +296,7 @@ impl<'e> Builder<'e> {
             clause: Vec::new(),
             covered: Vec::new(),
             unread_last: false,
+            gaps: Vec::new(),
             unused: Unused::default(),
             pieces: Vec::new(),
         }
@@ -426,6 +438,7 @@ impl<'e> Builder<'e> {
         match token.kind {
             TokenKind::Unread => {
                 self.unread_last = true;
+                self.gaps.push(self.clause.len());
                 self.unused.skipped.push(span);
             }
             TokenKind::Boundary(brk) => self.boundary(brk, span.start),
@@ -453,10 +466,36 @@ impl<'e> Builder<'e> {
         let acronyms = self.allows_acronyms(&clause);
         let ends = !mem::take(&mut self.unread_last);
         let last = clause.len().saturating_sub(1);
+        let folded = Self::spoken_words(&clause);
+        let gaps = mem::take(&mut self.gaps);
+        let mut blocked = vec![false; clause.len() + 1];
+        for gap in gaps {
+            if let Some(slot) = blocked.get_mut(gap) {
+                *slot = true;
+            }
+        }
+        let neighbor = |at: Option<usize>, gap: usize| {
+            let open = !blocked.get(gap).copied().unwrap_or(false);
+            at.filter(|_| open)
+                .and_then(|at| folded.get(at)?.as_deref())
+        };
         for (at, (held, span)) in clause.into_iter().enumerate() {
-            let word = self.word(held, span, ends && at == last, acronyms);
+            let around = Around {
+                prev: neighbor(at.checked_sub(1), at),
+                next: neighbor(at.checked_add(1), at + 1),
+            };
+            let word = self.word(held, span, (ends && at == last, acronyms), around);
             self.words.push(word);
         }
+    }
+
+    /// The spoken written word of each held word, if it is one, not folded.
+    fn spoken_words(clause: &[(Held<'_>, Span)]) -> Vec<Option<String>> {
+        let written = |held: &Held<'_>| match held {
+            Held::Written(text, _) => Some(text.to_string()),
+            Held::Number(..) | Held::Sounds(..) | Held::Said(_) => None,
+        };
+        clause.iter().map(|(held, _)| written(held)).collect()
     }
 
     /// Replaced words count as written text of their clause.
@@ -470,7 +509,13 @@ impl<'e> Builder<'e> {
         self.engine.allows_acronyms(&words)
     }
 
-    fn word(&self, held: Held<'_>, span: Span, ends_clause: bool, acronyms: bool) -> Word {
+    fn word(
+        &self,
+        held: Held<'_>,
+        span: Span,
+        (ends_clause, acronyms): (bool, bool),
+        around: Around<'_>,
+    ) -> Word {
         match held {
             Held::Said(say) => part::of(span, self.engine.say(&say, ends_clause)),
             Held::Sounds(parts, note) => flagged(part::of(span, parts), note),
@@ -478,7 +523,7 @@ impl<'e> Builder<'e> {
                 flagged(numbered(self.engine, &text, span, ends_clause), note)
             }
             Held::Written(text, note) => {
-                let token = Written::new(&text, span, ends_clause, acronyms);
+                let token = Written::new(&text, span, (ends_clause, acronyms), around);
                 noted(self.engine, token, note)
             }
         }

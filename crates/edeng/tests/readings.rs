@@ -74,6 +74,16 @@ fn the_reading_without_a_condition_is_the_default() -> Result<(), Box<dyn Error>
 }
 
 #[test]
+fn unread_input_between_two_words_separates_them() -> Result<(), Box<dyn Error>> {
+    for engine in both(HOMOGRAPH)? {
+        assert_eq!(say(&engine, "ka سلاو ta"), "ka ae.");
+        assert_eq!(say(&engine, "ta سلاو ka"), "ae ka.");
+        assert_eq!(say(&engine, "ka ta"), "ka te.");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_neighbor_is_a_word_of_the_same_clause() -> Result<(), Box<dyn Error>> {
     for engine in both(HOMOGRAPH)? {
         assert_eq!(say(&engine, "ka, ta"), say(&engine, "ka, ae"));

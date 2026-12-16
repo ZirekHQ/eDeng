@@ -111,6 +111,8 @@ struct Builder<'e> {
     covered: Vec<String>,
     /// Whether unread input follows the last word of the clause.
     unread_last: bool,
+    /// The held-word counts at which unread input stood in the open clause.
+    gaps: Vec<usize>,
     unused: Unused,
     pieces: Vec<Piece>,
 }
@@ -295,6 +297,7 @@ impl<'e> Builder<'e> {
             clause: Vec::new(),
             covered: Vec::new(),
             unread_last: false,
+            gaps: Vec::new(),
             unused: Unused::default(),
             pieces: Vec::new(),
         }
@@ -436,6 +439,7 @@ impl<'e> Builder<'e> {
         match token.kind {
             TokenKind::Unread => {
                 self.unread_last = true;
+                self.gaps.push(self.clause.len());
                 self.unused.skipped.push(span);
             }
             TokenKind::Boundary(brk) => self.boundary(brk, span.start),
@@ -464,11 +468,16 @@ impl<'e> Builder<'e> {
         let ends = !mem::take(&mut self.unread_last);
         let last = clause.len().saturating_sub(1);
         let folded = self.folded_words(&clause);
-        let neighbor = |at: Option<usize>| at.and_then(|at| folded.get(at)?.as_deref());
+        let gaps = mem::take(&mut self.gaps);
+        let neighbor = |at: Option<usize>, gap: usize| {
+            let open = !gaps.contains(&gap);
+            at.filter(|_| open)
+                .and_then(|at| folded.get(at)?.as_deref())
+        };
         for (at, (held, span)) in clause.into_iter().enumerate() {
             let around = Around {
-                prev: neighbor(at.checked_sub(1)),
-                next: neighbor(at.checked_add(1)),
+                prev: neighbor(at.checked_sub(1), at),
+                next: neighbor(at.checked_add(1), at + 1),
             };
             let word = self.word(held, span, (ends && at == last, acronyms), around);
             self.words.push(word);

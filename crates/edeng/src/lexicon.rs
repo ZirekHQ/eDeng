@@ -325,7 +325,7 @@ fn condition(column: &str, reader: &Reader<'_>) -> Result<When, String> {
     let word = |text: &str| {
         let checked = check_written(text, reader.format);
         checked.map_err(|why| why.replace("`written`", "a word of `when`"))?;
-        Ok(fold(text, table))
+        Ok(fold(&reader.format.spoken(text), table))
     };
     let when = When::parse(column, word)?;
     when.fault(table).map_or(Ok(when), Err)

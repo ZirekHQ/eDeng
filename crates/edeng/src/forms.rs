@@ -7,8 +7,11 @@ use std::str::FromStr;
 use edeng_normalize::{Agreement, Digits, NumberData, Value};
 use unicode_normalization::UnicodeNormalization;
 
-/// Most digits of an ordinal.
+/// Most digits of an ordinal in a pack without English numbers.
 const ORDINAL_DIGITS: usize = 9;
+
+/// Most digits of an ordinal that the English reading says in words.
+const ENGLISH_ORDINAL_DIGITS: usize = 12;
 
 /// The time or date at `at`, and its bytes.
 pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value, usize)> {
@@ -34,12 +37,17 @@ pub(crate) fn ordinal<'a>(
     let written = rest.get(..word(rest))?;
     let mut suffixes = data.ordinals.iter();
     let suffix = suffixes.find(|suffix| suffix.nfc().eq(written.nfc()))?;
-    let value = ordinal_value(digits, suffix)?;
+    let value = ordinal_value(digits, suffix, most_ordinal_digits(data))?;
     Some((value, written, text.len() - rest.len() + written.len()))
 }
 
-fn ordinal_value(digits: &str, suffix: &str) -> Option<Value> {
-    let short = digits.len() <= ORDINAL_DIGITS && !suffix.is_empty();
+fn most_ordinal_digits(data: &NumberData) -> usize {
+    let english = data.english.as_ref();
+    english.map_or(ORDINAL_DIGITS, |_| ENGLISH_ORDINAL_DIGITS)
+}
+
+fn ordinal_value(digits: &str, suffix: &str, most: usize) -> Option<Value> {
+    let short = digits.len() <= most && !suffix.is_empty();
     let value = Digits::new(digits).filter(|_| short)?;
     Some(Value::ordinal(value, suffix, Agreement::default()))
 }

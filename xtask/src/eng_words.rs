@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::error::Error;
 use std::fs;
 use std::io::{self, Write};
+use std::path::Path;
 
 use edeng::{LexiconError, Phonemizer};
 
@@ -40,10 +41,17 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let cmudict = fs::read_to_string(source)?;
     let converted = convert(&engine, SYMBOLS, &cmudict, &current)?;
-    fs::write(path, converted.list)?;
+    replace(&path, &converted.list)?;
     let dropped = converted.dropped;
     writeln!(io::stdout(), "{dropped} words left out")?;
     Ok(())
+}
+
+/// Replaces the file at `path`, which keeps its old text if the write fails.
+fn replace(path: &Path, text: &str) -> io::Result<()> {
+    let new = path.with_extension("tsv.new");
+    fs::write(&new, text)?;
+    fs::rename(&new, path)
 }
 
 /// The list of the unnumbered entry of each word of `cmudict`, with the noted
@@ -175,6 +183,20 @@ mod tests {
             matches!(&message, Err(why) if why.starts_with("`key`: ")),
             "{message:?}"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_write_that_cannot_finish_keeps_the_old_list() -> Result<(), Box<dyn Error>> {
+        let dir = std::env::temp_dir().join(format!("eng-words-{}", std::process::id()));
+        fs::create_dir_all(dir.join("words.tsv.new"))?;
+        let list = dir.join("words.tsv");
+        fs::write(&list, "old")?;
+        let written = replace(&list, "new");
+        let kept = fs::read_to_string(&list)?;
+        fs::remove_dir_all(&dir)?;
+        assert!(written.is_err());
+        assert_eq!(kept, "old");
         Ok(())
     }
 

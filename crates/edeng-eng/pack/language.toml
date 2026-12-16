@@ -100,6 +100,29 @@ match = "'"
 sounds = ""
 examples = [["it's", "ɪts"]]
 
+# The long vowel of "don't" and "won't".
+[[pass.rule]]
+match = "o"
+right = [["n"], ["'"], ["t"]]
+sounds = "oʊ"
+examples = [["don't", "doʊnt"], ["won't", "woʊnt"]]
+
+# A silent "e" after "f", "k", "p" or "t" leaves the "s" of "'s" voiceless.
+[[pass.rule]]
+match = "'s"
+left = [["f", "k", "p", "t"], "e"]
+right = ["$"]
+sounds = "s"
+examples = [["kate's", "kætɛs"]]
+
+# After a vowel letter, the "s" of "'s" is voiced.
+[[pass.rule]]
+match = "'s"
+left = ["@W"]
+right = ["$"]
+sounds = "z"
+examples = [["he's", "hiz"]]
+
 [[pass.rule]]
 match = "wh"
 sounds = "w"

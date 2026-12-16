@@ -320,6 +320,16 @@ fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn an_ordinal_of_a_billion_or_more_is_read_as_one() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1000000000th", "one billionth"),
+        ("2000000001st", "two billion first"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_of_a_sum_keeps_its_magnitude() -> Result<(), Box<dyn Error>> {
     let pairs = [("$5-10 million", "five to ten million dollars")];
     assert_eq!(differences(&pairs)?, "");

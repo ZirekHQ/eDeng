@@ -351,6 +351,19 @@ fn a_negative_sum_of_cents_keeps_its_sign() -> Outcome {
 }
 
 #[test]
+fn an_ordinal_too_long_for_words_ends_in_an_ordinal() -> Outcome {
+    let mut data = english();
+    if let Some(words) = data.english.as_mut() {
+        words.ordinal_units = numbered("o", 0..=19);
+    }
+    let value = Value::ordinal(digits("1000000000000")?, "th", Agreement::default());
+    let pieces = speak(&value, &data);
+    let said = pieces.iter().map(short).collect::<Vec<_>>().join(" ");
+    assert_eq!(said, "u1 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 o0");
+    Ok(())
+}
+
+#[test]
 fn a_year_or_fraction_too_long_for_words_is_read_as_digits() -> Outcome {
     let long = "1000000000000";
     let spelled = "u1 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0";

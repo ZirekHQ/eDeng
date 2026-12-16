@@ -79,9 +79,6 @@ impl Phonemizer {
     }
 
     fn trace_piece(&self, piece: &str) -> Vec<TraceStep> {
-        let Some(pass) = self.letters() else {
-            return Vec::new();
-        };
         let word = fold(piece, self.format().fold_table());
         let mut reading = self.read_folded(word);
         let last = reading
@@ -89,7 +86,8 @@ impl Phonemizer {
             .and_then(|found| Some((found, reading.applied.pop()?)));
         let word = &reading.word;
         let letters = reading.applied.into_iter();
-        let mut steps: Vec<_> = letters.map(|one| pass.origin.step(word, one)).collect();
+        let step = |one| Some(self.letters()?.origin.step(word, one));
+        let mut steps: Vec<_> = letters.filter_map(step).collect();
         if let Some(((set, suffix), applied)) = last {
             steps.push(set.step(suffix, word, applied));
         }
@@ -138,6 +136,34 @@ examples = [["ha", "a"]]
         let lines = PACK.lines().zip(1..);
         let mut headers = lines.filter(|(line, _)| *line == "[[pass.rule]]");
         headers.nth(rule).map(|(_, number)| number)
+    }
+
+    const SUFFIX_ONLY: &str = r#"
+schema = 1
+min_engine = "0.1.0"
+language = "toy"
+inventory_version = 1
+licence = "GPL-3.0-or-later"
+source = "test"
+
+[inventory]
+vowels = ["a"]
+consonants = ["t"]
+
+[[suffix]]
+spelling = "s"
+min_stem = 1
+forms = [{ sounds = "t" }]
+examples = [["as", "t"]]
+"#;
+
+    #[test]
+    fn a_pack_with_no_letters_pass_traces_its_suffix() -> Result<(), Box<dyn Error>> {
+        let engine = Phonemizer::from_toml_named("toy.toml", SUFFIX_ONLY)?;
+        let steps = engine.trace("as");
+        let found = steps.iter().map(|s| (&*s.input, &*s.output));
+        assert_eq!(found.collect::<Vec<_>>(), [("s", "t")]);
+        Ok(())
     }
 
     #[test]

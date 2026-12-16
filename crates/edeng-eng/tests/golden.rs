@@ -25,11 +25,16 @@ fn a_stem_that_ends_in_i_keeps_it_before_ing() -> Result<(), Box<dyn Error>> {
 #[test]
 fn every_golden_word_matches() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
-    let rows = GOLDEN.lines().skip(1);
+    let lines: Vec<&str> = GOLDEN.lines().skip(1).collect();
+    let cells = |row: &'static str| {
+        let mut cells = row.split('\t');
+        Some((cells.next()?, cells.next()?))
+    };
+    let rows: Vec<_> = lines.iter().copied().filter_map(cells).collect();
+    assert!(!rows.is_empty() && rows.len() == lines.len());
     let differs: Vec<String> = rows
-        .filter_map(|row| {
-            let mut cells = row.split('\t');
-            let (word, want) = (cells.next()?, cells.next()?);
+        .into_iter()
+        .filter_map(|(word, want)| {
             let got = read(&engine, word);
             (got != want).then(|| format!("{word}: got {got} want {want}"))
         })
@@ -39,10 +44,24 @@ fn every_golden_word_matches() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn an_s_after_a_silent_e_stays_voiceless() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let words = ["kate's", "wife's", "state's", "hope's", "jake's"];
+    let voiced: Vec<String> = words
+        .iter()
+        .map(|word| read(&engine, word))
+        .filter(|said| !said.ends_with('s'))
+        .collect();
+    assert_eq!(voiced, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
 fn regular_spellings_outside_the_golden_list_are_read() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let words = [
-        ("don't", "dˈɑnt"),
+        ("don't", "dˈoʊnt"),
+        ("won’t", "wˈoʊnt"),
         ("it’s", "ˈɪts"),
         ("she", "ʃˈi"),
         ("we", "wˈi"),
@@ -61,7 +80,7 @@ fn regular_spellings_outside_the_golden_list_are_read() -> Result<(), Box<dyn Er
         ("title", "tˈaɪtəl"),
         ("noble", "nˈoʊbəl"),
         ("pew", "pjˈu"),
-        ("he's", "hˈis"),
+        ("he's", "hˈiz"),
         ("she'll", "ʃˈil"),
         ("fringe", "fɹˈɪndʒ"),
     ];

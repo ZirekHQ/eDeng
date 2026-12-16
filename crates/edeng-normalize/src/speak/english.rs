@@ -159,12 +159,16 @@ impl Say<'_> {
     fn ordinal_of(&self, digits: &Digits) -> Vec<String> {
         let number = digits.as_str().parse().ok();
         let number = number.filter(|_| digits.as_str().len() < TOO_LONG);
-        number.map_or_else(Vec::new, |number| self.ordinal(number))
+        let said = number.map_or_else(|| self.digits(digits), |number| self.cardinal(number));
+        self.last_as_ordinal(said)
     }
 
     /// The cardinal with its last word made an ordinal.
     fn ordinal(&self, number: u64) -> Vec<String> {
-        let mut out = self.cardinal(number);
+        self.last_as_ordinal(self.cardinal(number))
+    }
+
+    fn last_as_ordinal(&self, mut out: Vec<String>) -> Vec<String> {
         if let Some(last) = out.last_mut() {
             *last = self.ordinal_word(last);
         }

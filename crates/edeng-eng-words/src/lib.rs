@@ -2,8 +2,7 @@
 //!
 //! The pack of `edeng-eng` with the word sounds of CMUdict. A listed word says
 //! the sound of its row: the CMUdict pronunciation, or a correction by hand.
-//! Any other word is read by the letter rules. A word with a capital after a
-//! small letter, such as `YouTube`, is split there and each half is looked up.
+//! Any other word is read by the letter rules.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

@@ -141,14 +141,15 @@ fn flag(word: &mut Word, note: Option<&Note>) {
 }
 
 /// The word of a token: from the caller's list, else as an acronym if its
-/// clause allows them, else part by part.
+/// clause allows them, else from the pack's list, else part by part.
 fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Word {
     let (text, span) = (token.text, token.span);
     let camel_split = engine.format().camel_split;
     let clause_final = token.ends_clause && part::is_single(text, camel_split);
     let acronym = || token.acronyms.then(|| engine.acronym(text)).flatten();
     let listed = engine.listed(text, clause_final, &token.around);
-    if let Some(parts) = listed.or_else(acronym) {
+    let pack_listed = || engine.pack_listed(text, clause_final, &token.around);
+    if let Some(parts) = listed.or_else(acronym).or_else(pack_listed) {
         return part::of(span, parts);
     }
     let sounds = |piece: &str| engine.sounds(piece, clause_final, &token.around);

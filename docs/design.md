@@ -73,7 +73,7 @@ One repository, one package per part.
 
 1. Split text into tokens. Apply the caller's text notes.
 2. Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
-3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not.
+3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not. Then look up the whole token in the pack's list, unless the caller's list names one of its parts.
 4. Split camel case into words and hyphenated words into parts.
 5. Fold letters in each part: lowercase, NFC, per-language folding. Accents are stripped only outside the alphabet.
 6. Look up each part in the caller's list, then in the pack's list.
@@ -82,7 +82,7 @@ One repository, one package per part.
 9. Run the language's passes.
 10. Build sentences, clauses and words.
 
-Steps 3 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. One part is new: the caller's list also applies to parts. The engine owns the steps. The language pack owns their content.
+Steps 3 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. Two parts are new: the caller's list also applies to parts, and the pack's list applies to the whole token. Without the second, a listed word written with inner capitals, such as `YouTube`, is split and misses its entry (#74). A caller entry for a part still wins. The engine owns the steps. The language pack owns their content.
 
 ### Passes
 
@@ -284,9 +284,6 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 ### English word list
 
 `edeng-eng-words` is the English pack with a word list. Its build script joins the manifest of `edeng-eng` with `list/data.toml` and compiles `list/words.tsv`. The list holds the first CMUdict pronunciation of each word. It leaves out words that a word list cannot hold, such as words with a hyphen, a full stop, or an apostrophe at the start or the end. `cargo xtask eng-words` writes it and keeps every row with a note, which is a correction by hand.
-
-A listed word written with a capital after a small letter, such as `YouTube`, does not reach its row. The engine splits it before it looks in the pack's list (§4).
-
 - Alternative, commit the CMUdict file and convert it in the build script: not taken, because a correction would need a second file and every build would run the conversion.
 - Alternative, the list inside `edeng-eng`: not taken, because every app would carry a large list.
 

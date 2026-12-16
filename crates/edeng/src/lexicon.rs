@@ -470,6 +470,24 @@ impl Phonemizer {
         Some(self.say(say, clause_final))
     }
 
+    /// The parts of a whole token that the pack lists. None for a token with a
+    /// hyphen, which would match the entry written without it, or one with a
+    /// camel piece that the caller lists.
+    pub(crate) fn pack_listed(
+        &self,
+        token: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Part>> {
+        let pieces = part::parts(token, self.format().camel_split);
+        let mut pieces = pieces.into_iter().flatten();
+        if token.contains('-') || pieces.any(|piece| self.caller.lookup(piece, around).is_some()) {
+            return None;
+        }
+        let say = self.words.lookup(token, around)?;
+        Some(self.say(&say, clause_final))
+    }
+
     /// The parts of one hyphen piece of a word.
     pub(crate) fn sounds(&self, piece: &str, clause_final: bool, around: &Around<'_>) -> Vec<Part> {
         match self.caller.lookup(piece, around) {

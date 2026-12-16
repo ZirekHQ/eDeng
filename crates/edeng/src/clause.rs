@@ -468,8 +468,14 @@ impl<'e> Builder<'e> {
         let last = clause.len().saturating_sub(1);
         let folded = Self::spoken_words(&clause);
         let gaps = mem::take(&mut self.gaps);
+        let mut blocked = vec![false; clause.len() + 1];
+        for gap in gaps {
+            if let Some(slot) = blocked.get_mut(gap) {
+                *slot = true;
+            }
+        }
         let neighbor = |at: Option<usize>, gap: usize| {
-            let open = !gaps.contains(&gap);
+            let open = !blocked.get(gap).copied().unwrap_or(false);
             at.filter(|_| open)
                 .and_then(|at| folded.get(at)?.as_deref())
         };

@@ -20,6 +20,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A word that no list has, but whose stem is listed once a suffix is removed and the stem repaired, now says the stem entry and the sound of the ending. A listed word still wins over a listed stem (#75).
 - A held-out list may add a `source` column, which no row may leave empty (#41).
 - The `Model` trait and `Phonemizer::with_model`. A model gives a word type to each written word of a clause, so a `type=` condition of a word list can hold. A lookup then tries up to eight conditions instead of four. Without a model, output does not change (#47).
+- A word list may give one word several readings. A header with a fourth column, `written`, `say`, `note`, `when`, lets a row carry a condition: `prev=<word>`, `next=<word>` or `type=<name>`, joined by commas. The engine uses the first reading whose condition holds, so a reading without a condition goes last. A condition may not repeat within a word, in `words.tsv` or in `words.bin`, and the parser checks it in linear time. A `when` column accepts spaces around `=`. `prev` and `next` name the folded written word next to the token in its clause. A `type` is checked for its form, but never holds until a tagger supplies word types. Unread input between two words keeps each from being the neighbor of the other (#46). A list folds the neighbors of a token with its own fold table, so a caller list parsed by one engine matches the same way in another. A `when` word no longer needs to be stable under folding (#46).
 
 ### Changed
 
@@ -27,7 +28,6 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `words.bin` has format version 2, which stores a condition and a rank with each record. An engine refuses a version 1 file with `format version 1 is not supported`. Compile the list again (#46).
 - A compiled word list is refused when the question, exclamation, full stop, comma or colon marks of the language changed since it was compiled, because a stored condition depends on them. Compile the list again (#46).
 - The `publish` job of the `Release` workflow uses trusted publishing instead of the `CARGO_REGISTRY_TOKEN` secret. Add a trusted publisher on crates.io for each crate (`ZirekHQ/eDeng`, `release.yaml`, environment `release`) and delete the secret.
-- The contributor guide lists optional steps for working with AI tools.
 - `parity_sentences.tsv` holds the text inputs of the old crate's inline tests, and `differences.md` lists where each old test runs. Every input gives the old output (#34).
 - A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
 - A release test loads 135,000 respellings with decomposed accents and fails when the load takes 2 steps per compiled byte or more. The measured count is 1.6 (#68).
@@ -38,16 +38,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A year range that ends in `00` of the next century, such as `1999-00`, is read as years. `$1/2 million` reads as "one half million dollars", and `01/2 km` keeps its unit singular (#49).
 - A build of `edeng-eng-words` names the file and line of a fault in the manifest. `cargo xtask eng-words` fails instead of sharing its staging file with another run. It also keeps the old list when a new row repeats an unconditional reading of `homographs.tsv`, which would fail the build (#49).
 - `Phonemizer::sections` lists the suffix of a part when a caller entry for another part sets the whole-word entry aside. It also lists the suffix of a camel-case word that is read from the entry of its whole stem (#49).
-- The loader accepts a compiled key whose capital composes to a titlecase letter, such as `ᾈ`. `compile_lexicon` wrote such a key and the loader refused it as being in the wrong table (#40).
-- The engine refuses a `words.bin` whose symbol table is not in strictly rising order, or that holds a symbol no entry uses. `compile_lexicon` never writes such a file (#66).
-- A large word list with capitalised respellings loads in under 50 ms, like one in lowercase. A respelling that is not composed (NFC) is still checked more slowly (#65).
-- A large word list of capitalised, accented respellings loads in about 26 ms, where it took 46 ms or more. The loader reads a stable letter without copying the text. A respelling with a combining mark is still checked more slowly (#67).
-- A currency sign that touches the number before it stays with that number: `5€ 10€` gives each amount its own sign, and `10€ 5` reads as ten euro, then five. A sign that touches a number on both sides, as in `5€6`, belongs to the second (#55).
-- `cargo xtask check` also builds `edeng-testkit` for `wasm32`, so every package in `crates/` is built for that target (#17).
+
+## [0.1.0-alpha.1] - 2026-12-15
 
 ### Added
 
-- A word list may give one word several readings. A header with a fourth column, `written`, `say`, `note`, `when`, lets a row carry a condition: `prev=<word>`, `next=<word>` or `type=<name>`, joined by commas. The engine uses the first reading whose condition holds, so a reading without a condition goes last. A condition may not repeat within a word, in `words.tsv` or in `words.bin`, and the parser checks it in linear time. A `when` column accepts spaces around `=`. `prev` and `next` name the folded written word next to the token in its clause. A `type` is checked for its form, but never holds until a tagger supplies word types. Unread input between two words keeps each from being the neighbor of the other (#46). A list folds the neighbors of a token with its own fold table, so a caller list parsed by one engine matches the same way in another. A `when` word no longer needs to be stable under folding (#46).
 - An Antora documentation component in `docs/` (`antora.yml` and pages under `docs/modules/ROOT/`), and a `notify-docs` workflow that tells the docs site about changes under `docs/` (#51).
 - A currency in `[numbers.currencies]` may have a `minor` word. A sign that touches a number on both sides, with exactly two digits after it, reads both amounts: `5€50` reads as five euro, fifty sent in the Kurmanji pack. Other digit counts keep the rule of #55, and a currency without `minor` is read as before (#62).
 - Compiled word lists: `Phonemizer::compile_lexicon` makes the bytes of `words.bin`, and a pack may hold that file in place of `words.tsv`. The engine searches it in place instead of building a table of its entries (#40).
@@ -87,9 +82,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - A pack now fails to load when a unit or title name is not a word, or a currency sign has a letter or digit or is used twice (#33).
+- The contributor guide lists optional steps for working with AI tools.
 
 ### Fixed
 
+- The loader accepts a compiled key whose capital composes to a titlecase letter, such as `ᾈ`. `compile_lexicon` wrote such a key and the loader refused it as being in the wrong table (#40).
+- The engine refuses a `words.bin` whose symbol table is not in strictly rising order, or that holds a symbol no entry uses. `compile_lexicon` never writes such a file (#66).
+- A large word list with capitalised respellings loads in under 50 ms, like one in lowercase. A respelling that is not composed (NFC) is still checked more slowly (#65).
+- A large word list of capitalised, accented respellings loads in about 26 ms, where it took 46 ms or more. The loader reads a stable letter without copying the text. A respelling with a combining mark is still checked more slowly (#67).
+- A currency sign that touches the number before it stays with that number: `5€ 10€` gives each amount its own sign, and `10€ 5` reads as ten euro, then five. A sign that touches a number on both sides, as in `5€6`, belongs to the second (#55).
+- `cargo xtask check` also builds `edeng-testkit` for `wasm32`, so every package in `crates/` is built for that target (#17).
 - A long run of full stops is read in linear time when the pack also lists the full stop as a bracket. The run gives one stop.
 - A pack string in `[numbers]` longer than 128 characters is a load error, so a long one cannot slow reading down.
 - A `[fold]` `map` key whose lowercase is not one letter, or that reads the same letter as another key, is a load error (#31).

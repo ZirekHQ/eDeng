@@ -495,13 +495,28 @@ impl Phonemizer {
         clause_final: bool,
         around: &Around<'_>,
     ) -> Option<Vec<Part>> {
-        let pieces = part::parts(token, self.format().camel_split);
-        let mut pieces = pieces.into_iter().flatten();
-        if token.contains('-') || pieces.any(|piece| self.caller.lookup(piece, around).is_some()) {
+        if token.contains('-') || self.caller_lists_piece(token, around) {
             return None;
         }
         let word = self.pack_entry(token, clause_final, around);
         word.or_else(|| self.by_stem(token, |stem| self.entry(stem, clause_final, around)))
+    }
+
+    fn caller_lists_piece(&self, token: &str, around: &Around<'_>) -> bool {
+        let pieces = part::parts(token, self.format().camel_split);
+        let mut pieces = pieces.into_iter().flatten();
+        pieces.any(|piece| self.caller.lookup(piece, around).is_some())
+    }
+
+    /// Whether one entry, not that of a stem, reads all of `spoken`: a caller
+    /// entry, or a pack entry that no hyphen or caller-listed camel piece sets
+    /// aside.
+    pub(crate) fn listed_whole(&self, spoken: &str, around: &Around<'_>) -> bool {
+        let pack = || {
+            !self.caller_lists_piece(spoken, around)
+                && self.pack_entry(spoken, false, around).is_some()
+        };
+        !spoken.contains('-') && (self.listed(spoken, false, around).is_some() || pack())
     }
 
     /// The parts of one hyphen piece of a word: its entry, else the entry of

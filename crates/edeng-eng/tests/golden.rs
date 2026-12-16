@@ -57,6 +57,34 @@ fn an_s_after_a_silent_e_stays_voiceless() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn the_word_before_an_s_is_read_as_a_word_of_its_own() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let got = [
+        "Kate's", "wife's", "hope's", "page's", "home’s", "it's", "he's",
+    ]
+    .map(|word| read(&engine, word));
+    let want = [
+        "kˈeɪts",
+        "wˈaɪfs",
+        "hˈoʊps",
+        "pˈeɪdʒəz",
+        "hˈoʊmz",
+        "ˈɪts",
+        "hˈiz",
+    ];
+    assert_eq!(got, want);
+    Ok(())
+}
+
+#[test]
+fn a_stem_that_ends_in_i_keeps_it_before_ed() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let got = ["skied", "taxied", "tried", "carried"].map(|word| read(&engine, word));
+    assert_eq!(got, ["skˈɪd", "tˈæksɪd", "tɹˈaɪd", "kˈæɹid"]);
+    Ok(())
+}
+
+#[test]
 fn regular_spellings_outside_the_golden_list_are_read() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let words = [

@@ -48,10 +48,33 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
 }
 
 /// Replaces the file at `path`, which keeps its old text if the write fails.
+/// Fails if the staging file beside it already exists, as when another run has
+/// it.
 fn replace(path: &Path, text: &str) -> io::Result<()> {
     let new = path.with_extension("tsv.new");
-    fs::write(&new, text)?;
-    fs::rename(&new, path)
+    let mut staged = create(&new)?;
+    let written = staged.write_all(text.as_bytes());
+    let renamed = written.and_then(|()| fs::rename(&new, path));
+    renamed.map_err(|error| discarded(error, fs::remove_file(&new), &new))
+}
+
+/// `failed`, which also names the staging file if its removal failed too.
+fn discarded(failed: io::Error, removed: io::Result<()>, staging: &Path) -> io::Error {
+    let Err(left) = removed else {
+        return failed;
+    };
+    let message = format!("{failed}; {} stays: {left}", staging.display());
+    io::Error::new(failed.kind(), message)
+}
+
+/// A new file at `path`, which must not exist yet.
+fn create(path: &Path) -> io::Result<fs::File> {
+    let opened = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path);
+    let named = |error: io::Error| format!("{}: {error}", path.display());
+    opened.map_err(|error| io::Error::new(error.kind(), named(error)))
 }
 
 /// The list of the unnumbered entry of each word of `cmudict`, with the noted
@@ -87,8 +110,9 @@ fn text<'r>(rows: impl Iterator<Item = &'r str>) -> String {
 /// Each line of `list` that the engine refuses, with its word.
 fn refusals<'l>(engine: &Phonemizer, list: &'l str) -> Vec<(&'l str, LexiconError)> {
     let errors = engine.parse_lexicon(list).err().unwrap_or_default();
+    let lines: Vec<&str> = list.lines().collect();
     let word = |error: LexiconError| {
-        let line = list.lines().nth(error.line.saturating_sub(1));
+        let line = lines.get(error.line.saturating_sub(1));
         let word = line.and_then(|line| line.split('\t').next());
         (word.unwrap_or_default(), error)
     };
@@ -198,6 +222,34 @@ mod tests {
         assert!(written.is_err());
         assert_eq!(kept, "old");
         Ok(())
+    }
+
+    #[test]
+    fn the_staging_file_of_another_run_is_left_alone() -> Result<(), Box<dyn Error>> {
+        let dir = std::env::temp_dir().join(format!("eng-words-other-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let (list, staging) = (dir.join("words.tsv"), dir.join("words.tsv.new"));
+        fs::write(&list, "old")?;
+        fs::write(&staging, "theirs")?;
+        let written = replace(&list, "new");
+        let kept = (fs::read_to_string(&list)?, fs::read_to_string(&staging)?);
+        fs::remove_dir_all(&dir)?;
+        let why = written.err().map(|e| e.to_string()).unwrap_or_default();
+        assert!(why.contains("words.tsv.new"), "{why}");
+        assert_eq!(kept, ("old".to_string(), "theirs".to_string()));
+        Ok(())
+    }
+
+    #[test]
+    fn a_staging_file_that_stays_behind_is_reported() {
+        let failed = || io::Error::other("disk full");
+        let left = io::Error::other("read only");
+        let both = discarded(failed(), Err(left), Path::new("words.tsv.new")).to_string();
+        for part in ["disk full", "words.tsv.new", "read only"] {
+            assert!(both.contains(part), "{both}");
+        }
+        let alone = discarded(failed(), Ok(()), Path::new("words.tsv.new"));
+        assert_eq!(alone.to_string(), "disk full");
     }
 
     #[test]

@@ -186,6 +186,39 @@ fn ranges_are_read_with_to() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_short_year_can_be_in_the_next_century() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1999-00", "nineteen ninety nine to oh oh"),
+        ("1899–00", "eighteen ninety nine to oh oh"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_leading_zero_does_not_make_a_fraction_plural() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let unit = |text| say(&engine, text).pop();
+    assert_eq!(unit("01/2 km"), unit("1/2 km"));
+    assert_eq!(unit("2 01/2 km"), unit("2 1/2 km"));
+    Ok(())
+}
+
+#[test]
+fn a_fraction_of_a_magnitude_of_money_is_read() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$1/2 million", "one half million dollars"),
+        ("$3/4 million", "three quarters million dollars"),
+        ("$2 1/2 million", "two and one half million dollars"),
+        ("$1/2million", "one half million dollars"),
+        ("$1/2-million", "one half million dollars"),
+        ("$1/2  million", "one half million dollars"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_slash_is_a_fraction_only_over_a_usual_denominator() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("9/11", "nine eleven"),

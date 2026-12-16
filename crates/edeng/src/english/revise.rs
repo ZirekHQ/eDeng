@@ -129,7 +129,7 @@ fn plural_unit<'a>(tokens: &[Token<'a>], at: usize, english: &English) -> Option
     };
     let whole = before(tokens, at, 2).map(|token| &token.kind);
     let mixed = matches!(whole, Some(TokenKind::Value(Value::Cardinal { .. })));
-    if !mixed && numerator.as_str() == "1" {
+    if !mixed && numerator.as_str().trim_start_matches('0') == "1" {
         return None;
     }
     pluralized(&tokens.get(at)?.kind, english)

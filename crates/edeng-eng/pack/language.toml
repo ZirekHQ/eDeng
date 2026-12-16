@@ -107,22 +107,6 @@ right = [["n"], ["'"], ["t"]]
 sounds = "oʊ"
 examples = [["don't", "doʊnt"], ["won't", "woʊnt"]]
 
-# A silent "e" after "f", "k", "p" or "t" leaves the "s" of "'s" voiceless.
-[[pass.rule]]
-match = "'s"
-left = [["f", "k", "p", "t"], "e"]
-right = ["$"]
-sounds = "s"
-examples = [["kate's", "kætɛs"]]
-
-# After a vowel letter, the "s" of "'s" is voiced.
-[[pass.rule]]
-match = "'s"
-left = ["@W"]
-right = ["$"]
-sounds = "z"
-examples = [["he's", "hiz"]]
-
 [[pass.rule]]
 match = "wh"
 sounds = "w"
@@ -717,6 +701,16 @@ rule = "default"
 
 # Suffixes: the first that holds wins. Each stem is read as a word of its own.
 
+[[suffix]]
+spelling = "'s"
+min_stem = 1
+forms = [
+    { after = ["s", "z", "ʃ", "ʒ", "tʃ", "dʒ"], sounds = "əz" },
+    { after = ["p", "t", "k", "f", "θ"], sounds = "s" },
+    { sounds = "z" },
+]
+examples = [["kate's", "kˈeɪts."], ["he's", "hˈiz."]]
+
 # A stem in "i" keeps it before "ing", so it gets none of the repairs below.
 [[suffix]]
 spelling = "ing"
@@ -732,6 +726,21 @@ stem_needs = "@W"
 repair = "stem"
 forms = [{ sounds = "ɪŋ" }]
 examples = [["going", "ɡˈoʊɪŋ."]]
+
+# "ski" and "taxi" keep their "i", unlike the stem of "tried".
+[[suffix]]
+spelling = "ed"
+min_stem = 3
+left = ["^", "s", "k", "i"]
+forms = [{ sounds = "d" }]
+examples = [["skied", "skˈɪd."]]
+
+[[suffix]]
+spelling = "ed"
+min_stem = 4
+left = ["^", "t", "a", "x", "i"]
+forms = [{ sounds = "d" }]
+examples = [["taxied", "tˈæksɪd."]]
 
 [[suffix]]
 spelling = "ed"

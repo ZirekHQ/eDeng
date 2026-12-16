@@ -7,6 +7,9 @@ use std::{env, fs};
 
 use edeng::Phonemizer;
 
+#[path = "src/places.rs"]
+mod places;
+
 const DATA: &str = "list/data.toml";
 const WORDS: &str = "list/words.tsv";
 const WORDS_HEADER: &str = "written\tsay\tnote";
@@ -44,7 +47,10 @@ fn word_rows(words: &str) -> Result<&str, String> {
 /// reading of the same word without one. So the header of the homograph list
 /// heads the joined list, and that list must end in a newline.
 fn compiled(manifest: &str) -> Result<Vec<u8>, Box<dyn Error>> {
-    let engine = Phonemizer::from_toml_named("language.toml", manifest)?;
+    let engine = Phonemizer::from_toml_named("language.toml", manifest).map_err(|error| {
+        let (file, line) = places::source(error.line, edeng_eng::MANIFEST);
+        format!("{file}:{line}: {}", error.message)
+    })?;
     let homographs = read(HOMOGRAPHS)?;
     let words = read(WORDS)?;
     let rows = word_rows(&words)?;

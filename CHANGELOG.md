@@ -34,6 +34,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `edeng-eng` cuts `'s` as a suffix, so `Kate's` has the vowel of `Kate`, and reads `skied` and `taxied` with the vowel of `ski` and `taxi` (#49).
+- A year range that ends in `00` of the next century, such as `1999-00`, is read as years. `$1/2 million` reads as "one half million dollars", and `01/2 km` keeps its unit singular (#49).
+- A build of `edeng-eng-words` names the file and line of a fault in the manifest. `cargo xtask eng-words` fails instead of sharing its staging file with another run (#49).
+- `Phonemizer::sections` lists the suffix of a part when a caller entry for another part sets the whole-word entry aside. It also lists the suffix of a camel-case word that is read from the entry of its whole stem (#49).
 - The loader accepts a compiled key whose capital composes to a titlecase letter, such as `ᾈ`. `compile_lexicon` wrote such a key and the loader refused it as being in the wrong table (#40).
 - The engine refuses a `words.bin` whose symbol table is not in strictly rising order, or that holds a symbol no entry uses. `compile_lexicon` never writes such a file (#66).
 - A large word list with capitalised respellings loads in under 50 ms, like one in lowercase. A respelling that is not composed (NFC) is still checked more slowly (#65).

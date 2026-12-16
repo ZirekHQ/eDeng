@@ -32,8 +32,8 @@ The engine guesses what a written number means:
 * `3/2/2026` is March 2.
 * A bare number from 1000 to 2099 is a year: `1999 people` reads as "nineteen ninety nine people". `1,999` is a plain number.
 * `555-1234` is a telephone number, not a range.
-* `5-10`, `5–10` and `2024-25` are ranges. A unit or currency after a range is plural.
-* A slash is a fraction over 2 to 10, 16, 32 or 100: `3/4` is "three quarters", and `9/11` is two numbers.
+* `5-10`, `5–10`, `2024-25` and `1999-00` are ranges. A unit or currency after a range is plural.
+* A slash is a fraction over 2 to 10, 16, 32 or 100: `3/4` is "three quarters", and `9/11` is two numbers. After a currency sign it is a fraction only before a magnitude, as in `$1/2 million`.
 * `May 5` is "May fifth", and `3pm` is "three p m".
 * `$5 million` is "five million dollars", and `$.99` is "ninety nine cents".
 * `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.

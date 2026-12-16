@@ -233,6 +233,7 @@ The letter rules are written by hand from common spelling patterns. They reduce 
 A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The first suffix that holds is cut from the word. The first repair of its list that holds changes the stem. The letters pass reads the stem as a word of its own, and the suffix then adds the sound that the last sound of the stem selects. The stress pass reads the joined result.
 
 - One suffix is cut, once. The stem is not cut again.
+- English `'s` is a suffix, so the `letters` pass reads the stem alone. A stem with another ending, as in `making's`, gets no second cut. Alternative, letter rules for `'s`: not taken, because the rules then saw the `e` of `Kate` before an `s` and read it as a sounded vowel.
 - A suffix needs a minimum stem length and can need a letter of a class in the stem, so `sing` and `bed` stay whole.
 - Alternative, more letter rules with right contexts: not taken, because a rule cannot restore an `e` or remove a doubled letter for the rules to its left.
 - Alternative, repairs fixed in the engine: not taken, because another language needs other repairs, and a pack can test each repair with its own examples.

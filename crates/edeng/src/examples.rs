@@ -62,12 +62,17 @@ impl Phonemizer {
         pass_run(parts)
     }
 
-    /// Lines of the suffixes and repairs that read the pieces of `word`.
+    /// Lines of the suffixes and repairs that read `word`, whole from the entry
+    /// of its stem, or else by its pieces.
     #[doc(hidden)]
     pub fn sections(&self, word: &str) -> Vec<usize> {
         let spoken = self.format().spoken(word);
-        if !spoken.contains('-') && self.is_listed(&spoken) {
+        let around = Around::default();
+        if self.listed_whole(&spoken, &around) {
             return Vec::new();
+        }
+        if self.pack_listed(&spoken, false, &around).is_some() {
+            return self.piece_sections(&spoken);
         }
         let pieces = parts(&spoken, self.format().camel_split).into_iter();
         let pieces = pieces.flatten().filter(|piece| !self.is_listed(piece));

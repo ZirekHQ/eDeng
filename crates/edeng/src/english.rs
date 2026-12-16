@@ -164,8 +164,20 @@ fn priced(data: &NumberData, before: &str) -> bool {
         .any(|sign| before.ends_with(sign.as_str()))
 }
 
+/// Whether the word for a magnitude starts `rest`, perhaps after spaces or a
+/// hyphen.
+fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
+    let Some(english) = data.english.as_ref() else {
+        return false;
+    };
+    let after = rest.strip_prefix('-').unwrap_or_else(|| rest.trim_start());
+    let scales = [&english.thousand, &english.million, &english.billion];
+    scales.iter().any(|scale| word(after, scale).is_some())
+}
+
 /// A proper fraction with a denominator of 2 to 10, 16, 32 or 100 that is no
-/// part of a longer run, as in `3/4`.
+/// part of a longer run, as in `3/4`. After a currency sign it is one only
+/// before a magnitude, as in `$1/2 million`.
 fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &'a str)> {
     let (top, rest) = text.split_at_checked(digits_len(text))?;
     let rest = rest.strip_prefix('/')?;
@@ -174,7 +186,8 @@ fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value
     let (count, of) = (parsed(top)?, parsed(bottom)?);
     let usual = matches!(of, 2..=10 | 16 | 32 | 100);
     let proper = usual && count > 0 && count < of;
-    let alone = !follows(before, '/') && !goes_on(rest, '/') && !priced(data, before);
+    let unpriced = !priced(data, before) || magnitude_follows(data, rest);
+    let alone = !follows(before, '/') && !goes_on(rest, '/') && unpriced;
     let value = Value::fraction(Digits::new(top)?, Digits::new(bottom)?);
     (proper && alone).then_some((value, rest))
 }
@@ -236,11 +249,13 @@ fn next_group<'a>(data: &NumberData, text: &'a str) -> Option<(&'a str, &'a str)
     (digits.len() == 3).then_some((digits, rest))
 }
 
-/// A year and the last two digits of a later one in its century.
+/// A year and the last two digits of a later one in its century, or `00` of the
+/// next century.
 fn is_short_year(low: &Amount, high: &Amount) -> bool {
     let number = |amount: &Amount| amount.integer.as_str().parse::<u32>().ok();
     let short = high.integer.as_str().len() == 2 && high.fraction.is_none();
-    let later = number(low).map(|low| low % 100) < number(high);
+    let (from, to) = (number(low).map(|low| low % 100), number(high));
+    let later = from < to || (to == Some(0) && from > to);
     is_year(low) && short && later
 }
 

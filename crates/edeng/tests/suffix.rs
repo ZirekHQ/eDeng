@@ -277,6 +277,33 @@ fn a_listed_word_does_not_count_as_read_by_a_suffix() -> Result<(), Box<dyn Erro
     Ok(())
 }
 
+#[test]
+fn a_whole_entry_that_a_caller_piece_vetoes_does_not_hide_a_suffix() -> Result<(), Box<dyn Error>> {
+    let camel = r#"[tokens]
+joiners = "'"
+comma = ","
+colon = ":"
+question = "?"
+exclamation = "!"
+full_stop = "."
+ellipsis = []
+dashes = "-"
+brackets = "()"
+minus = ""
+hyphen_minus = ""
+minus_after = ""
+lowercase_continues = true
+camel_split = true
+"#;
+    let engine = with_sections(camel, "tabtabs\t/bat/\n", "tab\t/tib/\n")?;
+    assert!(!engine.sections("tabTabs").is_empty());
+    let listed = with_sections(camel, "tabtabs\t/bat/\n", "")?;
+    assert_eq!(listed.sections("tabTabs"), Vec::<usize>::new());
+    let stemmed = with_sections(camel, "tabit\t/bat/\n", "")?;
+    assert!(!stemmed.sections("tabiTs").is_empty());
+    Ok(())
+}
+
 /// The readings of `words` with `pack` as the word list of the pack and
 /// `caller` as the caller list.
 fn listed(pack: &str, caller: &str, words: &[&str]) -> Result<Vec<String>, Box<dyn Error>> {

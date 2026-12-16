@@ -7,6 +7,9 @@
 
 use edeng::{LoadError, Pack, Phonemizer};
 
+#[cfg(test)]
+mod places;
+
 const FILES: &[(&str, &[u8])] = &[
     (
         "language.toml",

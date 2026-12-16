@@ -92,7 +92,7 @@ from the loader types. Commit the rewritten file with the format change.
 
 ## Trace a word
 
-`cargo xtask trace kmr <word>` prints one line for each pass rule or suffix that fires, in order:
+`cargo xtask trace kmr <word>` prints one line for each pass rule that fires, in order:
 
     letters language.toml:108 g -> ɟ
 

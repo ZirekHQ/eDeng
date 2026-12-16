@@ -14,5 +14,8 @@ include = ["/src/**", "/pack/**", "/COPYING", "/NOTICE"]
 [dependencies]
 edeng = { workspace = true }
 
+[dev-dependencies]
+edeng-testkit = { path = "../edeng-testkit" }
+
 [lints]
 workspace = true

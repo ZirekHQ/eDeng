@@ -242,7 +242,7 @@ All levels exist before release 0.1.
 Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 
 - **Linear time:** tests count engine steps at two input sizes and fail when the count grows faster than the input. Other tests read long inputs and fail above a fixed clock-time limit. The test of every input shape runs in release builds only.
-- **Held-out list:** TSV with word, sounds, reviewer and date. A word is reviewed when it has a reviewer.
+- **Held-out list:** TSV with word, sounds, reviewer and date, and optionally source. A word is reviewed when it has a reviewer.
 - **A drop:** a higher word error rate than the main branch on the same list.
 - **Consumer test in step 3:** `dengjen` returns today's sentence strings for the word and stress golden inputs.
 - **eSpeak-derived goldens** belong to the GPL-only Kurmanji pack.
@@ -250,6 +250,15 @@ Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 - A trace command shows which rules produced a word.
 - Volunteers review word lists.
 - Never edit a test to make it pass.
+
+### English lists
+
+Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from CMUdict at commit `7479086`. Each row names that source. A word with more than one CMUdict pronunciation is in neither list.
+
+- `golden_words.tsv` holds 262 words of regular spelling, chosen by hand. The letter rules must read every one.
+- `held_out.tsv` holds 1,000 words that are not golden words. They are the first 1,000 by the SHA-256 of the word, among CMUdict words of `a` to `z` with at most one inner apostrophe. Its `reviewer` column is empty.
+- Alternative, frequent words with irregular ones as golden words: not taken, because the rules alone cannot pass them.
+- Alternative, held-out words written by volunteers: not taken, because accuracy would have no number until rows arrive.
 
 ## 12. Licence and distribution
 

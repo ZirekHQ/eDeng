@@ -7,6 +7,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added
 
 - The `edeng-eng` crate with the American English sound set: 24 consonants and 17 vowels in IPA, and the IPA of each CMUdict symbol. It reads no words yet and is not published (#39).
+- English golden and held-out word lists with sounds from CMUdict: 262 words for the letter rules, and 1,000 unreviewed words to measure accuracy (#41).
+- A held-out list may add a `source` column, which no row may leave empty (#41).
 - The `Model` trait and `Phonemizer::with_model`. A model gives a word type to each written word of a clause, so a `type=` condition of a word list can hold. A lookup then tries up to eight conditions instead of four. Without a model, output does not change (#47).
 
 ### Changed

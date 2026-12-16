@@ -235,8 +235,13 @@ A failing input is saved under `fuzz/artifacts/<target>/`. Run it again with
 `reviewer` is not empty. The full stop that ends a reading does not count. Do not tune rules or word
 lists to the rows of this list.
 
+A list may add a fifth column, `source`, which no row may leave empty.
+`crates/edeng-eng/tests/held_out.tsv` is the English held-out list. No command scores it yet, and it
+has no reviewed row. `crates/edeng-eng/tests/golden_words.tsv` lists the words that the English
+letter rules must read; no test reads them with the engine yet.
+
 `cargo xtask accuracy` prints the number of reviewed words and the word error rate.
-`cargo xtask accuracy <list>` scores another list. On a pull request, the `accuracy` job runs
+`cargo xtask accuracy <list>` scores another list with the Kurmanji pack. On a pull request, the `accuracy` job runs
 `cargo xtask accuracy --base <checkout>`. It scores the engine of the base and of the pull request on
 the list of the pull request. It fails when the list has at least 1,000 reviewed words and the rate
 rose. It also fails when the base has the command and the command fails.

@@ -1,6 +1,7 @@
 use edeng::{Input, LexiconError, Phonemizer, Sentence};
 
 const HEADER: &str = "word\tsounds\treviewer\tdate";
+const SOURCED_HEADER: &str = "word\tsounds\treviewer\tdate\tsource";
 
 /// One word of a golden list and the sounds a reader expects.
 pub(crate) struct Row<'a> {
@@ -29,20 +30,32 @@ fn without_stop(sounds: &str) -> &str {
 /// The rows under the header line.
 pub(crate) fn rows(tsv: &str) -> Result<Vec<Row<'_>>, LexiconError> {
     let mut lines = tsv.lines();
-    if lines.next() != Some(HEADER) {
-        let message = "expected the header `word sounds reviewer date`, tab-separated";
-        return Err(LexiconError::new(1, message));
-    }
+    let sourced = match lines.next() {
+        Some(HEADER) => false,
+        Some(SOURCED_HEADER) => true,
+        _ => {
+            let message = "expected the header `word sounds reviewer date [source]`, tab-separated";
+            return Err(LexiconError::new(1, message));
+        }
+    };
     let numbered = (2..).zip(lines);
     numbered
-        .map(|(number, line)| row(line).map_err(|message| LexiconError::new(number, message)))
+        .map(|(number, line)| {
+            row(line, sourced).map_err(|message| LexiconError::new(number, message))
+        })
         .collect()
 }
 
-fn row(line: &str) -> Result<Row<'_>, &'static str> {
+fn row(line: &str, sourced: bool) -> Result<Row<'_>, &'static str> {
     let cells: Vec<&str> = line.split('\t').map(str::trim).collect();
-    let [word, sounds, reviewer, _date] = cells[..] else {
-        return Err("expected 4 tab-separated columns");
+    let (word, sounds, reviewer) = match cells[..] {
+        [word, sounds, reviewer, _date] if !sourced => (word, sounds, reviewer),
+        [word, sounds, reviewer, _date, source] if sourced && !source.is_empty() => {
+            (word, sounds, reviewer)
+        }
+        [_, _, _, _, _] if sourced => return Err("the source is empty"),
+        _ if sourced => return Err("expected 5 tab-separated columns"),
+        _ => return Err("expected 4 tab-separated columns"),
     };
     let row = Row {
         word,

@@ -15,7 +15,7 @@ that eDeng copies or converts from them.
   The parity, golden and divergence tables in `crates/edeng-kmr/tests/` come from its
   `kurmanji-phonemizer` crate or record what that crate says.
 
-The sound set and the symbol table in `crates/edeng-eng/` come from CMUdict
+The sound set, the symbol table and the word lists in `crates/edeng-eng/` come from CMUdict
 (https://github.com/cmusphinx/cmudict), under the BSD-2-Clause licence:
 
     Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.

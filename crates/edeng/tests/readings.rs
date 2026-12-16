@@ -107,6 +107,43 @@ fn a_neighbor_matches_by_folded_form() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+const MAP: &str = "map = { q = \"k\" }";
+
+fn with_map(map: &str, rows: &str) -> Result<[Phonemizer; 2], Box<dyn Error>> {
+    let pack = manifest().replace(MAP, map);
+    let words = wide(rows);
+    let bytes = {
+        let engine = Phonemizer::from_toml_named("language.toml", &pack)?;
+        engine
+            .compile_lexicon(&words)
+            .map_err(|all| format!("{all:?}"))?
+    };
+    let parsed = load(&pack, &[("words.tsv", words.as_bytes())])?;
+    let compiled = load(&pack, &[("words.bin", &bytes)])?;
+    Ok([parsed, compiled])
+}
+
+#[test]
+fn a_neighbor_folds_with_the_table_of_the_list() -> Result<(), Box<dyn Error>> {
+    let list = parsed("")?.parse_lexicon(&wide("ta\t/te/\t\tprev=qa\nta\t/ae/\n"));
+    let list = list.map_err(|all| format!("{all:?}"))?;
+    let other = manifest().replace(MAP, "map = { q = \"t\" }");
+    let engine = load(&other, &[("words.tsv", wide("").as_bytes())])?;
+    let engine = engine.with_lexicon(list)?;
+    assert!(say(&engine, "qa ta").contains("te"));
+    Ok(())
+}
+
+#[test]
+fn a_condition_word_is_folded_once_whatever_the_map() -> Result<(), Box<dyn Error>> {
+    let map = "map = { q = \"k\", k = \"t\" }";
+    for engine in with_map(map, "ta\t/te/\t\tprev=q\nta\t/ae/\n")? {
+        assert!(say(&engine, "q ta").contains("te"));
+        assert_eq!(say(&engine, "ka ta"), say(&engine, "ka ae"));
+    }
+    Ok(())
+}
+
 #[test]
 fn every_term_of_a_condition_has_to_hold() -> Result<(), Box<dyn Error>> {
     for engine in both("ta\t/te/\t\tprev=ka,next=ke\nta\t/ae/\n")? {

@@ -99,11 +99,12 @@ pub(crate) struct Compiled {
 impl Compiled {
     /// What [`Lexicon::lookup`] gives for the list this was compiled from.
     fn lookup(&self, written: &str, around: &Around<'_>) -> Option<Say> {
+        let around = around.folded(&self.fold_table);
         let exact = spelling(written, &self.fold_table);
-        let found = self.find(self.exact, exact.as_bytes(), around);
+        let found = self.find(self.exact, exact.as_bytes(), &around.around());
         found.or_else(|| {
             let folded = fold(written, &self.fold_table);
-            self.find(self.folded, folded.as_bytes(), around)
+            self.find(self.folded, folded.as_bytes(), &around.around())
         })
     }
 

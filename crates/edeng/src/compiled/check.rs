@@ -98,7 +98,7 @@ impl<'a> Checked<'a> {
                 run.close()?;
             }
             let when = record.terms.to_when();
-            if let Some(message) = when.fault(&self.list.fold_table) {
+            if let Some(message) = when.fault() {
                 return Err(fault(message));
             }
             run.add(place.entry, record.rank, when.always());
@@ -491,9 +491,8 @@ map = { q = "k" }
 
     #[test]
     fn a_condition_holds_words_as_folding_writes_them() -> Result<(), LoadError> {
-        let message = "`prev` is not a folded word";
-        assert_eq!(readings(vec![("ka", after("Ta"))])?, of_entry(1, message));
-        assert_eq!(readings(vec![("ka", after("q"))])?, of_entry(1, message));
+        let message = "`prev` is not one word";
+        assert_eq!(readings(vec![("ka", after("t a"))])?, of_entry(1, message));
         let empty = "`prev` is empty or longer than 64 characters";
         assert_eq!(readings(vec![("ka", after(""))])?, of_entry(1, empty));
         Ok(())

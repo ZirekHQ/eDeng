@@ -178,11 +178,12 @@ impl Lexicon {
     /// An entry none of whose readings holds is skipped, and the lookup falls
     /// back to the folded entry.
     pub(crate) fn lookup(&self, written: &str, around: &Around<'_>) -> Option<&Say> {
+        let around = around.folded(&self.table);
         let exact = self.exact.get(&spelling(written, &self.table));
-        let exact = exact.and_then(|entry| entry.pick(*around));
+        let exact = exact.and_then(|entry| entry.pick(around.around()));
         exact.or_else(|| {
             let folded = self.folded.get(&fold(written, &self.table));
-            folded.and_then(|entry| entry.pick(*around))
+            folded.and_then(|entry| entry.pick(around.around()))
         })
     }
 
@@ -328,7 +329,7 @@ fn condition(column: &str, reader: &Reader<'_>) -> Result<When, String> {
         Ok(fold(&reader.format.spoken(text), table))
     };
     let when = When::parse(column, word)?;
-    when.fault(table).map_or(Ok(when), Err)
+    when.fault().map_or(Ok(when), Err)
 }
 
 pub(crate) fn check_length(column: &str, text: &str, max: usize) -> Result<(), String> {

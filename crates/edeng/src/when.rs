@@ -20,11 +20,28 @@ pub(crate) struct When {
     pub(crate) kind: Option<String>,
 }
 
-/// The folded written words that stand next to a token in its clause.
+/// The spoken written words that stand next to a token in its clause, not yet
+/// folded. A list folds them with its own table.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Around<'a> {
     pub(crate) prev: Option<&'a str>,
     pub(crate) next: Option<&'a str>,
+}
+
+/// [`Around`] with each word folded.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Folded {
+    prev: Option<String>,
+    next: Option<String>,
+}
+
+impl Folded {
+    pub(crate) fn around(&self) -> Around<'_> {
+        Around {
+            prev: self.prev.as_deref(),
+            next: self.next.as_deref(),
+        }
+    }
 }
 
 /// The terms of a condition, borrowed. They sort as a [`When`] does, which is
@@ -48,6 +65,14 @@ impl Terms<'_> {
 }
 
 impl<'a> Around<'a> {
+    pub(crate) fn folded(self, table: &FoldTable) -> Folded {
+        let folding = |word: &str| fold(word, table);
+        Folded {
+            prev: self.prev.map(folding),
+            next: self.next.map(folding),
+        }
+    }
+
     /// Every condition that holds here: none, either neighbor, or both. No
     /// condition on a type holds yet. A word has at most one reading for each,
     /// so these bound the readings a lookup has to consider.
@@ -71,11 +96,11 @@ impl When {
 
     /// The reason a term is malformed or the condition is too long, or `None`
     /// when the condition is valid.
-    pub(crate) fn fault(&self, table: &FoldTable) -> Option<String> {
+    pub(crate) fn fault(&self) -> Option<String> {
         let neighbors = [("prev", &self.prev), ("next", &self.next)];
         let bad = neighbors.into_iter().find_map(|(name, value)| {
             let word = value.as_deref()?;
-            neighbor_fault(word, table).map(|why| format!("`{name}` {why}"))
+            neighbor_fault(word).map(|why| format!("`{name}` {why}"))
         });
         let bad = bad.or_else(|| self.kind.as_deref().and_then(type_fault));
         bad.or_else(|| self.too_long())
@@ -136,11 +161,11 @@ impl When {
     }
 }
 
-fn neighbor_fault(word: &str, table: &FoldTable) -> Option<&'static str> {
+fn neighbor_fault(word: &str) -> Option<&'static str> {
     if word.is_empty() || word.chars().nth(MAX_NEIGHBOR_CHARS).is_some() {
         Some("is empty or longer than 64 characters")
-    } else if word.chars().any(char::is_whitespace) || fold(word, table) != word {
-        Some("is not a folded word")
+    } else if word.chars().any(char::is_whitespace) {
+        Some("is not one word")
     } else {
         None
     }
@@ -242,10 +267,9 @@ mod tests {
             kind: Some(text.into()),
             ..When::default()
         };
-        let table = FoldTable::default();
-        assert_eq!(kind("noun").fault(&table), None);
-        assert!(kind("").fault(&table).is_some());
-        assert!(kind("Noun").fault(&table).is_some());
-        assert!(kind(&"a".repeat(17)).fault(&table).is_some());
+        assert_eq!(kind("noun").fault(), None);
+        assert!(kind("").fault().is_some());
+        assert!(kind("Noun").fault().is_some());
+        assert!(kind(&"a".repeat(17)).fault().is_some());
     }
 }

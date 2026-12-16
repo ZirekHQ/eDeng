@@ -6,7 +6,6 @@ use std::vec::IntoIter;
 use edeng_normalize::Piece as Reading;
 
 use crate::expand::listen;
-use crate::fold::fold;
 use crate::lexicon::Say;
 use crate::note::Notes;
 use crate::part;
@@ -467,7 +466,7 @@ impl<'e> Builder<'e> {
         let acronyms = self.allows_acronyms(&clause);
         let ends = !mem::take(&mut self.unread_last);
         let last = clause.len().saturating_sub(1);
-        let folded = self.folded_words(&clause);
+        let folded = Self::spoken_words(&clause);
         let gaps = mem::take(&mut self.gaps);
         let neighbor = |at: Option<usize>, gap: usize| {
             let open = !gaps.contains(&gap);
@@ -484,11 +483,10 @@ impl<'e> Builder<'e> {
         }
     }
 
-    /// The folded written word of each held word, if it is one.
-    fn folded_words(&self, clause: &[(Held<'_>, Span)]) -> Vec<Option<String>> {
-        let table = self.engine.format().fold_table();
+    /// The spoken written word of each held word, if it is one, not folded.
+    fn spoken_words(clause: &[(Held<'_>, Span)]) -> Vec<Option<String>> {
         let written = |held: &Held<'_>| match held {
-            Held::Written(text, _) => Some(fold(text, table)),
+            Held::Written(text, _) => Some(text.to_string()),
             Held::Number(..) | Held::Sounds(..) | Held::Said(_) => None,
         };
         clause.iter().map(|(held, _)| written(held)).collect()

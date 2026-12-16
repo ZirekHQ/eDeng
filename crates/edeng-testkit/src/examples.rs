@@ -24,13 +24,14 @@ pub struct Failure {
     pub expected: String,
     /// Output the engine wrote.
     pub got: String,
-    /// Whether the rule under test fired. It is `true` for an example of the
-    /// whole chain, which tests no single rule.
+    /// Whether the rule, suffix or repair under test fired. It is `true` for
+    /// an `[[example]]`, which tests none.
     pub fired: bool,
 }
 
 /// Runs the examples of each rule in its pass, and the `[[example]]` entries
-/// through the whole chain. A rule example passes only if its rule fired.
+/// through the whole chain. The examples of suffixes and repairs run the whole
+/// chain too. A rule, suffix or repair example passes only if its owner fired.
 pub fn run_examples(pack: &Pack<'_>) -> Result<Report, LoadError> {
     let (engine, examples) = Phonemizer::from_pack_with_examples(pack)?;
     let checked = examples.len();
@@ -42,15 +43,20 @@ pub fn run_examples(pack: &Pack<'_>) -> Result<Report, LoadError> {
     })
 }
 
-/// The output for `example`, and whether its rule fired.
+/// The output for `example`, and whether what it tests fired.
 fn outcome(engine: &Phonemizer, example: &Example) -> (String, bool) {
     match example.rule {
         Some((pass, rule)) => {
             let run = engine.run_pass(pass, &example.word);
             (run.output, run.fired.contains(&rule))
         }
-        None => (chain(engine, &example.word), true),
+        None => (chain(engine, &example.word), section_fired(engine, example)),
     }
+}
+
+fn section_fired(engine: &Phonemizer, example: &Example) -> bool {
+    let fired = |line| engine.sections(&example.word).contains(&line);
+    example.section.is_none_or(fired)
 }
 
 fn check(engine: &Phonemizer, example: Example) -> Option<Failure> {

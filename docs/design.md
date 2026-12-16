@@ -73,7 +73,7 @@ One repository, one package per part.
 
 1. Split text into tokens. Apply the caller's text notes.
 2. Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
-3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not.
+3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not. Then look up the whole token in the pack's list, unless the caller's list names one of its parts.
 4. Split camel case into words and hyphenated words into parts.
 5. Fold letters in each part: lowercase, NFC, per-language folding. Accents are stripped only outside the alphabet.
 6. Look up each part in the caller's list, then in the pack's list.
@@ -82,7 +82,7 @@ One repository, one package per part.
 9. Run the language's passes.
 10. Build sentences, clauses and words.
 
-Steps 3 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. One part is new: the caller's list also applies to parts. The engine owns the steps. The language pack owns their content.
+Steps 3 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. Two parts are new: the caller's list also applies to parts, and the pack's list applies to the whole token. Without the second, a listed word written with inner capitals, such as `YouTube`, is split and misses its entry (#74). A caller entry for a part still wins. The engine owns the steps. The language pack owns their content.
 
 ### Passes
 
@@ -93,7 +93,7 @@ A pack lists its passes in order. There are three types: `letters`, `stress`, `s
 - Each pass runs once, in one direction. It never re-reads its own output.
 - Context length is bounded. A respelling in the word list never triggers a second lookup.
 - Suffix sets mark boundaries. A rule's `scope` says whether it stops at a boundary. The word itself is never cut for the rules to the left.
-- English suffix handling also repairs the stem (restore `e`, undo doubling, `y`/`i`), requires a minimum stem length, and checks the word list again.
+- English suffix handling also repairs the stem (restore `e`, undo doubling, `y`/`i`), requires a minimum stem length, and checks the word list again (#75). A listed word wins over a listed stem, because the entry is the pronunciation someone wrote for that word. Only one stem is looked up, the one the pack's repairs give, so that the repairs are the one place that says what a stem is. The rejected alternative also tries the unrepaired stem, which adds a second guess for each word.
 
 ### Built-in strategies
 
@@ -105,10 +105,10 @@ Engine strategies are generic. They are written from a behaviour description, wi
 
 - A word entry holds one or more readings. A reading may carry a condition: word type, or neighboring words.
 - A condition is an optional fourth TSV column, `when`: comma-joined terms `prev=<word>`, `next=<word>` and `type=<name>`, all of which must hold. A word repeats once per reading. The first reading that holds wins, and a reading with no condition goes last.
-  - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and never holds until then.
+  - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and holds only when a model gives the token that type (§7).
   - Alternative, neighbors only: rejected, because adding `type` later would change the format and the compiled bytes again.
   - Alternative, a separate conditions file: rejected, because a homograph's readings then live in two places.
-  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of a lookup does not grow with the readings of its word (#73). A word lists each condition once, and only four conditions can hold at a token: none, the previous word, the next word, or both. The lookup finds each of the four by key and takes the one that comes first in the file. With a tagger the count grows to eight.
+  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of a lookup does not grow with the readings of its word (#73). A word lists each condition once, and only eight conditions can hold at a token: each set of the previous word, the next word and the type. The lookup finds each of them by key and takes the one that comes first in the file. For a token with no type, with or without a model, only four can hold.
   - Alternative, index the readings by their first term: rejected, because a hostile list can give 100,000 readings the same first term.
   - A respelling uses only unconditioned readings. `words.bin` stores the condition and the place in the file (the rank) of each record, format version 2. The records of one key sort by condition, so the lookup searches them in place. The ranks of a key number its readings from 0, and the reading without a condition has the last rank.
 - A reading is IPA, or a respelling in the language's own letters.
@@ -125,6 +125,10 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - A type may produce words or sound fragments with join rules. Kurmanji version 1 cardinals are sound fragments, as today. Letter rules cannot produce them. Dates and ordinals are words.
 - Types are designed against all four languages before Kurmanji code starts. The design includes fixture tables for each language.
 - A currency sign between two amounts that touch it, as in `5€50`, reads as the whole amount, the currency word, the two-digit amount and the currency's `minor` word, but only when the pack gives the currency a `minor` word. Any other digit count keeps the rule that the sign belongs to the second number (`5€6` reads five, then six euro). Rejected: any digit count, because `5€6` would then change meaning (#55) and `5€500` has no hundredths; a built-in minor word, because the engine would then guess the language's names instead of reading them from the pack. The count of two digits is fixed in the engine. A currency with another count needs a new key when a pack needs it.
+- English reads each value as words, which the letter rules or the word list then read. A pack turns it on with `[numbers.english]`: the words are data, the grammar (pairs for a year, "and" between dollars and cents, month before day) is in `edeng-normalize`. Alternative, a grammar written in the pack: not taken, because no second language shares it yet. Alternative, `[numbers.words]` with extra keys: not taken, because its grammar is Kurmanji's, so most keys would be unused by one of the two (#45).
+- A written English number is ambiguous, so the engine guesses. A date written with slashes is month first. A bare four-digit number from 1000 to 2099 is a year, unless a unit, currency, percent or minus sign belongs to it, or `-`, `–`, `/`, `:` or `.` joins it to another number. The lower bound keeps `1066` a year, as the fixtures read it. A slash is a fraction only over 2 to 10, 16, 32 or 100, so `9/11` is two numbers. Three digits, `-` and four digits are a telephone number, not a range. A caller corrects a wrong guess with a note (#45).
+- A title whose spoken form has several words needs its full stop. Without it the word list of `edeng-eng-words` may already hold the written word, as it holds `etc` (#45).
+- A reading that depends on the tokens around a number is applied after lexing, in one pass: a day after a month name, a sum with a magnitude such as `$5 million`, the unit of a mixed number and `pm` after a range. The alternative was a value type for each, which `edeng-normalize` would have to speak for every language (#45).
 - Roman numerals, URLs, code identifiers and mixed scripts are token classes. Their rules are not designed yet.
 
 ## 7. Trained models
@@ -132,7 +136,25 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - The engine defines the interface. Each model is its own package.
 - Planned models: homograph tagger (English first), Arabic vowel marks.
 - Each model records its training data and licence.
+- A tagger implements `Model::word_types`: it gets written words in text order and answers with one type or none for each. The engine calls it once per clause. The contract does not promise a whole clause, so the engine can widen the stretch to a sentence without a new signature.
+  - Alternative, one call per sentence now: not taken, because the engine reads one clause at a time and no tagger exists to show that it needs more (#48).
+  - Alternative, one call per homograph: rejected, because a sequence tagger would repeat its work and a long clause would cost quadratic time.
 
+### English homograph tagger
+
+- **Model:** one small linear classifier (logistic regression) for each homograph, in Rust with no new dependency. It reads the two words on each side of the homograph, their endings, and capital letters. A word with no classifier gets no type.
+  - Alternative, a part-of-speech tagger for all words: not taken, because it needs a second data set and cannot split two noun readings such as `bass`.
+  - Alternative, a small neural net: not taken, because it needs an inference runtime, and about 90 sentences for each word are too few.
+- **Data:** Google's Wikipedia homograph data (§12), at a pinned commit: 162 homographs, 14,487 training sentences and 1,615 held-out sentences. A task in `xtask` trains from the training sentences only. It splits them into words with the engine, so training sees the words that the model gets. The same data and code give the same model file.
+- **Readings:** the model names a type. The conditioned rows are in the word list of `edeng-eng-words`, with type names of our own such as `past`. The rows do nothing without a model. The readings come from CMUdict. At most 126 of the 162 homographs have two or more pronunciations there, so we write the missing readings ourselves in the same sounds. We do not copy the pronunciation column of Google's data, because it is Apache-2.0.
+  - Alternative, rows inside the tagger package: not taken, because apps would have to load two lists and keep them in step.
+  - The conditioned rows are in `list/homographs.tsv`, and the build joins it with `words.tsv`. `words.tsv` stays the converted CMUdict list with one reading for each word.
+- **Result:** at the first training, the tagger reads 93.1% of the held-out sentences correctly, against 57.3% without a model. The model file is about 110 KB. "Correctly" means as the engine says the word for its marked type, so the measure checks the choice of type, not the sound of the reading.
+- **Limits:** the training data has one reading only for 18 of the 162 homographs, so the tagger never selects another reading of them.
+- **Package:** `edeng-eng-tagger`, GPL-3.0-or-later. It records its data and licence.
+- **Size limit:** the model file is at most 1 MB.
+- **Measure:** the share of the held-out sentences in which the engine reads the marked word correctly. The tagger passes when its share is higher than both the share without a model and 84.0%, the share of the most common training reading of each word. Training and tuning never read the held-out sentences.
+  - Alternative, beat only the share without a model: not taken, because counting the training labels would pass it.
 ## 8. API
 
 ```rust
@@ -186,6 +208,40 @@ The `kurmanji-phonemizer` tests define it. Port the golden files and the inline 
   - Is a word-initial `r` always a trill?
   - Do `ö` and `ü` stay?
 
+### American English sound set
+
+Version 1 has 24 consonants and 17 vowels, written in IPA. They are the sounds of CMUdict, with its stress digits deciding two pairs:
+
+- Unstressed `AH` is `ə`, and stressed `AH` is `ʌ`.
+- Unstressed `ER` is `ɚ`, and stressed `ER` is `ɝ`.
+
+`crates/edeng-eng/arpabet.tsv` holds the IPA of each CMUdict symbol, so converting the word list needs no rules.
+
+- Alternative, one sound for each of the 39 CMUdict phonemes: not taken, because it has no `ə`, the most common English vowel.
+- Alternative, finer sounds such as the flap: not taken, because CMUdict does not mark them and rules would have to guess them.
+
+### American English letters and stress
+
+The letter rules are written by hand from common spelling patterns. They reduce unstressed vowels to `ə` or `ɚ` where the spelling shows it, such as a final `er` or `le`. The `first-full` strategy then puts primary stress on the first vowel that is not reduced.
+
+- Alternative, the NRL letter-to-sound rules: not taken here. They are a larger public rule set, but they write other sounds and no stress.
+- Alternative, stress from suffixes and syllable weight: not taken, because the golden words do not need it and no accuracy number can guide it yet.
+- Limit: a word with an unstressed first vowel that its spelling does not show, such as `hotel`, gets the wrong stress. Irregular words need an exception list, which the pack does not have yet.
+
+### English suffixes
+
+A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The first suffix that holds is cut from the word. The first repair of its list that holds changes the stem. The letters pass reads the stem as a word of its own, and the suffix then adds the sound that the last sound of the stem selects. The stress pass reads the joined result.
+
+- One suffix is cut, once. The stem is not cut again.
+- English `'s` is a suffix, so the `letters` pass reads the stem alone. A stem with another ending, as in `making's`, gets no second cut. Alternative, letter rules for `'s`: not taken, because the rules then saw the `e` of `Kate` before an `s` and read it as a sounded vowel.
+- A suffix needs a minimum stem length and can need a letter of a class in the stem, so `sing` and `bed` stay whole.
+- Alternative, more letter rules with right contexts: not taken, because a rule cannot restore an `e` or remove a doubled letter for the rules to its left.
+- Alternative, repairs fixed in the engine: not taken, because another language needs other repairs, and a pack can test each repair with its own examples.
+- A suffix or repair example passes only if its section reads the word. A passing output alone would not prove that the section works.
+- A pack holds at most 64 suffixes and 64 repairs in a list, because every word tries each of them and the loader takes untrusted packs.
+- Suffixes cannot be used with `suffix-final` stress. That stress pass and its word lists read the word as written, and a repaired stem spells another word. Alternative, define stress over a repaired stem: not taken until a language needs both.
+- Limit: a repair is a spelling guess, so it can restore an `e` that was never there. An English word list (#44) has to override these words.
+
 ## 10. Data format
 
 One TOML file per language, plus compiled lists for large word data.
@@ -228,7 +284,7 @@ All levels exist before release 0.1.
 Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 
 - **Linear time:** tests count engine steps at two input sizes and fail when the count grows faster than the input. Other tests read long inputs and fail above a fixed clock-time limit. The test of every input shape runs in release builds only.
-- **Held-out list:** TSV with word, sounds, reviewer and date. A word is reviewed when it has a reviewer.
+- **Held-out list:** TSV with word, sounds, reviewer and date, and optionally source. A word is reviewed when it has a reviewer.
 - **A drop:** a higher word error rate than the main branch on the same list.
 - **Consumer test in step 3:** `dengjen` returns today's sentence strings for the word and stress golden inputs.
 - **eSpeak-derived goldens** belong to the GPL-only Kurmanji pack.
@@ -236,6 +292,21 @@ Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 - A trace command shows which rules produced a word.
 - Volunteers review word lists.
 - Never edit a test to make it pass.
+
+### English lists
+
+Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from CMUdict at commit `7479086`. Each row names that source. A word with more than one CMUdict pronunciation is in neither list.
+
+- `golden_words.tsv` holds 291 words of regular spelling, chosen by hand. The letter rules and suffixes must read every one.
+- `held_out.tsv` holds 1,000 words that are not golden words. They are the first 1,000 by the SHA-256 of the word, among CMUdict words of `a` to `z` with at most one inner apostrophe. Its `reviewer` column is empty.
+- Alternative, frequent words with irregular ones as golden words: not taken, because the rules alone cannot pass them.
+- Alternative, held-out words written by volunteers: not taken, because accuracy would have no number until rows arrive.
+
+### English word list
+
+`edeng-eng-words` is the English pack with a word list. Its build script joins the manifest of `edeng-eng` with `list/data.toml` and compiles `list/words.tsv`. The list holds the first CMUdict pronunciation of each word. It leaves out words that a word list cannot hold, such as words with a hyphen, a full stop, or an apostrophe at the start or the end. `cargo xtask eng-words` writes it and keeps every row with a note, which is a correction by hand.
+- Alternative, commit the CMUdict file and convert it in the build script: not taken, because a correction would need a second file and every build would run the conversion.
+- Alternative, the list inside `edeng-eng`: not taken, because every app would carry a large list.
 
 ## 12. Licence and distribution
 
@@ -246,6 +317,20 @@ Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 - eSpeak-derived data stays in a GPL-only pack without the permission. Today's Kurmanji data is eSpeak-derived.
 - Public data used under the permission is CC0, public domain, MIT or BSD. Other GPL-compatible data goes only into GPL-only packs.
 - Every word list and model records its source.
+
+### English data
+
+Licences were read from each source on 2026-12-16; #38 lists every source checked.
+
+| Use | Source | Stated licence | Goes into |
+|---|---|---|---|
+| Word sounds, American English | [CMUdict](https://github.com/cmusphinx/cmudict) | BSD-2-Clause | The permissive pack |
+| Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | A GPL-only tagger pack |
+
+- The permissive pack has no tagger. Apps that use it, such as App Store builds, read homographs with rules and hints.
+- British English has no chosen source.
+- Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
+- Alternative, tagger data later: not taken, because tagger design (#48) needs it.
 
 ### User documentation
 
@@ -288,8 +373,7 @@ The English voice is trained after 0.1. The formant synthesizer is a separate pr
 
 ## 16. Open items
 
-- Licences of public English word data and tagger training data.
+- A source for British English word sounds.
 - Language pack format, versioning and hosting.
-- Tagger design.
 - Whether `edeng-ssml` ships in 0.1.
 - Who retrains English, Spanish and Arabic voices.

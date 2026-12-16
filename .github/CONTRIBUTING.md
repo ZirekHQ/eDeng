@@ -41,7 +41,35 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-normalize`: number types and number reading.
 - `crates/edeng-testkit`: runs the examples and golden tests of language packs.
 - `crates/edeng-kmr`: the Kurmanji pack.
+- `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
+- `crates/edeng-eng-words`: the American English word list.
+- `crates/edeng-eng-tagger`: the American English homograph tagger.
 - `xtask`: repository tasks.
+
+## English word list
+
+`crates/edeng-eng-words/list/words.tsv` holds the first CMUdict pronunciation of each word. To
+correct a word, edit its `say` and add a note in the third column. To add a word, add a noted row.
+`cargo xtask eng-words <cmudict.dict>` writes the list again from a
+[CMUdict](https://github.com/cmusphinx/cmudict) file. It keeps every noted row and replaces the
+others. It leaves out the words that a word list cannot hold, such as words with a hyphen or a
+full stop, or with an apostrophe at the start or the end. It writes nothing if the engine refuses
+the list joined with `list/homographs.tsv`. When a new row repeats an unconditional reading there,
+remove that row of `homographs.tsv`, or give it a condition. For another CMUdict commit, update
+`list/data.toml`.
+
+`list/homographs.tsv` holds the readings of a homograph that a word type selects, one row for each
+type whose sound differs from the listed one. The build puts these rows before `words.tsv`. A word
+that `words.tsv` lacks also has a row without a condition there.
+
+## English homograph tagger
+
+`cargo xtask eng-tagger <data dir>` trains `crates/edeng-eng-tagger/model/model.tsv` on the
+`train` sentences in the `data` directory of the
+[Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData)
+at commit `8f008f021e88f8b71118a27ae655f1f3121162bc`. `types.tsv` gives the word type of each sense of that data, and a `type=`
+row of `homographs.tsv` names one of those types. The held-out sentences are only for the test
+`tests/held_out.rs`. Do not tune the training by their results.
 
 ## Before you open a PR
 
@@ -56,7 +84,7 @@ Run the gates CI runs:
 pack does not load with its data files, when a file in a pack directory is not listed as a `[[data]]`
 entry in `language.toml`, when an entry names a missing file, or when the directory holds a symbolic
 link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `source`. CI also
-builds the four crates with Rust 1.85.
+builds the library crates with Rust 1.85.
 
 `xtask/tests/cla.rs` runs the script of the `CLA` workflow against a fake `gh`. It runs on Linux
 only and needs `bash`, `jq` and GNU `base64`.
@@ -71,7 +99,7 @@ from the loader types. Commit the rewritten file with the format change.
     letters language.toml:108 g -> ɟ
 
 The line gives the pass, the pack file, the line of the rule, the folded letters the rule read and
-the IPA it wrote. `Phonemizer::trace` returns the same steps. The trace covers pass rules only, not
+the IPA it wrote. `Phonemizer::trace` returns the same steps. The trace covers pass rules and suffixes only, not
 word lists, spelling or stress, so a listed or spelled word can sound different in normal reading.
 
 ## Examples
@@ -84,9 +112,55 @@ Each rule needs `examples`, pairs of a word and the output of the pass for it. A
 
 `out` is the IPA of each sentence, joined with a space. `edeng_testkit::run_examples` runs both kinds and names the file and line of each failure.
 
+## Suffixes
+
+A `[[suffix]]` section cuts an ending from a word, reads the stem with the `letters` pass, and adds the sound of the ending. The first suffix in file order that holds wins, and only one is cut.
+
+When no word list has a word but one has its stem, repaired if a repair holds, the word says the stem entry and then the sound of the ending. The order is: caller entry for the word, pack entry for the word, caller entry for the stem, pack entry for the stem. A capitalized entry matches the stem as the word writes it.
+
+    [[suffix]]
+    spelling = "ed"
+    min_stem = 2
+    stem_needs = "@W"
+    left = ["!@ER"]
+    repair = "stem"
+    forms = [{ after = ["t", "d"], sounds = "əd" }, { sounds = "d" }]
+    examples = [["ended", "ˈɛndəd."]]
+
+| Key | Meaning |
+|---|---|
+| `spelling` | Letters at the end of the word. |
+| `min_stem` | Fewest letters the stem may have, at least 1. |
+| `stem_needs` | Optional class. The stem must hold one of its letters. |
+| `left` | Optional condition on the end of the stem, written like the `left` of a rule. |
+| `repair` | Optional name of a `[[repairs.<name>]]` list. |
+| `forms` | Sounds of the ending. The first form whose `after` holds the last sound of the stem wins. The last form has no `after`. |
+| `examples` | Words and the output of the whole chain for them. |
+
+An example of a suffix or a repair passes only if its section reads the word. Put a word that no suffix may change into an `[[example]]` entry.
+
+A pack holds at most 64 suffixes and 64 repairs in a list. A pack with a `suffix-final` stress pass cannot use suffixes.
+
+A repair changes the end of the stem before the `letters` pass reads it. The first repair of the list that holds wins. `ends` is removed, `becomes` is added, and `left` is a condition on what stands before `ends`:
+
+    [[repairs.stem]]
+    ends = "i"
+    becomes = "y"
+    left = ["@C"]
+    examples = [["tried", "tɹˈaɪd."]]
+
 ## Stress pass
 
-A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels of each word:
+A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels of each word. Its `strategy` is `first-full` or `suffix-final`.
+
+`first-full` puts primary stress on the first vowel that is not in `reduced`, or on the first vowel when all are. Each sound in `reduced` must be a vowel of the inventory. It takes no `boundary`, `plural` or word list, and each example has `rule = "default"`:
+
+    [[pass]]
+    type = "stress"
+    strategy = "first-full"
+    reduced = ["..."]
+
+`suffix-final` stresses the end of the stem, with word lists for the exceptions:
 
     [[pass]]
     type = "stress"
@@ -128,7 +202,7 @@ AB	Yekîtiya Ewropayê	a note is optional
 - `written` is one word of letters, at most 64 characters, listed once. With a capital it matches that spelling only. Otherwise it matches any case, by folded form.
 - Every letter of `written` must be one that folding keeps. A joiner of the pack that folding keeps, such as `'` or `’`, may stand between two letters. A hyphen may not. Joiners that fold to the same mark are the same spelling.
 - `say` has at most 128 characters. `/…/` is IPA from the inventory, and each space starts a new part. A `say` that starts with `/` must end with `/`. Anything else is a respelling. A respelling must not contain `/`. Folding must keep each of its letters and digits, and at least one letter.
-- A caller entry is looked up for the whole word, then for each hyphen and camel part. A pack entry is looked up for each part. A caller entry wins.
+- A caller entry is looked up for the whole word, then for each hyphen and camel part. A pack entry is looked up for the whole word if it has no hyphen, then for each part. A caller entry wins: when the caller's list names a part, the pack entry for the whole word is not used.
 - A respelling uses pack entries that hold IPA. It uses no caller entry and no other respelling.
 
 A word may have several readings. Give the header a fourth column, `when`, and list the word once for each reading:
@@ -142,8 +216,8 @@ read	/ɹˈiːd/
 - `when` is empty, or terms joined by commas that must all hold: `prev=<word>`, `next=<word>`, `type=<name>`. A term appears once.
 - `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word.
 - The engine uses the first reading whose condition holds, in file order. A reading without a condition always holds, so it goes last, and a reading after it is an error. A condition is listed once for a word.
-- `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. No tagger supplies word types yet, so a `type` reading is never used.
-- The pieces of a hyphenated or camel-case token use the neighbors of the whole token.
+- `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. A model added with `Phonemizer::with_model` supplies word types. `edeng-eng-tagger` is such a model for English. Without a model, a `type` reading is never used.
+- The pieces of a hyphenated or camel-case token use the neighbors and the type of the whole token.
 - A respelling uses only the reading of a word that has no condition. A word whose readings all fail is read by the rules.
 - A caller entry wins over a pack entry for the same token, as before. A condition does not change that order.
 - A part of a respelling with no IPA entry follows the same spelling rules as a word in text, so a letter run may be spelled out.
@@ -173,7 +247,7 @@ A pack may hold one `[spelling]` section, with letter names in IPA:
 - A word longer than `max_unsplit` is cut into groups of `group` letters from the front, until at most `max_unsplit` letters remain. `group` is at least 1, and `max_unsplit` is at least `group`.
 - In each group, the last vowel gets primary stress and earlier vowels get secondary stress.
 - In `prefix'rest`, a prefix of two or more letters that can be spelled is spelled. The rest is read by the passes with default stress, without any word list.
-- A word is looked up in this order: caller word list, then acronym. Otherwise, for each hyphen and camel part: caller word list, pack word list, spelling, spelled prefix, passes.
+- A word is looked up in this order: caller word list, then acronym, then pack word list for the whole word. Otherwise, for each hyphen and camel part: caller word list, pack word list, spelling, spelled prefix, passes.
 
 A pack with `[spelling]` may also hold one `[acronym]` section. `[acronym]` without `[spelling]` is a load error.
 
@@ -197,7 +271,7 @@ The engine rejects a pack that breaks one of these limits, and names the file an
 - A value in the `map` of `[fold]` has at most 16 characters.
 - A word or reading in `[numbers]` has at most 128 characters: number words, sounds, units, titles, currency words and signs, and fixed readings.
 - A unit or title name in `[numbers]` has letters only, so `m²`, `km/h` and `°C` are rejected.
-- A unit, title or currency word is one word, without a space. This holds for the optional `minor` word of a currency, which names one hundredth of it and is read after a two-digit amount that the sign touches on both sides, as in `5€50`.
+- A unit, title or currency word is one word, without a space. A title of a pack with `[numbers.english]` may have several words, and is then read only when written with its full stop. The rule holds for the optional `minor` word of a currency, which names one hundredth of it and is read after a two-digit amount that the sign touches on both sides, as in `5€50`.
 - A key in the `map` of `[fold]` lowercases to one letter, and no two keys lowercase to the same letter.
 - The rules whose `match` starts with the same letter have a context cost of at most 4096 together.
 
@@ -234,8 +308,13 @@ A failing input is saved under `fuzz/artifacts/<target>/`. Run it again with
 `reviewer` is not empty. The full stop that ends a reading does not count. Do not tune rules or word
 lists to the rows of this list.
 
+A list may add a fifth column, `source`, which no row may leave empty.
+`crates/edeng-eng/tests/held_out.tsv` is the English held-out list. No command scores it yet, and it
+has no reviewed row. `crates/edeng-eng/tests/golden_words.tsv` lists the words that the English
+letter rules must read; `tests/golden.rs` of that crate reads each one with the engine.
+
 `cargo xtask accuracy` prints the number of reviewed words and the word error rate.
-`cargo xtask accuracy <list>` scores another list. On a pull request, the `accuracy` job runs
+`cargo xtask accuracy <list>` scores another list with the Kurmanji pack. On a pull request, the `accuracy` job runs
 `cargo xtask accuracy --base <checkout>`. It scores the engine of the base and of the pull request on
 the list of the pull request. It fails when the list has at least 1,000 reviewed words and the rate
 rose. It also fails when the base has the command and the command fails.

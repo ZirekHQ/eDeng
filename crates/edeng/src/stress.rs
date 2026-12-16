@@ -7,13 +7,78 @@ use serde::Deserialize;
 use crate::boundary::{cut_keeping_vowel, Boundary, Cut};
 use crate::fold::{fold, Classes};
 use crate::letters::{joined, Applied};
-use crate::load::format::{self, BoundaryName, Manifest};
+use crate::load::format::{self, BoundaryName, Manifest, Strategy};
 use crate::token::TokenFormat;
 use crate::{Phoneme, Stress};
 
+/// The stress pass of a pack, compiled.
+#[derive(Debug)]
+pub(crate) enum StressPass {
+    SuffixFinal(Box<SuffixFinal>),
+    FirstFull(FirstFull),
+}
+
+impl StressPass {
+    /// `None` if the manifest has no complete stress pass.
+    pub(crate) fn new(
+        manifest: &Manifest,
+        classes: &Classes,
+        tokens: &TokenFormat,
+    ) -> Option<Self> {
+        let spec = manifest.passes.get(1)?;
+        match spec.strategy.as_ref()?.get_ref() {
+            Strategy::SuffixFinal => {
+                let pass = SuffixFinal::new(manifest, spec, classes, tokens)?;
+                Some(Self::SuffixFinal(Box::new(pass)))
+            }
+            Strategy::FirstFull => Some(Self::FirstFull(FirstFull::new(manifest, spec))),
+        }
+    }
+}
+
+/// The `first-full` stress pass, compiled.
+#[derive(Debug)]
+pub(crate) struct FirstFull {
+    vowels: HashSet<String>,
+    reduced: HashSet<String>,
+}
+
+impl FirstFull {
+    fn new(manifest: &Manifest, spec: &format::Pass) -> Self {
+        let reduced = spec.reduced.iter().flat_map(|list| list.get_ref());
+        Self {
+            vowels: inventory_vowels(manifest),
+            reduced: reduced.map(|v| v.get_ref().clone()).collect(),
+        }
+    }
+
+    /// Primary on the first vowel that is not reduced, or on the first vowel
+    /// when all are. No other sound keeps a primary mark.
+    fn mark(&self, phonemes: &mut [Phoneme]) {
+        for phoneme in phonemes.iter_mut() {
+            phoneme.stress = phoneme.stress.filter(|stress| *stress != Stress::Primary);
+        }
+        let full =
+            |p: &Phoneme| self.vowels.contains(&p.symbol) && !self.reduced.contains(&p.symbol);
+        let at = phonemes.iter().position(full).or_else(|| {
+            phonemes
+                .iter()
+                .position(|p| self.vowels.contains(&p.symbol))
+        });
+        if let Some(vowel) = at.and_then(|at| phonemes.get_mut(at)) {
+            vowel.stress = Some(Stress::Primary);
+        }
+    }
+}
+
+fn inventory_vowels(manifest: &Manifest) -> HashSet<String> {
+    let vowels = manifest.inventory.vowels.iter();
+    vowels.map(|v| v.get_ref().clone()).collect()
+}
+
 /// The `suffix-final` stress pass, compiled.
 #[derive(Debug)]
-pub(crate) struct StressPass {
+pub(crate) struct SuffixFinal {
     boundary: Boundary,
     vowels: HashSet<String>,
     plural: Option<String>,
@@ -34,18 +99,16 @@ pub(crate) enum StressRule {
     Default,
 }
 
-impl StressPass {
-    /// `None` if the manifest has no complete stress pass.
-    pub(crate) fn new(
+impl SuffixFinal {
+    fn new(
         manifest: &Manifest,
+        spec: &format::Pass,
         classes: &Classes,
         tokens: &TokenFormat,
     ) -> Option<Self> {
-        let spec = manifest.passes.get(1)?;
         let name = spec.boundary.as_ref()?.get_ref();
         let boundary = Boundary::new(named_boundary(manifest, name)?, classes);
-        let vowels = manifest.inventory.vowels.iter();
-        let vowels = vowels.map(|v| v.get_ref().clone()).collect();
+        let vowels = inventory_vowels(manifest);
         Some(Self::compile(spec, boundary, vowels, tokens))
     }
 
@@ -129,7 +192,7 @@ struct Shape {
 }
 
 impl Shape {
-    fn of(phonemes: &[Phoneme], pass: &StressPass, suffixed: usize) -> Self {
+    fn of(phonemes: &[Phoneme], pass: &SuffixFinal, suffixed: usize) -> Self {
         let vowels = phonemes.iter().filter(|p| pass.is_vowel(p)).count();
         Self { vowels, suffixed }
     }
@@ -178,19 +241,35 @@ pub(crate) fn assign_stress(
     pass: &StressPass,
     clause_final: bool,
 ) -> (Vec<Phoneme>, StressRule) {
-    let cut = cut_keeping_vowel(word, &pass.boundary);
-    let rule = pass.rule(word, cut, clause_final);
-    (marked(applied, pass, cut, rule), rule)
+    match pass {
+        StressPass::SuffixFinal(pass) => {
+            let cut = cut_keeping_vowel(word, &pass.boundary);
+            let rule = pass.rule(word, cut, clause_final);
+            (marked(applied, pass, cut, rule), rule)
+        }
+        StressPass::FirstFull(pass) => (first_full(applied, pass), StressRule::Default),
+    }
 }
 
 /// Marks the vowels of `word` as if no word list of the pass had it.
 pub(crate) fn default_stress(word: &str, applied: Vec<Applied>, pass: &StressPass) -> Vec<Phoneme> {
-    let cut = cut_keeping_vowel(word, &pass.boundary);
-    marked(applied, pass, cut, StressRule::Default)
+    match pass {
+        StressPass::SuffixFinal(pass) => {
+            let cut = cut_keeping_vowel(word, &pass.boundary);
+            marked(applied, pass, cut, StressRule::Default)
+        }
+        StressPass::FirstFull(pass) => first_full(applied, pass),
+    }
+}
+
+fn first_full(applied: Vec<Applied>, pass: &FirstFull) -> Vec<Phoneme> {
+    let mut phonemes = joined(applied);
+    pass.mark(&mut phonemes);
+    phonemes
 }
 
 /// A sound belongs to the part of the word where its rule starts to read.
-fn marked(applied: Vec<Applied>, pass: &StressPass, cut: Cut, rule: StressRule) -> Vec<Phoneme> {
+fn marked(applied: Vec<Applied>, pass: &SuffixFinal, cut: Cut, rule: StressRule) -> Vec<Phoneme> {
     let suffix = applied.iter().filter(|one| one.at.start >= cut.end);
     let sounds = suffix.flat_map(|one| &one.phonemes);
     let suffixed = sounds.filter(|phoneme| pass.is_vowel(phoneme)).count();
@@ -199,7 +278,7 @@ fn marked(applied: Vec<Applied>, pass: &StressPass, cut: Cut, rule: StressRule) 
     phonemes
 }
 
-fn mark_vowels(phonemes: &mut [Phoneme], pass: &StressPass, suffixed: usize, rule: StressRule) {
+fn mark_vowels(phonemes: &mut [Phoneme], pass: &SuffixFinal, suffixed: usize, rule: StressRule) {
     let shape = Shape::of(phonemes, pass, suffixed);
     let vowels = phonemes.iter_mut().filter(|p| pass.is_vowel(p));
     for (index, vowel) in vowels.enumerate() {

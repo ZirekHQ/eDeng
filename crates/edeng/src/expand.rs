@@ -11,7 +11,8 @@ use crate::{Break, Span};
 /// The tokens of `line` as the engine reads them.
 pub(crate) fn listen<'a>(line: &'a str, format: &TokenFormat) -> Vec<Token<'a>> {
     let tokens = signs(line, tokenize(line, format), &format.numbers);
-    let tokens = expand(tokens, &format.numbers);
+    let mut tokens = expand(tokens, &format.numbers);
+    crate::english::revise(&mut tokens, line, &format.numbers);
     heard(silence(tokens, &format.numbers))
 }
 
@@ -78,7 +79,8 @@ fn symbol<'a>(text: &str, data: &NumberData) -> Option<(TokenKind<'a>, usize)> {
         let len = met(text, sign)?;
         let word = data.currencies.get(code)?.clone();
         let minor = data.minor.get(code).cloned();
-        Some((TokenKind::Currency { word, minor }, len))
+        let code = Some(code.clone());
+        Some((TokenKind::Currency { word, code, minor }, len))
     });
     let fixed = data.fixed.iter().filter_map(|sign| {
         let len = met(text, sign)?;
@@ -121,6 +123,7 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     };
     let TokenKind::Currency {
         word,
+        code,
         minor: Some(minor),
     } = &sign.kind
     else {
@@ -129,9 +132,10 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     if !stands_between([whole, sign, hundredths], after.first()) {
         return None;
     }
-    let sign_token = |word: &String| Token {
+    let sign_token = |word: &String, code: Option<String>| Token {
         kind: TokenKind::Currency {
             word: word.clone(),
+            code,
             minor: None,
         },
         span: sign.span,
@@ -143,9 +147,9 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     };
     Some([
         whole.clone(),
-        sign_token(word),
+        sign_token(word, code.clone()),
         hundredths,
-        sign_token(minor),
+        sign_token(minor, None),
     ])
 }
 
@@ -182,7 +186,12 @@ fn hundredths_of(token: &Token<'_>) -> Option<TokenKind<'static>> {
 
 /// Whether the token is an amount: a number that is not a time or a date.
 fn is_amount(token: Option<&Token<'_>>) -> bool {
-    token.is_some_and(|t| matches!(t.kind, TokenKind::Value(Value::Cardinal { .. })))
+    token.is_some_and(|t| {
+        matches!(
+            t.kind,
+            TokenKind::Value(Value::Cardinal { .. } | Value::Range { .. } | Value::Fraction { .. })
+        )
+    })
 }
 
 fn named<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Vec<Token<'a>> {
@@ -212,11 +221,13 @@ fn name<'a>(written: &'a str, after_amount: bool, data: &NumberData) -> TokenKin
     unit.or_else(titled).unwrap_or(TokenKind::Word(written))
 }
 
-/// Gives each title the full stop that touches it, if more tokens follow.
+/// Gives each title the full stop that touches it, if more tokens follow. A
+/// title of several words that has no full stop stays the word as written.
 fn absorb(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
     let mut out: Vec<Token<'_>> = Vec::with_capacity(tokens.len());
     let mut tokens = tokens.into_iter().peekable();
     while let Some(token) = tokens.next() {
+        let token = unstopped(token, tokens.peek());
         let absorbed = tokens.peek().is_some() && touching_stop(&token, out.last());
         match out.last_mut().map(|last| &mut last.kind) {
             Some(TokenKind::Title { stop, .. }) if absorbed => *stop = Some(token.span),
@@ -224,6 +235,20 @@ fn absorb(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
         }
     }
     out
+}
+
+/// `token`, or its written word if it is a title of several words and `next`
+/// is not its full stop.
+fn unstopped<'a>(token: Token<'a>, next: Option<&Token<'a>>) -> Token<'a> {
+    let TokenKind::Title { written, word, .. } = &token.kind else {
+        return token;
+    };
+    let stopped = next.is_some_and(|next| touching_stop(next, Some(&token)));
+    if stopped || !word.contains(char::is_whitespace) {
+        return token;
+    }
+    let kind = TokenKind::Word(written);
+    Token { kind, ..token }
 }
 
 /// Whether `token` is a full stop with no gap after `last`.
@@ -243,13 +268,23 @@ fn money(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
     while let Some(token) = tokens.next() {
         let stays = trails(&token, amount_end, tokens.peek());
         amount_end = is_amount(Some(&token)).then_some(token.span.end);
-        match stays {
+        let mixed = !held.is_empty() && starts_mixed(&token, tokens.peek());
+        if mixed {
+            out.extend(held.drain(1..));
+        }
+        match stays || mixed {
             true => out.push(token),
             false => place(token, &mut out, &mut held),
         }
     }
     out.append(&mut held);
     out
+}
+
+/// Whether `token` is the whole number of a mixed number, as in `1 1/2`.
+fn starts_mixed(token: &Token<'_>, next: Option<&Token<'_>>) -> bool {
+    let whole = matches!(token.kind, TokenKind::Value(Value::Cardinal { .. }));
+    whole && next.is_some_and(|n| matches!(n.kind, TokenKind::Value(Value::Fraction { .. })))
 }
 
 /// Whether `token` is a currency sign that touches the amount ending at

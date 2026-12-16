@@ -1,0 +1,91 @@
+//! Checks of `[numbers.english]`.
+
+use toml::Spanned;
+
+use super::super::format::{English, List, Numbers, Words};
+use super::Checker;
+use crate::LoadError;
+
+impl Checker<'_, '_> {
+    /// `[numbers.english]` reads in place of `[numbers.words]`, never beside it.
+    pub(super) fn english(&self, numbers: &Numbers) -> Result<(), LoadError> {
+        let Some(english) = &numbers.english else {
+            return Ok(());
+        };
+        if let Some(table) = unread(numbers) {
+            let message = format!("`[numbers.{table}]` cannot be used with `[numbers.english]`");
+            return Err(self.source.reject(english, message));
+        }
+        let english = english.get_ref();
+        self.english_lists(english)?;
+        self.all_filled(&strings(english))?;
+        english
+            .plurals
+            .iter()
+            .try_for_each(|list| self.plurals(list))
+    }
+
+    /// Each `plurals` entry names one word and gives its plural as one word.
+    fn plurals(&self, plurals: &Words) -> Result<(), LoadError> {
+        self.words(plurals, "plurals")?;
+        let spaced = |text: &str| text.contains(char::is_whitespace);
+        let fault = plurals
+            .iter()
+            .find(|(name, word)| spaced(name) || spaced(word.get_ref()));
+        fault.map_or(Ok(()), |(_, word)| {
+            let message = "a `plurals` entry is one word and its plural".to_owned();
+            Err(self.source.reject(word, message))
+        })
+    }
+
+    fn english_lists(&self, english: &English) -> Result<(), LoadError> {
+        self.all_exact(&[
+            (&english.units, 20, "units"),
+            (&english.tens, 8, "tens"),
+            (&english.ordinal_units, 20, "ordinal_units"),
+            (&english.ordinal_tens, 8, "ordinal_tens"),
+            (&english.ordinal_scales, 4, "ordinal_scales"),
+            (&english.ordinal_suffixes, 4, "ordinal_suffixes"),
+            (&english.months, 12, "months"),
+        ])?;
+        self.suffix_letters(&english.ordinal_suffixes)
+    }
+
+    fn suffix_letters(&self, suffixes: &List) -> Result<(), LoadError> {
+        let mut suffixes = suffixes.get_ref().iter();
+        suffixes.try_for_each(|suffix| self.letters_only(suffix))
+    }
+}
+
+/// The first table of `numbers` that the English reader never reads.
+fn unread(numbers: &Numbers) -> Option<&'static str> {
+    [
+        ("words", numbers.words.is_some()),
+        ("sounds", numbers.sounds.is_some()),
+        ("calendar", numbers.calendar.is_some()),
+        ("clock", numbers.clock.is_some()),
+        ("ordinal", numbers.ordinal.is_some()),
+    ]
+    .into_iter()
+    .find_map(|(table, present)| present.then_some(table))
+}
+
+fn strings(english: &English) -> [(&Spanned<String>, &'static str); 15] {
+    [
+        (&english.hundred, "hundred"),
+        (&english.thousand, "thousand"),
+        (&english.million, "million"),
+        (&english.billion, "billion"),
+        (&english.point, "point"),
+        (&english.oh, "oh"),
+        (&english.and, "and"),
+        (&english.to, "to"),
+        (&english.oclock, "oclock"),
+        (&english.minus, "minus"),
+        (&english.am, "am"),
+        (&english.pm, "pm"),
+        (&english.second, "second"),
+        (&english.half, "half"),
+        (&english.quarter, "quarter"),
+    ]
+}

@@ -22,7 +22,8 @@ impl Accuracy {
 }
 
 /// Scores the engine on a held-out list: tab-separated `word`, `sounds`,
-/// `reviewer` and `date` under a header line of those names. Only rows with a
+/// `reviewer` and `date` under a header line of those names. A list may add a
+/// last column, `source`, which no row may leave empty. Only rows with a
 /// reviewer count. The full stop at the end of a reading or of `sounds` does
 /// not count. A faulty line is an error.
 pub fn accuracy(p: &Phonemizer, held_out_tsv: &str) -> Result<Accuracy, LexiconError> {
@@ -111,6 +112,25 @@ examples = [["ka", "ka"]]
     fn score(right: usize, wrong: usize) -> Result<Accuracy, Box<dyn Error>> {
         let tsv = list(&[(right, RIGHT), (wrong, WRONG)]);
         Ok(accuracy(&engine()?, &tsv)?)
+    }
+
+    const SOURCED: &str = "word\tsounds\treviewer\tdate\tsource\n";
+
+    #[test]
+    fn a_list_may_name_the_source_of_each_row() -> Result<(), Box<dyn Error>> {
+        let tsv = format!("{SOURCED}{RIGHT}\tdictionary\n{WRONG}\tdictionary\n");
+        assert_eq!(accuracy(&engine()?, &tsv)?, Accuracy::new(2, 1));
+        Ok(())
+    }
+
+    #[test]
+    fn a_row_of_a_sourced_list_needs_a_source() -> Result<(), Box<dyn Error>> {
+        for row in [RIGHT.to_owned(), format!("{RIGHT}\t ")] {
+            let tsv = format!("{SOURCED}{row}\n");
+            let error = accuracy(&engine()?, &tsv).err();
+            assert_eq!(error.map(|e| e.line), Some(2), "{row}");
+        }
+        Ok(())
     }
 
     #[test]

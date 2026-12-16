@@ -4,9 +4,26 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- The `edeng-eng-tagger` crate: the English homograph tagger, one small linear classifier for each of 162 homographs. With it, 93.1% of held-out sentences have the marked word read as its marked type, against 57.3% without it. `cargo xtask eng-tagger <data dir>` trains the model. `edeng-eng-words` gains 168 rows that a word type selects, such as the present `read`, and listed readings for `pasty` and `rerelease`, which change how those two sound without a model. For 18 homographs the training data has one reading only, so the tagger never selects another. It is not published (#49).
+- The design of the English homograph tagger in `docs/design.md`: the model, data, size limit and measure (#48).
+- English numbers, dates, times, years, fractions, ranges, money, units, symbols and titles in `edeng-eng`, the American way: a date is month first and a bare number from 1000 to 2099 is a year. A pack turns this on with `[numbers.english]`, which cannot be used with `[numbers.words]`. `edeng-normalize` adds the `English` type, `NumberData::english` and `is_year`. A mixed sum such as `$1 1/2` reads as "one and one half dollars". An ordinal of up to 12 digits is read in words, such as "one billionth". A pack does not load when it has a number table that English does not read, or a plural that is not one word (#45).
+- A title that stands for several words, such as `etc`, is read only when written with its full stop (#45).
+- The `edeng-eng` crate with the American English sound set: 24 consonants and 17 vowels in IPA, and the IPA of each CMUdict symbol. It is not published (#39).
+- English letter rules and stress in `edeng-eng`, which read every golden word. "don't" and "won't" have a long vowel, and "he's" ends in /z/. Most other English words are still read wrong (#42).
+- The `first-full` stress strategy: primary stress on the first vowel that the pack does not list as `reduced`. No other sound keeps a primary mark (#42).
+- English golden and held-out word lists with sounds from CMUdict: 291 golden words, and 1,000 unreviewed words to measure accuracy (#41, #43).
+- `[[suffix]]` and `[[repairs.<name>]]` sections in a pack. The engine cuts one suffix, repairs the stem, reads it, and adds the sound of the ending. `edeng-eng` uses them for `-s`, `-es`, `-ed` and `-ing`. Their examples pass only if the section reads the word. A pack cannot use them with `suffix-final` stress, and `after` cannot hold a stress mark. A listed stem keeps its capitals, also when a combining mark is written apart from its letter. `Phonemizer::trace` lists the suffix rule, also for a pack with no letters pass (#43).
+- The `edeng-eng-words` crate: the American English pack with a compiled word list of about 124,000 words from CMUdict. A listed word says its first CMUdict pronunciation. `cargo xtask eng-words` writes the list and keeps the noted rows. It is not published (#44).
+- A pack list is now looked up for the whole token before it is split, so a listed word written with inner capitals, such as `YouTube`, says its entry. A caller entry for a part still wins (#74).
+- A word that no list has, but whose stem is listed once a suffix is removed and the stem repaired, now says the stem entry and the sound of the ending. A listed word still wins over a listed stem (#75).
+- A held-out list may add a `source` column, which no row may leave empty (#41).
+- The `Model` trait and `Phonemizer::with_model`. A model gives a word type to each written word of a clause, so a `type=` condition of a word list can hold. A lookup then tries up to eight conditions instead of four. Without a model, output does not change (#47).
+
 ### Changed
 
-- The cost of looking up a word no longer grows with its readings. A lookup tries the four conditions that can hold, and `words.bin` stores its records of one key sorted by condition, each with its place in the file. A test with 100,000 readings of one word fails when a lookup takes 2,000 more steps than one with 10 (#73).
+- The cost of looking up a word no longer grows with its readings. A lookup tries only the conditions that can hold, and `words.bin` stores its records of one key sorted by condition, each with its place in the file. A test with 100,000 readings of one word fails when a lookup takes 2,000 more steps than one with 10 (#73).
 - `words.bin` has format version 2, which stores a condition and a rank with each record. An engine refuses a version 1 file with `format version 1 is not supported`. Compile the list again (#46).
 - A compiled word list is refused when the question, exclamation, full stop, comma or colon marks of the language changed since it was compiled, because a stored condition depends on them. Compile the list again (#46).
 - The `publish` job of the `Release` workflow uses trusted publishing instead of the `CARGO_REGISTRY_TOKEN` secret. Add a trusted publisher on crates.io for each crate (`ZirekHQ/eDeng`, `release.yaml`, environment `release`) and delete the secret.
@@ -17,6 +34,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `edeng-eng` cuts `'s` as a suffix, so `Kate's` has the vowel of `Kate`, and reads `skied` and `taxied` with the vowel of `ski` and `taxi`. An `i` at the end of a word reads as in `taxi`, unless an earlier rule reads it (#49).
+- A year range that ends in `00` of the next century, such as `1999-00`, is read as years. `$1/2 million` reads as "one half million dollars", and `01/2 km` keeps its unit singular (#49).
+- A build of `edeng-eng-words` names the file and line of a fault in the manifest. `cargo xtask eng-words` fails instead of sharing its staging file with another run. It also keeps the old list when a new row repeats an unconditional reading of `homographs.tsv`, which would fail the build (#49).
+- `Phonemizer::sections` lists the suffix of a part when a caller entry for another part sets the whole-word entry aside. It also lists the suffix of a camel-case word that is read from the entry of its whole stem (#49).
 - The loader accepts a compiled key whose capital composes to a titlecase letter, such as `ᾈ`. `compile_lexicon` wrote such a key and the loader refused it as being in the wrong table (#40).
 - The engine refuses a `words.bin` whose symbol table is not in strictly rising order, or that holds a symbol no entry uses. `compile_lexicon` never writes such a file (#66).
 - A large word list with capitalised respellings loads in under 50 ms, like one in lowercase. A respelling that is not composed (NFC) is still checked more slowly (#65).

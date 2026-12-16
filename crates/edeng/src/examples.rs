@@ -5,6 +5,7 @@ use toml::Spanned;
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
 use crate::part::{is_single, parts};
+use crate::when::Around;
 use crate::{Part, Phoneme, Phonemizer};
 
 /// One example of a pack.
@@ -22,6 +23,8 @@ pub struct Example {
     /// The pass and the index of the rule under test, both in file order.
     /// `None` for an example of the whole chain.
     pub rule: Option<(usize, usize)>,
+    /// Line of the suffix or repair under test, which must read the word.
+    pub section: Option<usize>,
 }
 
 /// What one pass did with a word.
@@ -57,6 +60,31 @@ impl Phonemizer {
             _ => Vec::new(),
         };
         pass_run(parts)
+    }
+
+    /// Lines of the suffixes and repairs that read `word`, whole from the entry
+    /// of its stem, or else by its pieces.
+    #[doc(hidden)]
+    pub fn sections(&self, word: &str) -> Vec<usize> {
+        let spoken = self.format().spoken(word);
+        let around = Around::default();
+        if self.listed_whole(&spoken, &around) {
+            return Vec::new();
+        }
+        if self.pack_listed(&spoken, false, &around).is_some() {
+            return self.piece_sections(&spoken);
+        }
+        let pieces = parts(&spoken, self.format().camel_split).into_iter();
+        let pieces = pieces.flatten().filter(|piece| !self.is_listed(piece));
+        pieces
+            .flat_map(|piece| self.piece_sections(piece))
+            .collect()
+    }
+
+    /// Whether a word list has an entry for `word`, read with no clause or
+    /// neighbor context.
+    fn is_listed(&self, word: &str) -> bool {
+        self.entry(word, false, &Around::default()).is_some()
     }
 
     /// What `read` makes of each hyphen piece, one list for each camel part.
@@ -106,7 +134,34 @@ fn list(file: &str, manifest: &Manifest, lines: &Lines) -> Vec<Example> {
     });
     let chain = manifest.examples.iter();
     let chain = chain.map(|spec| chain_example(file, spec, lines));
-    rules.chain(branches).chain(chain).collect()
+    let endings = ending_examples(file, manifest, lines);
+    rules.chain(branches).chain(endings).chain(chain).collect()
+}
+
+/// The examples of the suffixes, then of the repairs. Both run the whole chain.
+fn ending_examples<'a>(
+    file: &'a str,
+    manifest: &'a Manifest,
+    lines: &'a Lines,
+) -> impl Iterator<Item = Example> + 'a {
+    let suffixes = manifest.suffixes.iter();
+    let suffixes = suffixes.flat_map(move |suffix| {
+        let section = lines.of(suffix.span().start);
+        let pairs = suffix.get_ref().examples.iter();
+        pairs.map(move |pair| (section, pair))
+    });
+    let repairs = manifest.repairs.values().flatten();
+    let repairs = repairs.flat_map(move |repair| {
+        let section = lines.of(repair.span().start);
+        let pairs = repair.get_ref().examples.iter();
+        pairs.map(move |pair| (section, pair))
+    });
+    let all = suffixes.chain(repairs);
+    all.filter_map(move |(section, pair)| {
+        let mut example = rule_example(file, pair, None, lines)?;
+        example.section = Some(section);
+        Some(example)
+    })
 }
 
 fn stress_example(
@@ -166,5 +221,6 @@ fn example(
         word: word.get_ref().clone(),
         expected: out.get_ref().clone(),
         rule,
+        section: None,
     }
 }

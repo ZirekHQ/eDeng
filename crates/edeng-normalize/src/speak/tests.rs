@@ -1,6 +1,8 @@
 use std::error::Error;
 
-use crate::{speak, Agreement, Amount, Digits, Endings, NumberData, NumberWords, Piece, Value};
+use crate::{
+    speak, Agreement, Amount, Digits, Endings, English, NumberData, NumberWords, Piece, Value,
+};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -297,5 +299,89 @@ fn other_values_give_no_pieces() -> Outcome {
         (Value::Symbol { symbol: '%' }, ""),
         (Value::abbreviation("ab"), ""),
     ]);
+    Ok(())
+}
+
+fn english() -> NumberData {
+    let english = English {
+        units: numbered("u", 0..=19),
+        tens: numbered("t", 2..=9),
+        hundred: "H".into(),
+        thousand: "Th".into(),
+        million: "M".into(),
+        billion: "B".into(),
+        to: "to".into(),
+        point: "point".into(),
+        half: "half".into(),
+        ..English::default()
+    };
+    let mut data = NumberData::default();
+    data.words.minus = "neg".into();
+    data.currencies.insert("XTS".into(), "coin".into());
+    data.minor.insert("XTS".into(), "bit".into());
+    data.english = Some(english);
+    data
+}
+
+fn in_english(value: &Value) -> String {
+    let pieces = speak(value, &english());
+    pieces.iter().map(short).collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn a_negative_range_end_is_no_year() -> Outcome {
+    let value = Value::range(amount("-1900")?, amount("-1800")?);
+    assert_eq!(in_english(&value), "neg u1 Th u9 H to neg u1 Th u8 H");
+    Ok(())
+}
+
+#[test]
+fn a_range_end_with_a_fraction_or_a_sign_is_no_short_year() -> Outcome {
+    let value = Value::range(amount("2024")?, amount("25.5")?);
+    assert_eq!(in_english(&value), "t2 t2 u4 to t2 u5 point u5");
+    let value = Value::range(amount("2024")?, amount("-25")?);
+    assert_eq!(in_english(&value), "t2 t2 u4 to neg t2 u5");
+    Ok(())
+}
+
+#[test]
+fn a_short_year_of_two_zeros_is_two_ohs() -> Outcome {
+    let mut data = english();
+    if let Some(words) = data.english.as_mut() {
+        words.oh = "O".into();
+    }
+    let value = Value::range(amount("1999")?, amount("00")?);
+    let pieces = speak(&value, &data);
+    let said = pieces.iter().map(short).collect::<Vec<_>>().join(" ");
+    assert_eq!(said, "u19 t9 u9 to O O");
+    Ok(())
+}
+
+#[test]
+fn a_negative_sum_of_cents_keeps_its_sign() -> Outcome {
+    assert_eq!(in_english(&money("-0.50", "XTS")?), "neg t5 [bits]");
+    Ok(())
+}
+
+#[test]
+fn an_ordinal_too_long_for_words_ends_in_an_ordinal() -> Outcome {
+    let mut data = english();
+    if let Some(words) = data.english.as_mut() {
+        words.ordinal_units = numbered("o", 0..=19);
+    }
+    let value = Value::ordinal(digits("1000000000000")?, "th", Agreement::default());
+    let pieces = speak(&value, &data);
+    let said = pieces.iter().map(short).collect::<Vec<_>>().join(" ");
+    assert_eq!(said, "u1 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 o0");
+    Ok(())
+}
+
+#[test]
+fn a_year_or_fraction_too_long_for_words_is_read_as_digits() -> Outcome {
+    let long = "1000000000000";
+    let spelled = "u1 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0 u0";
+    assert_eq!(in_english(&Value::year(digits(long)?)), spelled);
+    let value = Value::fraction(digits(long)?, digits("2")?);
+    assert_eq!(in_english(&value), format!("{spelled} halfs"));
     Ok(())
 }

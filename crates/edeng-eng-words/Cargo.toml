@@ -1,0 +1,25 @@
+[package]
+name = "edeng-eng-words"
+description = "The American English word list for eDeng"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+include = ["/build.rs", "/src/**", "/list/**", "/COPYING", "/NOTICE"]
+
+[dependencies]
+edeng = { workspace = true }
+
+[build-dependencies]
+edeng = { workspace = true }
+edeng-eng = { path = "../edeng-eng" }
+
+[dev-dependencies]
+edeng-eng = { path = "../edeng-eng" }
+
+[lints]
+workspace = true

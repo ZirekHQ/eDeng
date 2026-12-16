@@ -23,11 +23,28 @@ out = "..."
 
 `out` is the IPA of each sentence, joined with a space. `edeng_testkit::run_examples` runs both kinds and names the file and line of each failure.
 
+== English numbers
+
+A pack with a `[numbers.english]` section reads numbers, dates, times, years, fractions, ranges and money the American way. The section holds the words; `[numbers.format]`, `[numbers.currencies]`, `[numbers.units]` and `[numbers.titles]` work as in other packs. A pack cannot also have `[numbers.words]`.
+
+The engine guesses what a written number means:
+
+* `3/2/2026` is March 2.
+* A bare number from 1000 to 2099 is a year: `1999 people` reads as "nineteen ninety nine people". `1,999` is a plain number.
+* `555-1234` is a telephone number, not a range.
+* `5-10`, `5–10`, `2024-25` and `1999-00` are ranges. A unit or currency after a range is plural.
+* A slash is a fraction over 2 to 10, 16, 32 or 100: `3/4` is "three quarters", and `9/11` is two numbers. After a currency sign it is a fraction only before a magnitude, as in `$1/2 million`.
+* `May 5` is "May fifth", and `3pm` is "three p m".
+* `$5 million` is "five million dollars", and `$.99` is "ninety nine cents".
+* `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
+
+A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
+
 [#word-lists]
 == Word lists
 
 A word list gives the reading of a word that the rules do not get right. A pack ships `words.tsv`, or `words.bin` for a large list. `Phonemizer::compile_lexicon` writes the bytes of `words.bin`. The engine checks every record when the pack loads and then searches the bytes in place.
 
-A word may have several readings. An optional fourth column, `when`, gives a reading a condition on the previous word, the next word or the word type. The engine uses the first reading whose condition holds. List a reading without a condition last: a reading after it is an error, and so is a condition that a word lists twice. `words.bin` has format version 2 and stores the condition and the place in the file with each record. The number of readings of a word does not change the cost of looking it up.
+A word may have several readings. An optional fourth column, `when`, gives a reading a condition on the previous word, the next word or the word type. The engine uses the first reading whose condition holds. Word types come from a model that the caller adds with `Phonemizer::with_model`; without one, a type condition never holds. List a reading without a condition last: a reading after it is an error, and so is a condition that a word lists twice. `words.bin` has format version 2 and stores the condition and the place in the file with each record. The number of readings of a word does not change the cost of looking it up.
 
 The format of the text list is in the https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#word-lists[contributor guide].

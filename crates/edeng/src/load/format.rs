@@ -62,6 +62,14 @@ pub(crate) struct Manifest {
     /// Passes in the order they run.
     #[serde(default, rename = "pass")]
     pub passes: Vec<Pass>,
+    /// Endings that are read apart from their stem. The first that holds wins.
+    #[serde(default, rename = "suffix")]
+    #[cfg_attr(feature = "schema", schemars(with = "Vec<Suffix>"))]
+    pub suffixes: Vec<Spanned<Suffix>>,
+    /// Named lists of stem repairs, for the suffixes.
+    #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(with = "BTreeMap<String, Vec<Repair>>"))]
+    pub repairs: BTreeMap<String, Vec<Spanned<Repair>>>,
     /// Examples that run the whole chain.
     #[serde(default, rename = "example")]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<Example>"))]
@@ -190,6 +198,10 @@ pub(crate) struct Pass {
     /// Stems that are stressed on their first vowel.
     #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
     pub initial: Option<List>,
+    /// Vowels of the inventory that take primary stress only when every vowel of
+    /// the word is reduced. Read by `first-full` only.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
+    pub reduced: Option<List>,
     /// Examples of a stress pass.
     #[serde(default, rename = "example")]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<StressExample>"))]
@@ -209,6 +221,7 @@ pub(crate) enum PassKind {
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Strategy {
     SuffixFinal,
+    FirstFull,
 }
 
 /// A suffix set of `[boundary]`.
@@ -231,6 +244,78 @@ pub(crate) struct StressExample {
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub out: Spanned<String>,
     pub rule: StressRule,
+}
+
+/// An ending with its sounds. The stem is what is left of the word.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Suffix {
+    /// Letters of the ending, at most 16 characters.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub spelling: Spanned<String>,
+    /// Letters the stem needs, at least 1.
+    #[cfg_attr(feature = "schema", schemars(with = "u32"))]
+    pub min_stem: Spanned<u32>,
+    /// A class, such as `@V`, that one letter of the stem belongs to.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<String>"))]
+    pub stem_needs: Option<Spanned<String>>,
+    /// Context at the end of the stem, in text order. At most 8 items.
+    #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(with = "Vec<Item>", length(max = 8)))]
+    pub left: Vec<Spanned<Item>>,
+    /// Name of a list in `repairs` that restores the stem.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<String>"))]
+    pub repair: Option<Spanned<String>>,
+    /// Sounds of the ending. The first form that holds wins.
+    #[cfg_attr(feature = "schema", schemars(with = "Vec<Form>", length(min = 1)))]
+    pub forms: Spanned<Vec<Form>>,
+    /// Pairs of a word and its output of the whole chain.
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "Vec<(String, String)>", length(min = 1))
+    )]
+    pub examples: Vec<List>,
+}
+
+/// The sounds of an ending after some sounds.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Form {
+    /// Last sounds of a stem that take this form. Empty takes any stem, and
+    /// only the last form is empty.
+    #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
+    pub after: Vec<Spanned<String>>,
+    /// IPA the ending writes, at most 16 phonemes.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub sounds: Spanned<String>,
+}
+
+/// Changes the end of a stem where its context holds.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Repair {
+    /// Letters the stem ends with, at most 16 characters.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub ends: Spanned<String>,
+    /// Letters that take their place, at most 16 characters.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub becomes: Spanned<String>,
+    /// Context before `ends`, in text order. At most 8 items.
+    #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(with = "Vec<Item>", length(max = 8)))]
+    pub left: Vec<Spanned<Item>>,
+    /// Pairs of a word and its output of the whole chain.
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "Vec<(String, String)>", length(min = 1))
+    )]
+    pub examples: Vec<List>,
 }
 
 /// Turns letters into sounds where its context holds.
@@ -412,6 +497,86 @@ pub(crate) struct Numbers {
         schemars(with = "Option<BTreeMap<String, String>>")
     )]
     pub fixed: Option<Words>,
+    /// Words of the English reading of values.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<English>"))]
+    pub english: Option<Spanned<English>>,
+}
+
+/// `[numbers.english]`. A pack with it reads dates, times, years, fractions,
+/// ranges and amounts the American way.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct English {
+    /// 0 to 19.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 20]"))]
+    pub units: List,
+    /// 20 to 90.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 8]"))]
+    pub tens: List,
+    /// The ordinals of 0 to 19.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 20]"))]
+    pub ordinal_units: List,
+    /// The ordinals of 20 to 90.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 8]"))]
+    pub ordinal_tens: List,
+    /// The ordinals of a hundred, a thousand, a million and a billion.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 4]"))]
+    pub ordinal_scales: List,
+    /// The letters that make a number an ordinal.
+    #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
+    pub ordinal_suffixes: List,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub hundred: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub thousand: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub million: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub billion: Spanned<String>,
+    /// The word for the decimal mark.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub point: Spanned<String>,
+    /// The word for a leading zero of a pair of digits.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub oh: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub and: Spanned<String>,
+    /// The word between the two ends of a range.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub to: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub oclock: Spanned<String>,
+    /// The word for a minus sign.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub minus: Spanned<String>,
+    /// The words before noon, separated by spaces.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub am: Spanned<String>,
+    /// The words after noon, separated by spaces.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub pm: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub second: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub half: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub quarter: Spanned<String>,
+    /// January to December.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 12]"))]
+    pub months: List,
+    /// Singular word to its plural, for a plural that is not the word and `s`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "Option<BTreeMap<String, String>>")
+    )]
+    pub plurals: Option<Words>,
+    /// Written symbol to its word.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "Option<BTreeMap<String, String>>")
+    )]
+    pub symbols: Option<Words>,
 }
 
 #[derive(Deserialize)]

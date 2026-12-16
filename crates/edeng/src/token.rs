@@ -29,10 +29,11 @@ pub(crate) enum TokenKind<'a> {
         suffix: &'a str,
     },
     Minus,
-    /// A currency sign, as the word of its currency and the word for one
-    /// hundredth of it.
+    /// A currency sign, as the word of its currency, its code and the word for
+    /// one hundredth of it. The word for one hundredth has no code of its own.
     Currency {
         word: String,
+        code: Option<String>,
         minor: Option<String>,
     },
     /// A symbol with a fixed reading.
@@ -312,7 +313,7 @@ fn rewritten<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> {
 /// `rewritten` for the kinds that the lists of a pack name.
 fn rewritten_listed<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> {
     match kind {
-        TokenKind::Currency { word, minor } => TokenKind::Currency { word, minor },
+        TokenKind::Currency { word, code, minor } => TokenKind::Currency { word, code, minor },
         TokenKind::Fixed(symbol) => TokenKind::Fixed(symbol),
         TokenKind::Unit { word, .. } => TokenKind::Unit { written, word },
         TokenKind::Title { word, stop, .. } => TokenKind::Title {
@@ -357,6 +358,10 @@ impl<'a> Lexer<'a> {
         if c.is_ascii_digit() {
             return self.number();
         }
+        if let Some((value, len)) = crate::english::cents(&self.format.numbers, self.line, self.pos)
+        {
+            return self.push(TokenKind::Value(value), len);
+        }
         match normalize::minus(&self.format.numbers, self.line, self.pos) {
             Some(len) => self.push(TokenKind::Minus, len),
             None => self.punctuation(c),
@@ -369,7 +374,8 @@ impl<'a> Lexer<'a> {
         if let Some((value, suffix, len)) = forms::ordinal(data, self.from(self.pos), letters_len) {
             return Some((TokenKind::Ordinal { value, suffix }, len));
         }
-        let (value, len) = forms::moment(data, self.line, self.pos)?;
+        let english = crate::english::form(data, self.line, self.pos);
+        let (value, len) = english.or_else(|| forms::moment(data, self.line, self.pos))?;
         Some((TokenKind::Value(value), len))
     }
 

@@ -1,8 +1,10 @@
 //! Checks that need more than the shape of the manifest.
 
 mod cost;
+mod english;
 mod spelling;
 mod stress;
+mod suffix;
 mod values;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -44,6 +46,7 @@ impl Checker<'_, '_> {
         self.letters(manifest)?;
         self.boundaries(manifest)?;
         self.passes(manifest)?;
+        self.endings(manifest)?;
         self.spelling(manifest)?;
         self.acronym(manifest)?;
         self.numbers(manifest)?;

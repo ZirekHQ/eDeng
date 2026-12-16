@@ -10,6 +10,8 @@ cargo-fuzz = true
 
 [dependencies]
 edeng = { path = "../crates/edeng" }
+edeng-eng-tagger = { path = "../crates/edeng-eng-tagger" }
+edeng-eng-words = { path = "../crates/edeng-eng-words" }
 edeng-kmr = { path = "../crates/edeng-kmr" }
 libfuzzer-sys = "0.4"
 

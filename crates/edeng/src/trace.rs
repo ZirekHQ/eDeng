@@ -9,17 +9,18 @@ use crate::Phonemizer;
 
 const LETTERS: &str = "letters";
 
-/// One pass rule that fired.
+/// One pass rule or suffix that fired.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct TraceStep {
-    /// Name of the pass.
+    /// Name of the pass, or `suffix`.
     pub pass: String,
-    /// Pack file that holds the rule.
+    /// Pack file that holds the rule or suffix.
     pub file: String,
-    /// Line of the rule, counted from 1.
+    /// Line of the rule or suffix, counted from 1.
     pub line: usize,
-    /// Letters the rule read, folded as the passes read them.
+    /// Letters read, folded as the passes read them. A repaired stem shows
+    /// its repaired letters.
     pub input: String,
     /// IPA the rule wrote, which is empty for a silent rule.
     pub output: String,
@@ -60,7 +61,7 @@ impl Phonemizer {
     /// The pass rules that read the words of `text`, word by word, in the
     /// order they fire. Words are cut as [`Phonemizer::phonemize`] cuts them.
     ///
-    /// It covers pass rules only: word lists, spelling, acronyms, notes and
+    /// It covers pass rules and suffixes only: word lists, spelling, acronyms, notes and
     /// stress are left out, so a word that one of them reads can sound
     /// different in [`Phonemizer::phonemize`].
     pub fn trace(&self, text: &str) -> Vec<TraceStep> {
@@ -78,12 +79,19 @@ impl Phonemizer {
     }
 
     fn trace_piece(&self, piece: &str) -> Vec<TraceStep> {
-        let Some(pass) = self.letters() else {
-            return Vec::new();
-        };
         let word = fold(piece, self.format().fold_table());
-        let applied = self.apply_folded(&word).into_iter();
-        applied.map(|one| pass.origin.step(&word, one)).collect()
+        let mut reading = self.read_folded(word);
+        let last = reading
+            .suffix
+            .and_then(|found| Some((found, reading.applied.pop()?)));
+        let word = &reading.word;
+        let letters = reading.applied.into_iter();
+        let step = |one| Some(self.letters()?.origin.step(word, one));
+        let mut steps: Vec<_> = letters.filter_map(step).collect();
+        if let Some(((set, suffix), applied)) = last {
+            steps.push(set.step(suffix, word, applied));
+        }
+        steps
     }
 }
 
@@ -128,6 +136,34 @@ examples = [["ha", "a"]]
         let lines = PACK.lines().zip(1..);
         let mut headers = lines.filter(|(line, _)| *line == "[[pass.rule]]");
         headers.nth(rule).map(|(_, number)| number)
+    }
+
+    const SUFFIX_ONLY: &str = r#"
+schema = 1
+min_engine = "0.1.0"
+language = "toy"
+inventory_version = 1
+licence = "GPL-3.0-or-later"
+source = "test"
+
+[inventory]
+vowels = ["a"]
+consonants = ["t"]
+
+[[suffix]]
+spelling = "s"
+min_stem = 1
+forms = [{ sounds = "t" }]
+examples = [["as", "t"]]
+"#;
+
+    #[test]
+    fn a_pack_with_no_letters_pass_traces_its_suffix() -> Result<(), Box<dyn Error>> {
+        let engine = Phonemizer::from_toml_named("toy.toml", SUFFIX_ONLY)?;
+        let steps = engine.trace("as");
+        let found = steps.iter().map(|s| (&*s.input, &*s.output));
+        assert_eq!(found.collect::<Vec<_>>(), [("s", "t")]);
+        Ok(())
     }
 
     #[test]

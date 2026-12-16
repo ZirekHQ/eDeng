@@ -9,23 +9,25 @@ const MAX_NEIGHBOR_CHARS: usize = 64;
 const MAX_TYPE_CHARS: usize = 16;
 
 /// What a reading needs of the words around its token. Every `prev` and `next`
-/// that is set must match. A set `kind` never matches yet.
+/// that is set must match. A set `kind` must equal the type of the token.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct When {
     /// The folded written word before the token, in its clause.
     pub(crate) prev: Option<String>,
     /// The folded written word after the token, in its clause.
     pub(crate) next: Option<String>,
-    /// A word type. No tagger supplies types yet, so it never holds.
+    /// The type a [`Model`](crate::Model) gives the token.
     pub(crate) kind: Option<String>,
 }
 
-/// The spoken written words that stand next to a token in its clause, not yet
-/// folded. A list folds them with its own table.
+/// What a condition can ask about a token: the spoken written words next to it
+/// in its clause, not yet folded, and its type. A list folds the words with its
+/// own table.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Around<'a> {
     pub(crate) prev: Option<&'a str>,
     pub(crate) next: Option<&'a str>,
+    pub(crate) kind: Option<&'a str>,
 }
 
 /// [`Around`] with each word folded.
@@ -33,6 +35,7 @@ pub(crate) struct Around<'a> {
 pub(crate) struct Folded {
     prev: Option<String>,
     next: Option<String>,
+    kind: Option<String>,
 }
 
 impl Folded {
@@ -40,6 +43,7 @@ impl Folded {
         Around {
             prev: self.prev.as_deref(),
             next: self.next.as_deref(),
+            kind: self.kind.as_deref(),
         }
     }
 }
@@ -70,21 +74,20 @@ impl<'a> Around<'a> {
         Folded {
             prev: self.prev.map(folding),
             next: self.next.map(folding),
+            kind: self.kind.map(str::to_string),
         }
     }
 
-    /// Every condition that holds here: none, either neighbor, or both. No
-    /// condition on a type holds yet. A word has at most one reading for each,
-    /// so these bound the readings a lookup has to consider.
+    /// Every condition that holds here: every combination of `prev`, `next` and
+    /// `kind`, each absent or set to its known value. A word has at most one
+    /// reading for each, so these bound the readings a lookup has to consider.
     pub(crate) fn conditions(self) -> impl Iterator<Item = Terms<'a>> {
-        let prevs = iter::once(None).chain(self.prev.map(Some));
-        let nexts = move || iter::once(None).chain(self.next.map(Some));
-        prevs.flat_map(move |prev| {
-            nexts().map(move |next| Terms {
-                prev,
-                next,
-                kind: None,
-            })
+        fn or_not(term: Option<&str>) -> impl Iterator<Item = Option<&str>> {
+            iter::once(None).chain(term.map(Some))
+        }
+        or_not(self.prev).flat_map(move |prev| {
+            or_not(self.next)
+                .flat_map(move |next| or_not(self.kind).map(move |kind| Terms { prev, next, kind }))
         })
     }
 }
@@ -171,10 +174,17 @@ fn neighbor_fault(word: &str) -> Option<&'static str> {
     }
 }
 
-fn type_fault(kind: &str) -> Option<String> {
+/// Whether a rule can name `kind` as a word type.
+#[doc(hidden)]
+#[must_use]
+pub fn is_word_type(kind: &str) -> bool {
     let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
     let sized = !kind.is_empty() && kind.chars().count() <= MAX_TYPE_CHARS;
-    (!(sized && kind.chars().all(plain)))
+    sized && kind.chars().all(plain)
+}
+
+fn type_fault(kind: &str) -> Option<String> {
+    (!is_word_type(kind))
         .then(|| format!("`type` is 1 to {MAX_TYPE_CHARS} of a to z, 0 to 9 and `_`"))
 }
 
@@ -207,7 +217,11 @@ mod tests {
     #[test]
     fn terms_all_have_to_hold() {
         let when = When::parse("prev=the, next=of", same).unwrap_or_default();
-        let around = |prev, next| Around { prev, next };
+        let around = |prev, next| Around {
+            prev,
+            next,
+            kind: None,
+        };
         assert!(holds(&when, around(Some("the"), Some("of"))));
         assert!(!holds(&when, around(Some("the"), None)));
         assert!(!holds(&when, around(Some("a"), Some("of"))));
@@ -230,6 +244,7 @@ mod tests {
         let around = Around {
             prev: Some("a"),
             next: Some("e"),
+            kind: None,
         };
         assert_eq!(around.conditions().count(), 4);
     }

@@ -412,6 +412,21 @@ fn phonemes(ipa: &str, sounds: &Sounds<'_>) -> Result<Say, String> {
     Ok(Say::Phonemes(parts))
 }
 
+/// `stem` with the letters of `written` for as long as the two fold alike, so
+/// that a capitalized entry still matches it. `written` is compared in NFC form,
+/// and one of its letters may fold to several letters of `stem`.
+fn cased(written: &str, stem: &str, table: &FoldTable) -> String {
+    let (mut cased, mut rest) = (String::new(), stem);
+    for letter in written.nfc() {
+        let folded = fold(letter.encode_utf8(&mut [0; 4]), table);
+        let after = rest.strip_prefix(&folded).filter(|_| !folded.is_empty());
+        let Some(after) = after else { break };
+        cased.push(letter);
+        rest = after;
+    }
+    cased + rest
+}
+
 /// A faulty word list of a pack as a load error, by its first faulty line.
 pub(crate) fn pack_fault(errors: Vec<LexiconError>) -> LoadError {
     let first = errors.into_iter().next();
@@ -431,7 +446,8 @@ impl Phonemizer {
     }
 
     /// Reads words as `lexicon` lists them, before the word list of the pack.
-    /// It replaces an earlier caller list.
+    /// It replaces an earlier caller list. A suffixed word that neither list has
+    /// says the entry of its stem and the ending.
     ///
     /// Another engine may have parsed `lexicon`. It is refused when an IPA
     /// entry uses a symbol that this engine's inventory lacks, or a respelling
@@ -470,12 +486,46 @@ impl Phonemizer {
         Some(self.say(say, clause_final))
     }
 
-    /// The parts of one hyphen piece of a word.
-    pub(crate) fn sounds(&self, piece: &str, clause_final: bool, around: &Around<'_>) -> Vec<Part> {
-        match self.caller.lookup(piece, around) {
-            Some(say) => self.say(say, clause_final),
-            None => self.pack_sounds(piece, clause_final, around),
+    /// The parts of a whole token that the pack lists, or whose stem a list
+    /// has. None for a token with a hyphen, which would match the entry written
+    /// without it, or one with a camel piece that the caller lists.
+    pub(crate) fn pack_listed(
+        &self,
+        token: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Part>> {
+        if token.contains('-') || self.caller_lists_piece(token, around) {
+            return None;
         }
+        let word = self.pack_entry(token, clause_final, around);
+        word.or_else(|| self.by_stem(token, |stem| self.entry(stem, clause_final, around)))
+    }
+
+    fn caller_lists_piece(&self, token: &str, around: &Around<'_>) -> bool {
+        let pieces = part::parts(token, self.format().camel_split);
+        let mut pieces = pieces.into_iter().flatten();
+        pieces.any(|piece| self.caller.lookup(piece, around).is_some())
+    }
+
+    /// Whether one entry, not that of a stem, reads all of `spoken`: a caller
+    /// entry, or a pack entry that no hyphen or caller-listed camel piece sets
+    /// aside.
+    pub(crate) fn listed_whole(&self, spoken: &str, around: &Around<'_>) -> bool {
+        let pack = || {
+            !self.caller_lists_piece(spoken, around)
+                && self.pack_entry(spoken, false, around).is_some()
+        };
+        !spoken.contains('-') && (self.listed(spoken, false, around).is_some() || pack())
+    }
+
+    /// The parts of one hyphen piece of a word: its entry, else the entry of
+    /// its stem with the ending, else those of the rules.
+    pub(crate) fn sounds(&self, piece: &str, clause_final: bool, around: &Around<'_>) -> Vec<Part> {
+        let stem = |stem: &str| self.entry(stem, clause_final, around);
+        let word = self.entry(piece, clause_final, around);
+        let word = word.or_else(|| self.by_stem(piece, stem));
+        word.unwrap_or_else(|| self.by_rules(piece, clause_final))
     }
 
     /// [`Self::sounds`] without the caller list.
@@ -485,10 +535,36 @@ impl Phonemizer {
         clause_final: bool,
         around: &Around<'_>,
     ) -> Vec<Part> {
-        match self.words.lookup(piece, around) {
-            Some(say) => self.say(&say, clause_final),
-            None => self.by_rules(piece, clause_final),
-        }
+        let stem = |stem: &str| self.pack_entry(stem, clause_final, around);
+        let word = self.pack_entry(piece, clause_final, around);
+        let word = word.or_else(|| self.by_stem(piece, stem));
+        word.unwrap_or_else(|| self.by_rules(piece, clause_final))
+    }
+
+    /// The entry of the caller list, else that of the pack list.
+    pub(crate) fn entry(
+        &self,
+        word: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Part>> {
+        let caller = self.listed(word, clause_final, around);
+        caller.or_else(|| self.pack_entry(word, clause_final, around))
+    }
+
+    fn pack_entry(&self, word: &str, clause_final: bool, around: &Around<'_>) -> Option<Vec<Part>> {
+        let say = self.words.lookup(word, around)?;
+        Some(self.say(&say, clause_final))
+    }
+
+    /// `word` as `find` reads its stem, with the ending of its suffix.
+    fn by_stem(&self, word: &str, find: impl Fn(&str) -> Option<Vec<Part>>) -> Option<Vec<Part>> {
+        let (suffix, stem) = self.suffix_split(word)?;
+        let mut parts = find(&cased(word, &stem, self.format().fold_table()))?;
+        let last = parts.last_mut()?;
+        let ending = suffix.ending(last.phonemes.last());
+        last.phonemes.extend(ending);
+        Some(parts)
     }
 
     pub(crate) fn say(&self, say: &Say, clause_final: bool) -> Vec<Part> {
@@ -514,13 +590,19 @@ impl Phonemizer {
 
     /// Uses pack phonemes only, so that no entry leads to another respelling.
     fn respelled_piece(&self, piece: &str, clause_final: bool) -> Vec<Part> {
+        let word = self.pack_phonemes(piece);
+        let word = word.or_else(|| self.by_stem(piece, |stem| self.pack_phonemes(stem)));
+        word.unwrap_or_else(|| self.by_rules(piece, clause_final))
+    }
+
+    fn pack_phonemes(&self, word: &str) -> Option<Vec<Part>> {
         match self
             .words
-            .lookup(piece, &Around::default())
+            .lookup(word, &Around::default())
             .map(Cow::into_owned)
         {
-            Some(Say::Phonemes(parts)) => parts,
-            _ => self.by_rules(piece, clause_final),
+            Some(Say::Phonemes(parts)) => Some(parts),
+            _ => None,
         }
     }
 

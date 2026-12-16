@@ -7,8 +7,11 @@ use std::str::FromStr;
 use edeng_normalize::{Agreement, Digits, NumberData, Value};
 use unicode_normalization::UnicodeNormalization;
 
-/// Most digits of an ordinal.
+/// Most digits of an ordinal in a pack without English numbers.
 const ORDINAL_DIGITS: usize = 9;
+
+/// Most digits of an ordinal that the English reading says in words.
+const ENGLISH_ORDINAL_DIGITS: usize = 12;
 
 /// The time or date at `at`, and its bytes.
 pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value, usize)> {
@@ -16,7 +19,8 @@ pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value,
         return None;
     }
     let (before, text) = (line.get(..at)?, line.get(at..)?);
-    let (value, rest) = time(before, text).or_else(|| date(before, text))?;
+    let month_first = data.english.is_some();
+    let (value, rest) = time(before, text).or_else(|| date(before, text, month_first))?;
     Some((value, text.len() - rest.len()))
 }
 
@@ -33,17 +37,22 @@ pub(crate) fn ordinal<'a>(
     let written = rest.get(..word(rest))?;
     let mut suffixes = data.ordinals.iter();
     let suffix = suffixes.find(|suffix| suffix.nfc().eq(written.nfc()))?;
-    let value = ordinal_value(digits, suffix)?;
+    let value = ordinal_value(digits, suffix, most_ordinal_digits(data))?;
     Some((value, written, text.len() - rest.len() + written.len()))
 }
 
-fn ordinal_value(digits: &str, suffix: &str) -> Option<Value> {
-    let short = digits.len() <= ORDINAL_DIGITS && !suffix.is_empty();
+fn most_ordinal_digits(data: &NumberData) -> usize {
+    let english = data.english.as_ref();
+    english.map_or(ORDINAL_DIGITS, |_| ENGLISH_ORDINAL_DIGITS)
+}
+
+fn ordinal_value(digits: &str, suffix: &str, most: usize) -> Option<Value> {
+    let short = digits.len() <= most && !suffix.is_empty();
     let value = Digits::new(digits).filter(|_| short)?;
     Some(Value::ordinal(value, suffix, Agreement::default()))
 }
 
-fn digits_len(text: &str) -> usize {
+pub(crate) fn digits_len(text: &str) -> usize {
     let len = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     crate::steps::add(len);
     len
@@ -51,7 +60,7 @@ fn digits_len(text: &str) -> usize {
 
 /// A number of `widths` digits in `range` at the start of `text`, and the text
 /// after it.
-fn field<T: FromStr + PartialOrd>(
+pub(crate) fn field<T: FromStr + PartialOrd>(
     text: &str,
     widths: RangeInclusive<usize>,
     range: RangeInclusive<T>,
@@ -62,13 +71,13 @@ fn field<T: FromStr + PartialOrd>(
 }
 
 /// Whether `text` starts with `separator` and a digit.
-fn goes_on(text: &str, separator: char) -> bool {
+pub(crate) fn goes_on(text: &str, separator: char) -> bool {
     let rest = text.strip_prefix(separator);
     rest.is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
 /// Whether `before` ends with a digit and `separator`.
-fn follows(before: &str, separator: char) -> bool {
+pub(crate) fn follows(before: &str, separator: char) -> bool {
     let rest = before.strip_suffix(separator);
     rest.is_some_and(|rest| rest.ends_with(|c: char| c.is_ascii_digit()))
 }
@@ -94,11 +103,16 @@ fn seconds(text: &str) -> Option<(Option<u8>, &str)> {
 }
 
 /// The date at the start of `text` that is no part of a longer run with the
-/// same separator, and the text after it.
-fn date<'a>(before: &str, text: &'a str) -> Option<(Value, &'a str)> {
+/// same separator, and the text after it. `month_first` says which number a
+/// slashed date starts with.
+fn date<'a>(before: &str, text: &'a str, month_first: bool) -> Option<(Value, &'a str)> {
     let day = |separator| Some((day_first(text, separator)?, separator));
+    let slashed = || match month_first {
+        true => Some((month_then_day(text)?, '/')),
+        false => day('/'),
+    };
     let year = || Some((year_first(text)?, '-'));
-    let ((value, rest), separator) = day('.').or_else(|| day('/')).or_else(year)?;
+    let ((value, rest), separator) = day('.').or_else(slashed).or_else(year)?;
     let alone = !follows(before, separator) && !goes_on(rest, separator);
     alone.then_some((value, rest))
 }
@@ -107,6 +121,14 @@ fn day_first(text: &str, separator: char) -> Option<(Value, &str)> {
     let (day, rest) = field(text, 1..=2, 1..=31)?;
     let (month, rest) = field(rest.strip_prefix(separator)?, 1..=2, 1..=12)?;
     let (year, rest) = field(rest.strip_prefix(separator)?, 4..=4, 0..=9999)?;
+    let year = Some(year);
+    Some((Value::date(day, month, year), rest))
+}
+
+fn month_then_day(text: &str) -> Option<(Value, &str)> {
+    let (month, rest) = field(text, 1..=2, 1..=12)?;
+    let (day, rest) = field(rest.strip_prefix('/')?, 1..=2, 1..=31)?;
+    let (year, rest) = field(rest.strip_prefix('/')?, 4..=4, 0..=9999)?;
     let year = Some(year);
     Some((Value::date(day, month, year), rest))
 }

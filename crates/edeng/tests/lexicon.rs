@@ -208,6 +208,23 @@ fn the_whole_token_is_looked_up_before_its_parts() -> Result<(), Box<dyn Error>>
 }
 
 #[test]
+fn a_pack_entry_for_the_whole_token_wins_over_its_camel_parts() -> Result<(), Box<dyn Error>> {
+    let engine = load(source("akka\t/t/\n").as_bytes())?;
+    assert_eq!(say(&engine, "akKa AkKa akka"), "t t t.");
+    assert_eq!(say(&engine, "ak-ka"), "akka.");
+    Ok(())
+}
+
+#[test]
+fn a_caller_entry_for_a_part_wins_over_a_pack_entry_for_the_token() -> Result<(), Box<dyn Error>> {
+    let engine = load(source("akka\t/t/\n").as_bytes())?;
+    let lexicon = engine.parse_lexicon(&source("ka\tee\n"));
+    let lexicon = lexicon.map_err(|all| format!("{all:?}"))?;
+    assert_eq!(say(&engine.with_lexicon(lexicon)?, "akKa"), "ak ee.");
+    Ok(())
+}
+
+#[test]
 fn ipa_with_spaces_is_one_part_per_group() -> Result<(), LoadError> {
     let engine = synthetic()?;
     let out = engine.phonemize(&Input::text("a-z-a"));

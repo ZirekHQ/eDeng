@@ -37,10 +37,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "edeng-eng"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+]
+
+[[package]]
+name = "edeng-eng-tagger"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+]
+
+[[package]]
+name = "edeng-eng-words"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+ "edeng-eng",
+]
+
+[[package]]
 name = "edeng-fuzz"
 version = "0.0.0"
 dependencies = [
  "edeng",
+ "edeng-eng-tagger",
+ "edeng-eng-words",
  "edeng-kmr",
  "libfuzzer-sys",
 ]

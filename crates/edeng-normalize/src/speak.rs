@@ -3,6 +3,7 @@
 use crate::{Amount, NumberData, NumberWords, Value};
 
 mod calendar;
+mod english;
 mod sounds;
 mod words;
 
@@ -33,13 +34,29 @@ impl Piece {
 
 /// The reading of `value`.
 ///
-/// Ordinals, dates, times, and halves and quarters are read in words. The
+/// With [`NumberData::english`] set, every kind of value but an abbreviation
+/// and a symbol is read in English words. Otherwise ordinals, dates, times, and halves and quarters are read in words. The
 /// digits of any other number are read as [`grouped_sounds`] reads them, also
 /// before the unit of a half or quarter. An unknown currency or unit gives no
 /// word. A value out of range and every other kind of value give no pieces for
 /// the part that cannot be read.
 pub fn speak(value: &Value, data: &NumberData) -> Vec<Piece> {
-    let mut pieces = match value {
+    let mut pieces = match &data.english {
+        Some(english) => english::speak(value, english, data),
+        None => shared(value, data),
+    };
+    pieces.retain(|piece| !piece.text().is_empty());
+    pieces
+}
+
+/// Whether `amount` is read as a year when it stands alone in English text.
+pub fn is_year(amount: &Amount) -> bool {
+    english::is_year(amount)
+}
+
+/// The reading that grouped sounds and linked word endings give.
+fn shared(value: &Value, data: &NumberData) -> Vec<Piece> {
+    match value {
         Value::Cardinal { amount, .. } => number(data, amount),
         Value::Money { amount, currency } => money(data, amount, currency),
         Value::Unit { amount, unit } => measure(data, amount, unit),
@@ -47,9 +64,7 @@ pub fn speak(value: &Value, data: &NumberData) -> Vec<Piece> {
             .into_iter()
             .map(Piece::Word)
             .collect(),
-    };
-    pieces.retain(|piece| !piece.text().is_empty());
-    pieces
+    }
 }
 
 /// The words of a value that has no amount.

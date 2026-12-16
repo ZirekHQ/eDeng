@@ -141,14 +141,15 @@ fn flag(word: &mut Word, note: Option<&Note>) {
 }
 
 /// The word of a token: from the caller's list, else as an acronym if its
-/// clause allows them, else part by part.
+/// clause allows them, else from the pack's list, else part by part.
 fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Word {
     let (text, span) = (token.text, token.span);
     let camel_split = engine.format().camel_split;
     let clause_final = token.ends_clause && part::is_single(text, camel_split);
     let acronym = || token.acronyms.then(|| engine.acronym(text)).flatten();
     let listed = engine.listed(text, clause_final, &token.around);
-    if let Some(parts) = listed.or_else(acronym) {
+    let pack_listed = || engine.pack_listed(text, clause_final, &token.around);
+    if let Some(parts) = listed.or_else(acronym).or_else(pack_listed) {
         return part::of(span, parts);
     }
     let sounds = |piece: &str| engine.sounds(piece, clause_final, &token.around);
@@ -189,11 +190,15 @@ fn seen<'a>(line: &str, tokens: Vec<Token<'a>>, format: &TokenFormat) -> Vec<See
     tokens.map(seen).collect()
 }
 
-/// Reads a unit by itself when a note replaces its amount.
+/// Reads a unit or currency by itself when a note replaces its amount.
 fn unmeasure(tokens: &mut [Seen<'_>], replaced: &[Span], at: usize) {
     let mut gone = false;
     for (token, end, said) in tokens {
-        if let (true, TokenKind::Unit { word, .. }) = (gone, &token.kind) {
+        let counted = match &token.kind {
+            TokenKind::Unit { word, .. } | TokenKind::Currency { word, .. } => Some(word),
+            _ => None,
+        };
+        if let (true, Some(word)) = (gone, counted) {
             let alone = (!word.is_empty()).then(|| Reading::Written(word.clone()));
             *said = alone.into_iter().collect();
         }
@@ -467,6 +472,7 @@ impl<'e> Builder<'e> {
         let ends = !mem::take(&mut self.unread_last);
         let last = clause.len().saturating_sub(1);
         let folded = Self::spoken_words(&clause);
+        let types = self.engine.word_types(&folded);
         let gaps = mem::take(&mut self.gaps);
         let mut blocked = vec![false; clause.len() + 1];
         for gap in gaps {
@@ -483,6 +489,7 @@ impl<'e> Builder<'e> {
             let around = Around {
                 prev: neighbor(at.checked_sub(1), at),
                 next: neighbor(at.checked_add(1), at + 1),
+                kind: types.get(at).and_then(Option::as_deref),
             };
             let word = self.word(held, span, (ends && at == last, acronyms), around);
             self.words.push(word);

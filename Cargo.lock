@@ -162,6 +162,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "edeng-eng-words"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+ "edeng-eng",
+]
+
+[[package]]
 name = "edeng-kmr"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -973,6 +981,7 @@ name = "xtask"
 version = "0.1.0-alpha.1"
 dependencies = [
  "edeng",
+ "edeng-eng",
  "edeng-kmr",
  "edeng-testkit",
  "jsonschema",

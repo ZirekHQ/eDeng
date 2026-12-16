@@ -5,7 +5,10 @@
 
 use edeng::{LoadError, Pack, Phonemizer};
 
-const FILES: &[(&str, &[u8])] = &[("language.toml", include_bytes!("../pack/language.toml"))];
+/// The `language.toml` of the American English pack. It declares no word list.
+pub const MANIFEST: &str = include_str!("../pack/language.toml");
+
+const FILES: &[(&str, &[u8])] = &[("language.toml", MANIFEST.as_bytes())];
 
 /// The files of the American English pack.
 pub fn pack() -> Pack<'static> {

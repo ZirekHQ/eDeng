@@ -281,6 +281,15 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - Alternative, frequent words with irregular ones as golden words: not taken, because the rules alone cannot pass them.
 - Alternative, held-out words written by volunteers: not taken, because accuracy would have no number until rows arrive.
 
+### English word list
+
+`edeng-eng-words` is the English pack with a word list. Its build script joins the manifest of `edeng-eng` with `list/data.toml` and compiles `list/words.tsv`. The list holds the first CMUdict pronunciation of each word. It leaves out words that a word list cannot hold, such as words with a hyphen, a full stop, or an apostrophe at the start or the end. `cargo xtask eng-words` writes it and keeps every row with a note, which is a correction by hand.
+
+A listed word written with a capital after a small letter, such as `YouTube`, does not reach its row. The engine splits it before it looks in the pack's list (§4).
+
+- Alternative, commit the CMUdict file and convert it in the build script: not taken, because a correction would need a second file and every build would run the conversion.
+- Alternative, the list inside `edeng-eng`: not taken, because every app would carry a large list.
+
 ## 12. Licence and distribution
 
 - eDeng is GPL-3.0-or-later. An additional permission (GPL section 7) for App Store distribution is planned and not granted yet.

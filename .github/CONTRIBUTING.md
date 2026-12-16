@@ -42,7 +42,18 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-testkit`: runs the examples and golden tests of language packs.
 - `crates/edeng-kmr`: the Kurmanji pack.
 - `crates/edeng-eng`: the American English sound set. `arpabet.tsv` gives the IPA of each CMUdict symbol.
+- `crates/edeng-eng-words`: the American English word list.
 - `xtask`: repository tasks.
+
+## English word list
+
+`crates/edeng-eng-words/list/words.tsv` holds the first CMUdict pronunciation of each word. To
+correct a word, edit its `say` and add a note in the third column. To add a word, add a noted row.
+`cargo xtask eng-words <cmudict.dict>` writes the list again from a
+[CMUdict](https://github.com/cmusphinx/cmudict) file. It keeps every noted row and replaces the
+others. It leaves out the words that a word list cannot hold, such as words with a hyphen or a
+full stop, or with an apostrophe at the start or the end. For another CMUdict commit, update
+`list/data.toml`.
 
 ## Before you open a PR
 
@@ -57,7 +68,7 @@ Run the gates CI runs:
 pack does not load with its data files, when a file in a pack directory is not listed as a `[[data]]`
 entry in `language.toml`, when an entry names a missing file, or when the directory holds a symbolic
 link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `source`. CI also
-builds the four crates with Rust 1.85.
+builds the library crates with Rust 1.85.
 
 `xtask/tests/cla.rs` runs the script of the `CLA` workflow against a fake `gh`. It runs on Linux
 only and needs `bash`, `jq` and GNU `base64`.

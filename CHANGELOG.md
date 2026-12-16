@@ -11,6 +11,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The `first-full` stress strategy: primary stress on the first vowel that the pack does not list as `reduced` (#42).
 - English golden and held-out word lists with sounds from CMUdict: 291 golden words, and 1,000 unreviewed words to measure accuracy (#41, #43).
 - `[[suffix]]` and `[[repairs.<name>]]` sections in a pack. The engine cuts one suffix, repairs the stem, reads it, and adds the sound of the ending. `edeng-eng` uses them for `-s`, `-es`, `-ed` and `-ing`. Their examples pass only if the section reads the word. A pack cannot use them with `suffix-final` stress (#43).
+- The `edeng-eng-words` crate: the American English pack with a compiled word list of about 124,000 words from CMUdict. A listed word says its first CMUdict pronunciation. A spelling such as `YouTube` is still split at the capital and misses its row. `cargo xtask eng-words` writes the list and keeps the noted rows. It is not published (#44).
 - A held-out list may add a `source` column, which no row may leave empty (#41).
 - The `Model` trait and `Phonemizer::with_model`. A model gives a word type to each written word of a clause, so a `type=` condition of a word list can hold. A lookup then tries up to eight conditions instead of four. Without a model, output does not change (#47).
 

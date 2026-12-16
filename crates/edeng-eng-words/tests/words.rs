@@ -58,6 +58,20 @@ fn a_listed_word_with_inner_capitals_says_its_entry() -> Result<(), Box<dyn Erro
 }
 
 #[test]
+fn an_unlisted_suffixed_word_keeps_the_sound_of_its_listed_stem() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_words::phonemizer()?;
+    for (word, stem, ending) in [
+        ("podcasters", "podcaster", "z"),
+        ("hashtags", "hashtag", "z"),
+        ("YouTubes", "youtube", "z"),
+    ] {
+        let want = format!("{}{ending}", read(&engine, stem));
+        assert_eq!(read(&engine, word), want, "{word}");
+    }
+    Ok(())
+}
+
+#[test]
 fn the_compiled_list_stays_under_10_mb() -> Result<(), Box<dyn Error>> {
     let compiled = edeng_eng::phonemizer()?.compile_lexicon(LIST);
     let bytes = compiled.map_err(|errors| format!("{:?}", errors.first()))?;

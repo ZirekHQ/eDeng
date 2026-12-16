@@ -250,3 +250,68 @@ fn the_examples_of_endings_and_repairs_run_the_whole_chain() -> Result<(), LoadE
     assert_eq!(words, ["tappo", "tabs", "tappo", "tio", "bako"]);
     Ok(())
 }
+
+/// The readings of `words` with `pack` as the word list of the pack and
+/// `caller` as the caller list.
+fn listed(pack: &str, caller: &str, words: &[&str]) -> Result<Vec<String>, Box<dyn Error>> {
+    let source =
+        format!("{PACK}\n[[data]]\nfile = \"words.tsv\"\nlicence = \"MIT\"\nsource = \"test\"\n");
+    let header = "written\tsay\tnote\n";
+    let pack = format!("{header}{pack}");
+    let files = [
+        ("language.toml", source.as_bytes()),
+        ("words.tsv", pack.as_bytes()),
+    ];
+    let engine = Phonemizer::from_pack(&edeng::Pack::new(&files))?;
+    let caller = engine.parse_lexicon(&format!("{header}{caller}"));
+    let caller = caller.map_err(|errors| format!("{errors:?}"))?;
+    let engine = engine.with_lexicon(caller)?;
+    Ok(words.iter().map(|word| read(&engine, word)).collect())
+}
+
+#[test]
+fn a_listed_stem_takes_the_ending() -> Result<(), Box<dyn Error>> {
+    let found = listed("tab\t/tib/\n", "", &["tabs", "Tabs", "TABS"])?;
+    assert_eq!(found, ["tibz", "tibz", "tibz"]);
+    Ok(())
+}
+
+#[test]
+fn the_repaired_stem_is_the_one_looked_up() -> Result<(), Box<dyn Error>> {
+    assert_eq!(listed("tap\t/tip/\n", "", &["tappo"])?, ["tipo"]);
+    Ok(())
+}
+
+#[test]
+fn the_ending_follows_the_last_sound_of_a_listed_stem() -> Result<(), Box<dyn Error>> {
+    assert_eq!(listed("tab\t/tik/\n", "", &["tabs"])?, ["tiks"]);
+    Ok(())
+}
+
+#[test]
+fn a_listed_word_wins_over_a_listed_stem() -> Result<(), Box<dyn Error>> {
+    let found = listed("tabs\t/bat/\n", "tab\t/tib/\n", &["tabs"])?;
+    assert_eq!(found, ["bat"]);
+    Ok(())
+}
+
+#[test]
+fn a_caller_stem_wins_over_a_pack_stem() -> Result<(), Box<dyn Error>> {
+    let found = listed("tab\t/bat/\n", "tab\t/tib/\n", &["tabs"])?;
+    assert_eq!(found, ["tibz"]);
+    Ok(())
+}
+
+#[test]
+fn a_capital_stem_entry_takes_the_ending() -> Result<(), Box<dyn Error>> {
+    let found = listed("Tab\t/tib/\n", "", &["Tabs", "tabs"])?;
+    assert_eq!(found, ["tibz", "tabz"]);
+    Ok(())
+}
+
+#[test]
+fn a_stem_of_respelled_text_is_looked_up_in_the_pack() -> Result<(), Box<dyn Error>> {
+    let found = listed("tab\t/tib/\n", "kab\ttabs\n", &["kab"])?;
+    assert_eq!(found, ["tibz"]);
+    Ok(())
+}

@@ -148,17 +148,22 @@ impl Suffix {
         repaired.unwrap_or_else(|| (stem.to_string(), None))
     }
 
-    /// Appends the spelling to the stem `word` and the ending to the readings
-    /// of the stem. The ending takes the first form that holds for the last
-    /// sound of the stem, and has no sound when none holds.
+    /// The sounds of the ending: those of the first form that holds for `last`,
+    /// the last sound of the stem, and none when no form holds.
+    pub(crate) fn ending(&self, last: Option<&Phoneme>) -> Vec<Phoneme> {
+        let holds = |form: &&Form| form.holds(last.map(|phoneme| phoneme.symbol.as_str()));
+        let form = self.forms.iter().find(holds);
+        form.map(|form| form.phonemes.clone()).unwrap_or_default()
+    }
+
+    /// Appends the spelling to the stem `word` and the [`Self::ending`] to the
+    /// readings of the stem.
     pub(crate) fn appended(&self, mut word: String, stem: &mut Vec<Applied>) -> String {
         let start = word.len();
         word.push_str(&self.spelling);
         let last = stem.iter().rev().find_map(|one| one.phonemes.last());
-        let holds = |form: &&Form| form.holds(last.map(|phoneme| phoneme.symbol.as_str()));
-        let form = self.forms.iter().find(holds);
         stem.push(Applied {
-            phonemes: form.map(|form| form.phonemes.clone()).unwrap_or_default(),
+            phonemes: self.ending(last),
             rule: 0,
             at: start..word.len(),
         });

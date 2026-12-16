@@ -263,6 +263,13 @@ impl Phonemizer {
         &self.format
     }
 
+    /// The suffix of `word` and its stem, folded, with the first repair that
+    /// holds.
+    pub(crate) fn suffix_split(&self, word: &str) -> Option<(&Suffix, String)> {
+        let word = fold(word, self.format.fold_table());
+        self.suffixes.as_ref()?.split(&word)
+    }
+
     /// Lines of the suffix and the repair that read one hyphen piece.
     pub(crate) fn piece_sections(&self, piece: &str) -> Vec<usize> {
         let word = fold(piece, self.format.fold_table());

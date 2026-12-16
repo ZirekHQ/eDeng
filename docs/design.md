@@ -93,7 +93,7 @@ A pack lists its passes in order. There are three types: `letters`, `stress`, `s
 - Each pass runs once, in one direction. It never re-reads its own output.
 - Context length is bounded. A respelling in the word list never triggers a second lookup.
 - Suffix sets mark boundaries. A rule's `scope` says whether it stops at a boundary. The word itself is never cut for the rules to the left.
-- English suffix handling also repairs the stem (restore `e`, undo doubling, `y`/`i`), requires a minimum stem length, and checks the word list again. The last check waits for an English word list (#44).
+- English suffix handling also repairs the stem (restore `e`, undo doubling, `y`/`i`), requires a minimum stem length, and checks the word list again (#75). A listed word wins over a listed stem, because the entry is the pronunciation someone wrote for that word. Only one stem is looked up, the one the pack's repairs give, so that the repairs are the one place that says what a stem is. The rejected alternative also tries the unrepaired stem, which adds a second guess for each word.
 
 ### Built-in strategies
 

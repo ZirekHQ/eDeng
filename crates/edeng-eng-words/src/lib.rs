@@ -2,7 +2,8 @@
 //!
 //! The pack of `edeng-eng` with the word sounds of CMUdict. A listed word says
 //! the sound of its row: the CMUdict pronunciation, or a correction by hand.
-//! Any other word is read by the letter rules.
+//! An unlisted word with a listed stem, such as a plural, says the stem and
+//! the ending. Any other word is read by the letter rules.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

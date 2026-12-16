@@ -100,6 +100,8 @@ Each rule needs `examples`, pairs of a word and the output of the pass for it. A
 
 A `[[suffix]]` section cuts an ending from a word, reads the stem with the `letters` pass, and adds the sound of the ending. The first suffix in file order that holds wins, and only one is cut.
 
+When no word list has a word but one has its stem, repaired if a repair holds, the word says the stem entry and then the sound of the ending. The order is: caller entry for the word, pack entry for the word, caller entry for the stem, pack entry for the stem. A capitalized entry matches the stem as the word writes it.
+
     [[suffix]]
     spelling = "ed"
     min_stem = 2

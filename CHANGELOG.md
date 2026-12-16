@@ -13,6 +13,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `[[suffix]]` and `[[repairs.<name>]]` sections in a pack. The engine cuts one suffix, repairs the stem, reads it, and adds the sound of the ending. `edeng-eng` uses them for `-s`, `-es`, `-ed` and `-ing`. Their examples pass only if the section reads the word. A pack cannot use them with `suffix-final` stress (#43).
 - The `edeng-eng-words` crate: the American English pack with a compiled word list of about 124,000 words from CMUdict. A listed word says its first CMUdict pronunciation. `cargo xtask eng-words` writes the list and keeps the noted rows. It is not published (#44).
 - A pack list is now looked up for the whole token before it is split, so a listed word written with inner capitals, such as `YouTube`, says its entry. A caller entry for a part still wins (#74).
+- A word that no list has, but whose stem is listed once a suffix is removed and the stem repaired, now says the stem entry and the sound of the ending. A listed word still wins over a listed stem (#75).
 - A held-out list may add a `source` column, which no row may leave empty (#41).
 - The `Model` trait and `Phonemizer::with_model`. A model gives a word type to each written word of a clause, so a `type=` condition of a word list can hold. A lookup then tries up to eight conditions instead of four. Without a model, output does not change (#47).
 

@@ -13,6 +13,7 @@ use crate::schema::root;
 const HEADER: &str = "written\tsay\tnote";
 const SYMBOLS: &str = include_str!("../../crates/edeng-eng/arpabet.tsv");
 const LIST: &str = "crates/edeng-eng-words/list/words.tsv";
+const HOMOGRAPHS: &str = "crates/edeng-eng-words/list/homographs.tsv";
 
 /// A converted list and how many words of the source it leaves out.
 #[derive(Debug)]
@@ -41,10 +42,23 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let cmudict = fs::read_to_string(source)?;
     let converted = convert(&engine, SYMBOLS, &cmudict, &current)?;
+    let homographs = fs::read_to_string(root().join(HOMOGRAPHS))?;
+    joins(&engine, &homographs, &converted.list)?;
     replace(&path, &converted.list)?;
     let dropped = converted.dropped;
     writeln!(io::stdout(), "{dropped} words left out")?;
     Ok(())
+}
+
+/// Fails on the first line the engine refuses of `homographs` followed by the
+/// rows of `list`, which the build of the word list joins in that order.
+fn joins(engine: &Phonemizer, homographs: &str, list: &str) -> Result<(), String> {
+    let rows = list.split_once('\n').map_or("", |(_, rows)| rows);
+    let joined = format!("{homographs}{rows}");
+    match refusals(engine, &joined).first() {
+        Some((word, why)) => Err(format!("`{word}`: {}", why.message)),
+        None => Ok(()),
+    }
 }
 
 /// Replaces the file at `path`, which keeps its old text if the write fails.
@@ -250,6 +264,21 @@ mod tests {
         }
         let alone = discarded(failed(), Ok(()), Path::new("words.tsv.new"));
         assert_eq!(alone.to_string(), "disk full");
+    }
+
+    #[test]
+    fn a_row_that_repeats_a_homograph_fallback_is_an_error() -> Result<(), Box<dyn Error>> {
+        let engine = edeng_eng::phonemizer()?;
+        let list = converted("pasty P EY1 S T IY0\n", "")?.list;
+        let conditional = "written\tsay\tnote\twhen\npasty\t/pˈæsti/\t\ttype=noun\n";
+        assert_eq!(joins(&engine, conditional, &list), Ok(()));
+        let fallback = format!("{conditional}pasty\t/pˈeɪsti/\n");
+        let got = joins(&engine, &fallback, &list);
+        assert!(
+            matches!(&got, Err(why) if why.starts_with("`pasty`: ")),
+            "{got:?}"
+        );
+        Ok(())
     }
 
     #[test]

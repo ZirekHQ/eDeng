@@ -53,7 +53,9 @@ correct a word, edit its `say` and add a note in the third column. To add a word
 `cargo xtask eng-words <cmudict.dict>` writes the list again from a
 [CMUdict](https://github.com/cmusphinx/cmudict) file. It keeps every noted row and replaces the
 others. It leaves out the words that a word list cannot hold, such as words with a hyphen or a
-full stop, or with an apostrophe at the start or the end. For another CMUdict commit, update
+full stop, or with an apostrophe at the start or the end. It writes nothing if the engine refuses
+the list joined with `list/homographs.tsv`. When a new row repeats an unconditional reading there,
+remove that row of `homographs.tsv`, or give it a condition. For another CMUdict commit, update
 `list/data.toml`.
 
 `list/homographs.tsv` holds the readings of a homograph that a word type selects, one row for each

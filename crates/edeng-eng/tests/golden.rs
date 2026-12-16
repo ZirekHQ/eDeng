@@ -18,7 +18,7 @@ fn read(engine: &Phonemizer, word: &str) -> String {
 fn a_stem_that_ends_in_i_keeps_it_before_ing() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let got = ["skiing", "trying", "tried"].map(|word| read(&engine, word));
-    assert_eq!(got, ["skˈɪɪŋ", "tɹˈaɪɪŋ", "tɹˈaɪd"]);
+    assert_eq!(got, ["skˈiɪŋ", "tɹˈaɪɪŋ", "tɹˈaɪd"]);
     Ok(())
 }
 
@@ -80,7 +80,7 @@ fn the_word_before_an_s_is_read_as_a_word_of_its_own() -> Result<(), Box<dyn Err
 fn a_stem_that_ends_in_i_keeps_it_before_ed() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let got = ["skied", "taxied", "tried", "carried"].map(|word| read(&engine, word));
-    assert_eq!(got, ["skˈɪd", "tˈæksɪd", "tɹˈaɪd", "kˈæɹid"]);
+    assert_eq!(got, ["skˈid", "tˈæksid", "tɹˈaɪd", "kˈæɹid"]);
     Ok(())
 }
 

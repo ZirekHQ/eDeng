@@ -476,6 +476,12 @@ examples = [["tiny", "taɪni"]]
 
 [[pass.rule]]
 match = "i"
+right = ["$"]
+sounds = "i"
+examples = [["taxi", "tæksi"]]
+
+[[pass.rule]]
+match = "i"
 sounds = "ɪ"
 examples = [["pig", "pɪɡ"]]
 
@@ -717,7 +723,7 @@ spelling = "ing"
 min_stem = 2
 left = ["i"]
 forms = [{ sounds = "ɪŋ" }]
-examples = [["skiing", "skˈɪɪŋ."]]
+examples = [["skiing", "skˈiɪŋ."]]
 
 [[suffix]]
 spelling = "ing"
@@ -733,14 +739,14 @@ spelling = "ed"
 min_stem = 3
 left = ["^", "s", "k", "i"]
 forms = [{ sounds = "d" }]
-examples = [["skied", "skˈɪd."]]
+examples = [["skied", "skˈid."]]
 
 [[suffix]]
 spelling = "ed"
 min_stem = 4
 left = ["^", "t", "a", "x", "i"]
 forms = [{ sounds = "d" }]
-examples = [["taxied", "tˈæksɪd."]]
+examples = [["taxied", "tˈæksid."]]
 
 [[suffix]]
 spelling = "ed"

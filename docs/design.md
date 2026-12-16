@@ -249,6 +249,20 @@ Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 - Public data used under the permission is CC0, public domain, MIT or BSD. Other GPL-compatible data goes only into GPL-only packs.
 - Every word list and model records its source.
 
+### English data
+
+Licences were read from each source on 2026-12-16; #38 lists every source checked.
+
+| Use | Source | Stated licence | Goes into |
+|---|---|---|---|
+| Word sounds, American English | [CMUdict](https://github.com/cmusphinx/cmudict) | BSD-2-Clause | The permissive pack |
+| Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | A GPL-only tagger pack |
+
+- The permissive pack has no tagger. Apps that use it, such as App Store builds, read homographs with rules and hints.
+- British English has no chosen source.
+- Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
+- Alternative, tagger data later: not taken, because tagger design (#48) needs it.
+
 ### User documentation
 
 User documentation is an Antora component in `docs/`, built by the ZirekHQ docs site (`ZirekHQ.github.io`), like the other ZirekHQ repositories. A `notify-docs` workflow tells the site about changes under `docs/`.
@@ -290,7 +304,7 @@ The English voice is trained after 0.1. The formant synthesizer is a separate pr
 
 ## 16. Open items
 
-- Licences of public English word data and tagger training data.
+- A source for British English word sounds.
 - Language pack format, versioning and hosting.
 - Tagger design.
 - Whether `edeng-ssml` ships in 0.1.

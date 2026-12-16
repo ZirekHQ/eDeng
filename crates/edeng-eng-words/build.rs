@@ -1,5 +1,5 @@
-//! Joins the English pack with the word list and compiles the list, so that
-//! loading it parses no text.
+//! Joins the English pack with the word lists and compiles them into one list,
+//! so that loading it parses no text.
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -9,10 +9,12 @@ use edeng::Phonemizer;
 
 const DATA: &str = "list/data.toml";
 const WORDS: &str = "list/words.tsv";
+const HOMOGRAPHS: &str = "list/homographs.tsv";
 
 fn main() -> Result<(), Box<dyn Error>> {
-    println!("cargo::rerun-if-changed={DATA}");
-    println!("cargo::rerun-if-changed={WORDS}");
+    for file in [DATA, WORDS, HOMOGRAPHS] {
+        println!("cargo::rerun-if-changed={file}");
+    }
     let out = PathBuf::from(env::var_os("OUT_DIR").ok_or("`OUT_DIR` is not set")?);
     let manifest = format!("{}\n{}", edeng_eng::MANIFEST, fs::read_to_string(DATA)?);
     fs::write(out.join("words.bin"), compiled(&manifest)?)?;
@@ -20,13 +22,35 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// The homograph rows come first: a reading with a condition must precede the
+/// reading of the same word without one. So the header of the homograph list
+/// heads the joined list, and that list must end in a newline.
 fn compiled(manifest: &str) -> Result<Vec<u8>, Box<dyn Error>> {
     let engine = Phonemizer::from_toml_named("language.toml", manifest)?;
-    let compiled = engine.compile_lexicon(&fs::read_to_string(WORDS)?);
+    let homographs = fs::read_to_string(HOMOGRAPHS)?;
+    let words = fs::read_to_string(WORDS)?;
+    let rows = words.split_once('\n').map_or("", |(_header, rows)| rows);
+    let compiled = engine.compile_lexicon(&format!("{homographs}{rows}"));
     compiled.map_err(|errors| {
+        let first = homographs.lines().count();
         for error in &errors {
-            eprintln!("{WORDS}:{}: {}", error.line, error.message);
+            report(error.line, first, &error.message);
         }
-        format!("`{WORDS}` has {} faulty lines", errors.len()).into()
+        format!("the word lists have {} faulty lines", errors.len()).into()
     })
+}
+
+fn report(line: usize, first: usize, message: &str) {
+    let (file, line) = source(line, first);
+    eprintln!("{file}:{line}: {message}");
+}
+
+/// The file and line of `line` in the joined list, whose first `first` lines
+/// are the homograph list.
+fn source(line: usize, first: usize) -> (&'static str, usize) {
+    if line > first {
+        (WORDS, line - first + 1)
+    } else {
+        (HOMOGRAPHS, line)
+    }
 }

@@ -43,6 +43,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-kmr`: the Kurmanji pack.
 - `crates/edeng-eng`: the American English sound set. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
+- `crates/edeng-eng-tagger`: the American English homograph tagger.
 - `xtask`: repository tasks.
 
 ## English word list
@@ -54,6 +55,19 @@ correct a word, edit its `say` and add a note in the third column. To add a word
 others. It leaves out the words that a word list cannot hold, such as words with a hyphen or a
 full stop, or with an apostrophe at the start or the end. For another CMUdict commit, update
 `list/data.toml`.
+
+`list/homographs.tsv` holds the readings of a homograph that a word type selects, one row for each
+type whose sound differs from the listed one. The build puts these rows before `words.tsv`. A word
+that `words.tsv` lacks also has a row without a condition there.
+
+## English homograph tagger
+
+`cargo xtask eng-tagger <data dir>` trains `crates/edeng-eng-tagger/model/model.tsv` on the
+`train` sentences in the `data` directory of the
+[Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData)
+at commit `8f008f021e88f8b71118a27ae655f1f3121162bc`. `types.tsv` gives the word type of each sense of that data, and a `type=`
+row of `homographs.tsv` names one of those types. The held-out sentences are only for the test
+`tests/held_out.rs`. Do not tune the training by their results.
 
 ## Before you open a PR
 
@@ -200,7 +214,7 @@ read	/ɹˈiːd/
 - `when` is empty, or terms joined by commas that must all hold: `prev=<word>`, `next=<word>`, `type=<name>`. A term appears once.
 - `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word.
 - The engine uses the first reading whose condition holds, in file order. A reading without a condition always holds, so it goes last, and a reading after it is an error. A condition is listed once for a word.
-- `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. A model added with `Phonemizer::with_model` supplies word types. eDeng ships no model yet, so without your own a `type` reading is never used.
+- `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. A model added with `Phonemizer::with_model` supplies word types. `edeng-eng-tagger` is such a model for English. Without a model, a `type` reading is never used.
 - The pieces of a hyphenated or camel-case token use the neighbors and the type of the whole token.
 - A respelling uses only the reading of a word that has no condition. A word whose readings all fail is read by the rules.
 - A caller entry wins over a pack entry for the same token, as before. A condition does not change that order.

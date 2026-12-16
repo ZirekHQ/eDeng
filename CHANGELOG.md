@@ -6,7 +6,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
-- The design of the English homograph tagger in `docs/design.md`: the model, data, size limit and measure. No tagger ships yet (#48).
+- The `edeng-eng-tagger` crate: the English homograph tagger, one small linear classifier for each of 162 homographs. With it, 93.1% of held-out sentences have the marked word read as its marked type, against 57.3% without it. `cargo xtask eng-tagger <data dir>` trains the model. `edeng-eng-words` gains 168 rows that a word type selects, such as the present `read`, and listed readings for `pasty` and `rerelease`, which change how those two sound without a model. For 18 homographs the training data has one reading only, so the tagger never selects another. It is not published (#49).
+- The design of the English homograph tagger in `docs/design.md`: the model, data, size limit and measure (#48).
 - English numbers, dates, times, years, fractions, ranges, money, units, symbols and titles in `edeng-eng`, the American way: a date is month first and a bare number from 1000 to 2099 is a year. A pack turns this on with `[numbers.english]`, which cannot be used with `[numbers.words]`. `edeng-normalize` adds the `English` type, `NumberData::english` and `is_year` (#45).
 - A title that stands for several words, such as `etc`, is read only when written with its full stop (#45).
 - The `edeng-eng` crate with the American English sound set: 24 consonants and 17 vowels in IPA, and the IPA of each CMUdict symbol. It is not published (#39).

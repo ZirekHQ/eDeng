@@ -13,7 +13,7 @@ The engine owns the processing steps. The language pack owns their content.
 . Run the language's passes.
 . Build sentences, clauses and words.
 
-Choosing a reading for a homograph over the whole clause is planned. It needs a trained model.
+A trained model that the caller adds can choose the reading of a homograph from the words of its clause. `edeng-eng-tagger` does this for English.
 
 == Output
 

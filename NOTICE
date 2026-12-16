@@ -46,5 +46,11 @@ The sound set, the symbol table and the word lists in `crates/edeng-eng/`, and t
     (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
     OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+The model and sense types in `crates/edeng-eng-tagger/` are made from the Wikipedia homograph
+data of Google (https://github.com/google-research-datasets/WikipediaHomographData), and its
+held-out test sentences are a copy of that data. The data is under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0), and its sentences come from Wikipedia. The copy
+joins the files and keeps the sense, the sentence and the place of the word.
+
 An additional permission under GPL section 7 for App Store distribution is planned. It is not
 granted yet. It will not cover eSpeak-derived material.

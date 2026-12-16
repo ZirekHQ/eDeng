@@ -4,6 +4,7 @@ mod accuracy;
 mod audit;
 mod compare;
 mod compare_file;
+mod eng_tagger;
 mod eng_words;
 mod schema;
 #[cfg(all(test, unix))]
@@ -70,7 +71,7 @@ impl fmt::Display for StepFailure {
 impl Error for StepFailure {}
 
 const USAGE: &str =
-    "usage: cargo xtask <accuracy|check|compare-espeak|compare-file|data|eng-words|schema|trace>";
+    "usage: cargo xtask <accuracy|check|compare-espeak|compare-file|data|eng-tagger|eng-words|schema|trace>";
 const FORMAT: &[&str] = &["fmt", "--all", "--", "--check"];
 const LINT: &[&str] = &[
     "clippy",
@@ -98,6 +99,8 @@ const WASM32: &[&str] = &[
     "edeng-eng",
     "-p",
     "edeng-eng-words",
+    "-p",
+    "edeng-eng-tagger",
     "-p",
     "edeng-testkit",
 ];
@@ -129,6 +132,7 @@ fn dispatch(args: &[String]) -> Result<(), Box<dyn Error>> {
         "compare-espeak" => compare::run(rest),
         "compare-file" => compare_file::run(rest),
         "data" => audit::audit_packs(),
+        "eng-tagger" => eng_tagger::run(rest),
         "eng-words" => eng_words::run(rest),
         "schema" => Ok(schema::write_schema()?),
         "trace" => trace::print(rest),

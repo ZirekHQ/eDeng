@@ -13,7 +13,7 @@ Rust library that turns text into phonemes for speech engines. Language rules li
 - Errors name the file and the line.
 
 # Layout
-- `crates/edeng` (engine), `crates/edeng-normalize`, `crates/edeng-testkit`, `crates/edeng-kmr`, `crates/edeng-eng`; repository tasks in `xtask`.
+- `crates/edeng` (engine), `crates/edeng-normalize`, `crates/edeng-testkit`, `crates/edeng-kmr`, `crates/edeng-eng`, `crates/edeng-eng-words`, `crates/edeng-eng-tagger`; repository tasks in `xtask`.
 - MSRV is Rust 1.85.
 
 # Provenance

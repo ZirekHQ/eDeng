@@ -1,4 +1,4 @@
 [[data]]
 file = "words.tsv"
 licence = "BSD-2-Clause"
-source = "CMUdict commit 7479086 (https://github.com/cmusphinx/cmudict), converted by cargo xtask eng-words"
+source = "CMUdict commit 7479086 (https://github.com/cmusphinx/cmudict), converted by cargo xtask eng-words. homographs.tsv: the readings of a word by type, from CMUdict or written by hand"

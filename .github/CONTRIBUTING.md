@@ -41,7 +41,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-normalize`: number types and number reading.
 - `crates/edeng-testkit`: runs the examples and golden tests of language packs.
 - `crates/edeng-kmr`: the Kurmanji pack.
-- `crates/edeng-eng`: the American English sound set. `arpabet.tsv` gives the IPA of each CMUdict symbol.
+- `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
 - `crates/edeng-eng-tagger`: the American English homograph tagger.
 - `xtask`: repository tasks.
@@ -309,7 +309,7 @@ lists to the rows of this list.
 A list may add a fifth column, `source`, which no row may leave empty.
 `crates/edeng-eng/tests/held_out.tsv` is the English held-out list. No command scores it yet, and it
 has no reviewed row. `crates/edeng-eng/tests/golden_words.tsv` lists the words that the English
-letter rules must read; no test reads them with the engine yet.
+letter rules must read; `tests/golden.rs` of that crate reads each one with the engine.
 
 `cargo xtask accuracy` prints the number of reviewed words and the word error rate.
 `cargo xtask accuracy <list>` scores another list with the Kurmanji pack. On a pull request, the `accuracy` job runs

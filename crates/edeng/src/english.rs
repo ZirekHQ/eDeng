@@ -164,7 +164,8 @@ fn priced(data: &NumberData, before: &str) -> bool {
         .any(|sign| before.ends_with(sign.as_str()))
 }
 
-/// A proper fraction that is no part of a longer run, as in `3/4`.
+/// A proper fraction with a denominator of 2 to 10, 16, 32 or 100 that is no
+/// part of a longer run, as in `3/4`.
 fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &'a str)> {
     let (top, rest) = text.split_at_checked(digits_len(text))?;
     let rest = rest.strip_prefix('/')?;
@@ -205,8 +206,8 @@ fn end<'a>(data: &NumberData, text: &'a str) -> Option<(f64, Amount, &'a str)> {
 }
 
 /// The digits of a whole number without its group marks, and the text after
-/// them. At most four groups are read, so a long run is not scanned again from
-/// each of its groups.
+/// them. Groups are read only after one to three digits, and at most four, so a
+/// long run is not scanned again from each of its groups.
 fn whole<'a>(data: &NumberData, text: &'a str) -> Option<(String, &'a str)> {
     let (head, mut rest) = text.split_at_checked(digits_len(text))?;
     let mut digits = head.to_owned();

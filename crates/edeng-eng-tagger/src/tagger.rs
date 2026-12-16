@@ -46,7 +46,8 @@ pub fn tagger() -> Result<Tagger, ModelError> {
 impl Tagger {
     /// Reads a model. A line `@word type type…` starts the classifier of a
     /// word, and each line `feature weight…` after it holds one weight for
-    /// each type but the first. Cells are separated by a tab.
+    /// each type but the first. Cells are separated by a tab. Any other line is
+    /// an error that names its line number.
     pub fn from_text(text: &str) -> Result<Self, ModelError> {
         let mut words = Vec::new();
         for (index, line) in text.lines().enumerate() {

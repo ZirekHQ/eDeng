@@ -16,7 +16,7 @@ map = { "’" = "'" }
 [classes]
 V = ["a", "e", "i", "o", "u"]
 C = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", "v", "x", "z"]
-# The consonants that leave a vowel before "r" r-coloured: all but "r".
+# C without "r": these leave a vowel before "r" r-coloured.
 K = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "s", "t", "v", "x", "z"]
 # The letters that can open a word before its only vowel.
 O = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", "v", "w", "x", "z"]
@@ -742,7 +742,7 @@ forms = [
 ]
 examples = [["boxes", "bˈɑksəz."], ["tries", "tɹˈaɪz."]]
 
-# Not after "s", "u", "i" or an apostrophe, so that "this", "bus" and "he's" stay whole.
+# Only after the letters in `left`, so that "this", "bus" and "he's" stay whole.
 [[suffix]]
 spelling = "s"
 min_stem = 3

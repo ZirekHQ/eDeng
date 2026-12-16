@@ -1,7 +1,7 @@
 #![no_main]
 #![forbid(unsafe_code)]
 
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 
 use edeng::{Input, Lexicon, Note, Phonemization, Phonemizer, ReadAs, Span};
 use libfuzzer_sys::fuzz_target;
@@ -13,20 +13,49 @@ type Case = (String, String, Vec<(u16, u16, u8, String)>);
 
 thread_local! {
     static ENGINE: Cell<Option<Phonemizer>> = const { Cell::new(None) };
+    static ENGLISH: OnceCell<Phonemizer> = const { OnceCell::new() };
 }
 
 fuzz_target!(|case: Case| {
     let (text, rows, notes) = case;
+    let input = noted(&text, notes);
+    kurmanji(&text, &rows, &input);
+    english(&text, &input);
+});
+
+/// The Kurmanji pack with a caller word list.
+fn kurmanji(text: &str, rows: &str, input: &Input) {
     let engine = ENGINE.take().unwrap_or_else(load);
-    let list = word_list(&engine, &rows);
+    let list = word_list(&engine, rows);
     let engine = engine.with_lexicon(list).unwrap_or_else(|error| {
         eprintln!("the engine refuses its own word list: {error}");
         std::process::exit(1)
     });
-    check(&engine, &text, &noted(&text, notes));
-    engine.trace(&text);
+    check(&engine, text, input);
+    engine.trace(text);
     ENGINE.set(Some(engine));
-});
+}
+
+/// The English pack with its word list and tagger.
+fn english(text: &str, input: &Input) {
+    ENGLISH.with(|cell| {
+        let engine = cell.get_or_init(load_english);
+        check(engine, text, input);
+        engine.trace(text);
+    });
+}
+
+fn load_english() -> Phonemizer {
+    let engine = edeng_eng_words::phonemizer().unwrap_or_else(|error| {
+        eprintln!("the English pack does not load: {error}");
+        std::process::exit(1)
+    });
+    let tagger = edeng_eng_tagger::tagger().unwrap_or_else(|error| {
+        eprintln!("the English model does not load: {error}");
+        std::process::exit(1)
+    });
+    engine.with_model(Box::new(tagger))
+}
 
 /// Exits, so that a pack that does not load fails the run.
 fn load() -> Phonemizer {

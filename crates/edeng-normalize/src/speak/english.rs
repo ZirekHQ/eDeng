@@ -211,6 +211,9 @@ impl Say<'_> {
 
     /// Two digits, the first of which may be zero.
     fn pair(&self, number: u64) -> Vec<String> {
+        if number == 0 {
+            return vec![self.english.oh.clone(); 2];
+        }
         let oh = (number < 10).then(|| self.english.oh.clone());
         let mut out: Vec<String> = oh.into_iter().collect();
         out.extend(self.below_hundred(number));

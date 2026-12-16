@@ -345,6 +345,19 @@ fn a_range_end_with_a_fraction_or_a_sign_is_no_short_year() -> Outcome {
 }
 
 #[test]
+fn a_short_year_of_two_zeros_is_two_ohs() -> Outcome {
+    let mut data = english();
+    if let Some(words) = data.english.as_mut() {
+        words.oh = "O".into();
+    }
+    let value = Value::range(amount("1999")?, amount("00")?);
+    let pieces = speak(&value, &data);
+    let said = pieces.iter().map(short).collect::<Vec<_>>().join(" ");
+    assert_eq!(said, "u19 t9 u9 to O O");
+    Ok(())
+}
+
+#[test]
 fn a_negative_sum_of_cents_keeps_its_sign() -> Outcome {
     assert_eq!(in_english(&money("-0.50", "XTS")?), "neg t5 [bits]");
     Ok(())

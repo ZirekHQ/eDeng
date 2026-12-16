@@ -94,6 +94,8 @@ const WASM32: &[&str] = &[
     "-p",
     "edeng-kmr",
     "-p",
+    "edeng-eng",
+    "-p",
     "edeng-testkit",
 ];
 

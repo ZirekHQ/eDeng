@@ -188,6 +188,18 @@ The `kurmanji-phonemizer` tests define it. Port the golden files and the inline 
   - Is a word-initial `r` always a trill?
   - Do `ö` and `ü` stay?
 
+### American English sound set
+
+Version 1 has 24 consonants and 17 vowels, written in IPA. They are the sounds of CMUdict, with its stress digits deciding two pairs:
+
+- Unstressed `AH` is `ə`, and stressed `AH` is `ʌ`.
+- Unstressed `ER` is `ɚ`, and stressed `ER` is `ɝ`.
+
+`crates/edeng-eng/arpabet.tsv` holds the IPA of each CMUdict symbol, so converting the word list needs no rules.
+
+- Alternative, one sound for each of the 39 CMUdict phonemes: not taken, because it has no `ə`, the most common English vowel.
+- Alternative, finer sounds such as the flap: not taken, because CMUdict does not mark them and rules would have to guess them.
+
 ## 10. Data format
 
 One TOML file per language, plus compiled lists for large word data.

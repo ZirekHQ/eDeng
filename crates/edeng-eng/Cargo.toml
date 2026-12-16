@@ -1,0 +1,18 @@
+[package]
+name = "edeng-eng"
+description = "The American English language pack for eDeng"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+include = ["/src/**", "/pack/**", "/COPYING", "/NOTICE"]
+
+[dependencies]
+edeng = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,10 @@
+schema = 1
+min_engine = "0.1.0"
+language = "eng"
+inventory_version = 1
+licence = "BSD-2-Clause"
+source = "American English sounds of the CMUdict symbols, written in IPA for eDeng"
+
+[inventory]
+vowels = ["ɑ", "æ", "ʌ", "ə", "ɔ", "aʊ", "aɪ", "ɛ", "ɝ", "ɚ", "eɪ", "ɪ", "i", "oʊ", "ɔɪ", "ʊ", "u"]
+consonants = ["p", "b", "t", "d", "k", "ɡ", "tʃ", "dʒ", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ", "h", "m", "n", "ŋ", "l", "ɹ", "w", "j"]

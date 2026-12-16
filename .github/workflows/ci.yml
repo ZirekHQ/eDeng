@@ -108,3 +108,4 @@ jobs:
           cargo +1.85 build --locked -p edeng-normalize
           cargo +1.85 build --locked -p edeng-testkit
           cargo +1.85 build --locked -p edeng-kmr
+          cargo +1.85 build --locked -p edeng-eng

@@ -41,6 +41,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-normalize`: number types and number reading.
 - `crates/edeng-testkit`: runs the examples and golden tests of language packs.
 - `crates/edeng-kmr`: the Kurmanji pack.
+- `crates/edeng-eng`: the American English sound set. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `xtask`: repository tasks.
 
 ## Before you open a PR

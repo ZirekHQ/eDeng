@@ -23,6 +23,9 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 
 |`edeng-kmr`
 |The Kurmanji pack.
+
+|`edeng-eng`
+|The American English sound set. It reads no words yet, and it is not on crates.io.
 |===
 
 == Plan

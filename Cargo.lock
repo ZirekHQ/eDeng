@@ -154,6 +154,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "edeng-eng"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+]
+
+[[package]]
 name = "edeng-kmr"
 version = "0.1.0-alpha.1"
 dependencies = [

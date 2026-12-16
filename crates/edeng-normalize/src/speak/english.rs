@@ -33,7 +33,8 @@ fn item(list: &[String], at: u64) -> String {
 pub(super) fn is_year(amount: &Amount) -> bool {
     let digits = amount.integer.as_str();
     let number = digits.parse().ok().filter(|_| digits.len() == 4);
-    amount.fraction.is_none() && number.is_some_and(|n| YEARS.contains(&n))
+    let plain = !amount.negative && amount.fraction.is_none();
+    plain && number.is_some_and(|n| YEARS.contains(&n))
 }
 
 struct Say<'a> {
@@ -81,13 +82,13 @@ impl Say<'_> {
         out
     }
 
-    /// The cardinal, or each digit of a number with a leading zero or of
-    /// [`TOO_LONG`] digits.
+    /// The cardinal, or each digit of a number with a leading zero or too long
+    /// for one.
     fn integer(&self, digits: &Digits) -> Vec<String> {
         let text = digits.as_str();
         let led = text.len() > 1 && text.starts_with('0');
         match text.parse() {
-            Ok(number) if !led && text.len() < TOO_LONG => self.cardinal(number),
+            Ok(number) if !led => self.cardinal(number),
             _ => self.digits(digits),
         }
     }
@@ -98,7 +99,16 @@ impl Say<'_> {
         each.collect()
     }
 
+    /// The words of `number`, or of each of its digits from [`TOO_LONG`]
+    /// digits on.
     fn cardinal(&self, number: u64) -> Vec<String> {
+        match Digits::new(&number.to_string()) {
+            Some(long) if long.as_str().len() >= TOO_LONG => self.digits(&long),
+            _ => self.grouped(number),
+        }
+    }
+
+    fn grouped(&self, number: u64) -> Vec<String> {
         if number == 0 {
             return vec![item(&self.english.units, 0)];
         }
@@ -265,6 +275,7 @@ impl Say<'_> {
         let mut part = match of {
             2 => vec![self.english.half.clone()],
             4 => vec![self.english.quarter.clone()],
+            100 => vec![item(&self.english.ordinal_scales, 0)],
             of => self.ordinal(of),
         };
         if let Some(last) = part.last_mut() {
@@ -280,7 +291,8 @@ impl Say<'_> {
             true => self.year_of(&amount.integer),
             false => self.amount(amount),
         };
-        let short = is_year(from) && to.integer.as_str().len() == 2;
+        let pair = to.integer.as_str().len() == 2 && to.fraction.is_none() && !to.negative;
+        let short = is_year(from) && pair;
         let mut out = end(from);
         out.push(self.english.to.clone());
         match to.integer.as_str().parse() {
@@ -331,7 +343,10 @@ impl Say<'_> {
         let cents = Amount::new(false, cents, None);
         match (is_zero(&whole.integer), is_zero(&cents.integer)) {
             (_, true) => self.measured(&whole, word),
-            (true, false) => self.measured(&cents, minor),
+            (true, false) => {
+                let signed = Amount::new(amount.negative, cents.integer, None);
+                self.measured(&signed, minor)
+            }
             (false, false) => {
                 let mut out = self.measured(&whole, word);
                 out.push(Piece::Word(self.english.and.clone()));

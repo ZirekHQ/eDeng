@@ -40,7 +40,7 @@ struct Problem<'e> {
 pub fn classifier(word: &str, examples: &[Example]) -> String {
     let problem = Problem::new(examples);
     let head = std::iter::once(format!("@{word}"));
-    let head = head.chain(problem.kinds.iter().map(|kind| kind.to_string()));
+    let head = head.chain(problem.kinds.iter().map(ToString::to_string));
     let mut lines = vec![head.collect::<Vec<_>>().join("\t")];
     if problem.kinds.len() > 1 {
         let weights = problem.solve();

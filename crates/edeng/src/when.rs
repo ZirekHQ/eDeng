@@ -174,10 +174,17 @@ fn neighbor_fault(word: &str) -> Option<&'static str> {
     }
 }
 
-fn type_fault(kind: &str) -> Option<String> {
+/// Whether a rule can name `kind` as a word type.
+#[doc(hidden)]
+#[must_use]
+pub fn is_word_type(kind: &str) -> bool {
     let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
     let sized = !kind.is_empty() && kind.chars().count() <= MAX_TYPE_CHARS;
-    (!(sized && kind.chars().all(plain)))
+    sized && kind.chars().all(plain)
+}
+
+fn type_fault(kind: &str) -> Option<String> {
+    (!is_word_type(kind))
         .then(|| format!("`type` is 1 to {MAX_TYPE_CHARS} of a to z, 0 to 9 and `_`"))
 }
 

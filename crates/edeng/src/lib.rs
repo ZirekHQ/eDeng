@@ -41,3 +41,5 @@ pub use model::Model;
 pub use note::{Note, NoteError, ReadAs};
 pub use trace::TraceStep;
 pub use tree::{Break, Clause, Part, Phoneme, Phonemization, Sentence, Span, Stress, Word};
+#[doc(hidden)]
+pub use when::is_word_type;

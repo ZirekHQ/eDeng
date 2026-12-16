@@ -5,6 +5,7 @@ use toml::Spanned;
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
 use crate::part::{is_single, parts};
+use crate::when::Around;
 use crate::{Part, Phoneme, Phonemizer};
 
 /// One example of a pack.
@@ -65,11 +66,20 @@ impl Phonemizer {
     #[doc(hidden)]
     pub fn sections(&self, word: &str) -> Vec<usize> {
         let spoken = self.format().spoken(word);
+        if !spoken.contains('-') && self.is_listed(&spoken) {
+            return Vec::new();
+        }
         let pieces = parts(&spoken, self.format().camel_split).into_iter();
+        let pieces = pieces.flatten().filter(|piece| !self.is_listed(piece));
         pieces
-            .flatten()
             .flat_map(|piece| self.piece_sections(piece))
             .collect()
+    }
+
+    /// Whether a word list has an entry for `word`, read with no clause or
+    /// neighbor context.
+    fn is_listed(&self, word: &str) -> bool {
+        self.entry(word, false, &Around::default()).is_some()
     }
 
     /// What `read` makes of each hyphen piece, one list for each camel part.

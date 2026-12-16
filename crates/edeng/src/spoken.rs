@@ -1,7 +1,8 @@
 //! The tokens that are read in words or fixed sounds in place of their text.
 
-use edeng_normalize::{speak, Amount, NumberData, Piece, Value};
+use edeng_normalize::{speak, Agreement, Amount, English, NumberData, Piece, Value};
 
+use crate::english::is_magnitude;
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -96,7 +97,28 @@ fn fixed(symbol: &str, format: &TokenFormat) -> Vec<Piece> {
 /// before its word.
 fn amount(value: &Value, next: Option<&Token<'_>>, data: &NumberData) -> Vec<Piece> {
     let measured = next.and_then(|next| measure(value, &next.kind, data));
-    measured.map_or_else(|| speak(value, data), |(before, _)| before)
+    let counted = measured.map(|(before, _)| before);
+    let counted = counted.or_else(|| scaled(value, next?, data));
+    counted.unwrap_or_else(|| speak(value, data))
+}
+
+/// The ends of a range before a magnitude, as in `1200-1500 million`.
+fn scaled(value: &Value, next: &Token<'_>, data: &NumberData) -> Option<Vec<Piece>> {
+    let english = data.english.as_ref()?;
+    is_magnitude(next, english).then(|| ends(value, english, data))?
+}
+
+/// The two ends of a range as counts, which are never read as years, or none
+/// when `value` is no range.
+fn ends(value: &Value, english: &English, data: &NumberData) -> Option<Vec<Piece>> {
+    let Value::Range { from, to, .. } = value else {
+        return None;
+    };
+    let count = |end: &Amount| speak(&Value::cardinal(end.clone(), Agreement::default()), data);
+    let mut out = count(from);
+    out.push(Piece::Word(english.to.clone()));
+    out.extend(count(to));
+    Some(out)
 }
 
 /// What is said for a number, after "and" if it is the fraction of a mixed
@@ -153,7 +175,9 @@ fn measure(
     let amount = amount.clone();
     match next {
         TokenKind::Unit { written, .. } => Some(unit(amount, key(written), data)),
-        TokenKind::Currency { word, .. } => money(value, amount, word, data),
+        TokenKind::Currency { word, code, .. } => {
+            money(value, amount, (word, code.as_deref()), data)
+        }
         _ => None,
     }
 }
@@ -182,7 +206,7 @@ fn several(
         return None;
     };
     let word = Piece::Written(english.plural(word));
-    Some((speak(value, data), vec![word]))
+    Some((ends(value, english, data)?, vec![word]))
 }
 
 /// `measure` for an English sum. The word for one hundredth has no currency
@@ -190,17 +214,16 @@ fn several(
 fn money(
     value: &Value,
     amount: Amount,
-    word: &str,
+    (word, code): (&str, Option<&str>),
     data: &NumberData,
 ) -> Option<(Vec<Piece>, Vec<Piece>)> {
     let english = data.english.as_ref()?;
-    let mut currencies = data.currencies.iter();
-    let Some((code, _)) = currencies.find(|(_, main)| *main == word) else {
+    let Some(code) = code else {
         let word = Piece::Written(english.counted(&amount, word));
         return Some((speak(value, data), vec![word]));
     };
     let zero = amount.integer.as_str() == "0";
-    Some(split(&Value::money(amount, code.clone()), zero, data))
+    Some(split(&Value::money(amount, code.to_string()), zero, data))
 }
 
 /// Where the pieces said at the unit start: at the last piece after zero, else

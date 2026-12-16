@@ -79,7 +79,8 @@ fn symbol<'a>(text: &str, data: &NumberData) -> Option<(TokenKind<'a>, usize)> {
         let len = met(text, sign)?;
         let word = data.currencies.get(code)?.clone();
         let minor = data.minor.get(code).cloned();
-        Some((TokenKind::Currency { word, minor }, len))
+        let code = Some(code.clone());
+        Some((TokenKind::Currency { word, code, minor }, len))
     });
     let fixed = data.fixed.iter().filter_map(|sign| {
         let len = met(text, sign)?;
@@ -122,6 +123,7 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     };
     let TokenKind::Currency {
         word,
+        code,
         minor: Some(minor),
     } = &sign.kind
     else {
@@ -130,9 +132,10 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     if !stands_between([whole, sign, hundredths], after.first()) {
         return None;
     }
-    let sign_token = |word: &String| Token {
+    let sign_token = |word: &String, code: Option<String>| Token {
         kind: TokenKind::Currency {
             word: word.clone(),
+            code,
             minor: None,
         },
         span: sign.span,
@@ -144,9 +147,9 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     };
     Some([
         whole.clone(),
-        sign_token(word),
+        sign_token(word, code.clone()),
         hundredths,
-        sign_token(minor),
+        sign_token(minor, None),
     ])
 }
 
@@ -265,13 +268,23 @@ fn money(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
     while let Some(token) = tokens.next() {
         let stays = trails(&token, amount_end, tokens.peek());
         amount_end = is_amount(Some(&token)).then_some(token.span.end);
-        match stays {
+        let mixed = !held.is_empty() && starts_mixed(&token, tokens.peek());
+        if mixed {
+            out.extend(held.drain(1..));
+        }
+        match stays || mixed {
             true => out.push(token),
             false => place(token, &mut out, &mut held),
         }
     }
     out.append(&mut held);
     out
+}
+
+/// Whether `token` is the whole number of a mixed number, as in `1 1/2`.
+fn starts_mixed(token: &Token<'_>, next: Option<&Token<'_>>) -> bool {
+    let whole = matches!(token.kind, TokenKind::Value(Value::Cardinal { .. }));
+    whole && next.is_some_and(|n| matches!(n.kind, TokenKind::Value(Value::Fraction { .. })))
 }
 
 /// Whether `token` is a currency sign that touches the amount ending at

@@ -12,7 +12,7 @@ use crate::token::is_letter;
 
 mod revise;
 
-pub(crate) use revise::revise;
+pub(crate) use revise::{is_magnitude, revise};
 
 /// The halves of the day, as written.
 const PERIODS: [(&str, Meridiem); 8] = [
@@ -187,10 +187,16 @@ fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &
         .into_iter()
         .find(|dash| rest.starts_with(*dash))?;
     let (to, high, rest) = end(data, rest.strip_prefix(dash)?)?;
-    let alone = !follows(before, dash) && !goes_on(rest, dash);
+    let alone = !follows(before, dash) && !goes_on(rest, dash) && !continues(data, rest);
     let rising = from < to || is_short_year(&low, &high);
     let found = alone && rising && !is_phone(&low, &high);
     found.then(|| (Value::range(low, high), rest))
+}
+
+/// Whether `rest` makes the number before it a time or an ordinal.
+fn continues(data: &NumberData, rest: &str) -> bool {
+    let mut ordinals = data.ordinals.iter();
+    goes_on(rest, ':') || ordinals.any(|suffix| word(rest, suffix).is_some())
 }
 
 /// One end of a range: its size, its amount and the text after it.
@@ -238,7 +244,9 @@ fn is_short_year(low: &Amount, high: &Amount) -> bool {
     is_year(low) && short && later
 }
 
-/// Three digits and four, as a local telephone number is written.
+/// Three digits and four with no decimal part, as a local telephone number is
+/// written.
 fn is_phone(low: &Amount, high: &Amount) -> bool {
-    low.integer.as_str().len() == 3 && high.integer.as_str().len() == 4
+    let whole = low.fraction.is_none() && high.fraction.is_none();
+    whole && low.integer.as_str().len() == 3 && high.integer.as_str().len() == 4
 }

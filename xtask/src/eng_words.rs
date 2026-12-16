@@ -57,6 +57,9 @@ fn convert(
     current: &str,
 ) -> Result<Converted, Box<dyn Error>> {
     let mut rows = generated(symbols, cmudict)?;
+    if rows.is_empty() {
+        return Err("cmudict.dict: no words".into());
+    }
     rows.extend(noted(current)?);
     let unlisted = unlisted(engine, &rows)?;
     let dropped = unlisted.len();
@@ -173,6 +176,13 @@ mod tests {
             "{message:?}"
         );
         Ok(())
+    }
+
+    #[test]
+    fn a_source_with_no_word_is_an_error() {
+        let got = converted("", "").map(|got| got.list);
+        let message = got.map_err(|error| error.to_string());
+        assert_eq!(message, Err("cmudict.dict: no words".to_string()));
     }
 
     #[test]

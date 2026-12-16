@@ -15,6 +15,14 @@ fn read(engine: &Phonemizer, word: &str) -> String {
 }
 
 #[test]
+fn a_stem_that_ends_in_i_keeps_it_before_ing() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let got = ["skiing", "trying", "tried"].map(|word| read(&engine, word));
+    assert_eq!(got, ["skˈɪɪŋ", "tɹˈaɪɪŋ", "tɹˈaɪd"]);
+    Ok(())
+}
+
+#[test]
 fn every_golden_word_matches() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let rows = GOLDEN.lines().skip(1);

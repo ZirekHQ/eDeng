@@ -4,7 +4,7 @@
 
 mod train;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs;
 use std::io::{self, Write};
@@ -31,7 +31,7 @@ struct Recorder(Stretches);
 impl Model for Recorder {
     fn word_types(&self, words: &[&str]) -> Vec<Option<String>> {
         let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        seen.push(words.iter().map(|word| word.to_string()).collect());
+        seen.push(words.iter().copied().map(str::to_owned).collect());
         Vec::new()
     }
 }
@@ -67,7 +67,15 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
 /// because the engine does not read the marked word as often as their text has
 /// it.
 fn model(dir: &Path) -> Result<(String, usize), Box<dyn Error>> {
-    let (words, unread) = examples(sentences(dir)?)?;
+    let sentences = sentences(dir)?;
+    if sentences.is_empty() {
+        return Err(format!("{}: no sentences", dir.display()).into());
+    }
+    let homographs: BTreeSet<String> = sentences.iter().map(|s| s.word.clone()).collect();
+    let (words, unread) = examples(sentences)?;
+    if let Some(word) = homographs.iter().find(|word| !words.contains_key(*word)) {
+        return Err(format!("`{word}`: no sentence gives an example").into());
+    }
     let model = words.iter().map(|(word, all)| classifier(word, all));
     Ok((model.collect(), unread))
 }
@@ -89,8 +97,10 @@ fn examples(sentences: Vec<Sentence>) -> Result<(Examples, usize), Box<dyn Error
 /// The rows of every file of `dir` after its header line, in the order of the
 /// file names.
 fn sentences(dir: &Path) -> Result<Vec<Sentence>, Box<dyn Error>> {
-    let entries = fs::read_dir(dir)?.map(|entry| entry.map(|e| e.path()));
-    let mut files: Vec<PathBuf> = entries.collect::<io::Result<_>>()?;
+    let named = |error: io::Error| format!("{}: {error}", dir.display());
+    let entries = fs::read_dir(dir).map_err(named)?;
+    let entries = entries.map(|entry| entry.map(|e| e.path()));
+    let mut files: Vec<PathBuf> = entries.collect::<io::Result<_>>().map_err(named)?;
     files.sort();
     let mut all = Vec::new();
     for file in files {
@@ -203,6 +213,24 @@ mod tests {
         let reader = Reader::new()?;
         let got = reader.features(&sentence("read", "I read, to Read it.", 11))?;
         assert_eq!(got, Some(features(&["to", "Read", "it"], 1)));
+        Ok(())
+    }
+
+    #[test]
+    fn data_that_gives_a_homograph_no_example_is_an_error() -> Result<(), Box<dyn Error>> {
+        let dir = std::env::temp_dir().join(format!("edeng-tagger-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let fault = |dir: &Path| model(dir).err().map(|error| error.to_string());
+        let empty = fault(&dir);
+        let rows = "homograph\twordid\tsentence\tstart\nabsent\tread_past\tI read.\t0\n";
+        fs::write(dir.join("rows.tsv"), rows)?;
+        let unread = fault(&dir);
+        fs::remove_dir_all(&dir)?;
+        assert!(empty.is_some_and(|why| why.ends_with("no sentences")));
+        assert_eq!(
+            unread,
+            Some("`absent`: no sentence gives an example".into())
+        );
         Ok(())
     }
 

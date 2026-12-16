@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
 
-use edeng::Model;
+use edeng::{is_word_type, Model};
 
 use crate::features::features;
 
@@ -46,16 +46,18 @@ pub fn tagger() -> Result<Tagger, ModelError> {
 impl Tagger {
     /// Reads a model. A line `@word type type…` starts the classifier of a
     /// word, and each line `feature weight…` after it holds one weight for
-    /// each type but the first. Cells are separated by a tab. Any other line is
-    /// an error that names its line number.
+    /// each type but the first. Cells are separated by a tab. A word is in
+    /// lower case, and a type is one that a pack rule can name. No word, and no
+    /// feature of a word, comes twice. Any other line is an error that names
+    /// its line number.
     pub fn from_text(text: &str) -> Result<Self, ModelError> {
-        let mut words = Vec::new();
+        let mut words = HashMap::new();
+        let mut open = None;
         for (index, line) in text.lines().enumerate() {
-            read(line, &mut words).ok_or(ModelError { line: index + 1 })?;
+            read(line, &mut words, &mut open).ok_or(ModelError { line: index + 1 })?;
         }
-        Ok(Self {
-            words: words.into_iter().collect(),
-        })
+        words.extend(open);
+        Ok(Self { words })
     }
 
     /// The type of the word at `index`, if the model knows the word.
@@ -66,25 +68,36 @@ impl Tagger {
     }
 }
 
-/// Adds a model line to `words`: a new classifier, or weights of the last one.
-fn read(line: &str, words: &mut Vec<(String, Classifier)>) -> Option<()> {
-    if let Some(head) = line.strip_prefix('@') {
-        words.push(start(head)?);
-        return Some(());
+/// Adds a model line: a new classifier, or weights of the `open` one.
+fn read(
+    line: &str,
+    words: &mut HashMap<String, Classifier>,
+    open: &mut Option<(String, Classifier)>,
+) -> Option<()> {
+    let Some(head) = line.strip_prefix('@') else {
+        return open.as_mut()?.1.add(line);
+    };
+    words.extend(open.take());
+    let (word, classifier) = start(head)?;
+    if words.contains_key(&word) {
+        return None;
     }
-    words.last_mut()?.1.add(line)
+    *open = Some((word, classifier));
+    Some(())
 }
 
-/// The word and empty classifier of a head line.
+/// The word and empty classifier of a head line, or none when the line is
+/// malformed, the word is not lower case or a type is not a word type.
 fn start(head: &str) -> Option<(String, Classifier)> {
     let mut cells = head.split('\t');
     let word = cells.next().filter(|word| !word.is_empty())?;
     let types: Vec<String> = cells.map(str::to_string).collect();
+    let named = !types.is_empty() && types.iter().all(|kind| is_word_type(kind));
     let classifier = Classifier {
         types,
         weights: HashMap::new(),
     };
-    (!classifier.types.is_empty()).then(|| (word.to_string(), classifier))
+    (named && word == word.to_lowercase()).then(|| (word.to_string(), classifier))
 }
 
 impl Classifier {
@@ -95,8 +108,10 @@ impl Classifier {
         if weights.len() + 1 != self.types.len() {
             return None;
         }
-        self.weights.insert(feature.to_string(), weights);
-        Some(())
+        self.weights
+            .insert(feature.to_string(), weights)
+            .is_none()
+            .then_some(())
     }
 
     /// The type with the highest score, the earliest of equals.
@@ -146,5 +161,15 @@ mod tests {
         assert_eq!(fault("@read"), Some(1));
         assert_eq!(fault("@read\ta\tb\nbias\t1\t2"), Some(2));
         assert_eq!(fault("@read\ta\tb\nbias\tx"), Some(2));
+    }
+
+    #[test]
+    fn a_model_that_names_a_thing_twice_or_wrongly_names_its_line() {
+        let fault = |text| Tagger::from_text(text).err().map(|error| error.line);
+        assert_eq!(fault("@read\ta\tb\n@read\tc\td"), Some(2));
+        assert_eq!(fault("@read\ta\tb\nbias\t1\nbias\t2"), Some(3));
+        assert_eq!(fault("@Read\ta\tb"), Some(1));
+        assert_eq!(fault("@read\ta\tPast"), Some(1));
+        assert_eq!(fault("@read\ta\t"), Some(1));
     }
 }

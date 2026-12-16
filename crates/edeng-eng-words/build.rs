@@ -2,13 +2,14 @@
 //! so that loading it parses no text.
 
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use edeng::Phonemizer;
 
 const DATA: &str = "list/data.toml";
 const WORDS: &str = "list/words.tsv";
+const WORDS_HEADER: &str = "written\tsay\tnote";
 const HOMOGRAPHS: &str = "list/homographs.tsv";
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -16,10 +17,27 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("cargo::rerun-if-changed={file}");
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").ok_or("`OUT_DIR` is not set")?);
-    let manifest = format!("{}\n{}", edeng_eng::MANIFEST, fs::read_to_string(DATA)?);
-    fs::write(out.join("words.bin"), compiled(&manifest)?)?;
-    fs::write(out.join("language.toml"), manifest)?;
+    let manifest = format!("{}\n{}", edeng_eng::MANIFEST, read(DATA)?);
+    write(&out.join("words.bin"), &compiled(&manifest)?)?;
+    write(&out.join("language.toml"), manifest.as_bytes())?;
     Ok(())
+}
+
+fn read(file: &str) -> Result<String, String> {
+    fs::read_to_string(file).map_err(|error| format!("{file}: {error}"))
+}
+
+fn write(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    fs::write(file, bytes).map_err(|error| format!("{}: {error}", file.display()))
+}
+
+/// The rows of the word list after its header line. Errors when the header is
+/// not `WORDS_HEADER`.
+fn word_rows(words: &str) -> Result<&str, String> {
+    let (header, rows) = words.split_once('\n').unwrap_or((words, ""));
+    (header.trim_end_matches('\r') == WORDS_HEADER)
+        .then_some(rows)
+        .ok_or_else(|| format!("{WORDS}:1: the header is not `{WORDS_HEADER}`"))
 }
 
 /// The homograph rows come first: a reading with a condition must precede the
@@ -27,9 +45,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 /// heads the joined list, and that list must end in a newline.
 fn compiled(manifest: &str) -> Result<Vec<u8>, Box<dyn Error>> {
     let engine = Phonemizer::from_toml_named("language.toml", manifest)?;
-    let homographs = fs::read_to_string(HOMOGRAPHS)?;
-    let words = fs::read_to_string(WORDS)?;
-    let rows = words.split_once('\n').map_or("", |(_header, rows)| rows);
+    let homographs = read(HOMOGRAPHS)?;
+    let words = read(WORDS)?;
+    let rows = word_rows(&words)?;
     let compiled = engine.compile_lexicon(&format!("{homographs}{rows}"));
     compiled.map_err(|errors| {
         let first = homographs.lines().count();

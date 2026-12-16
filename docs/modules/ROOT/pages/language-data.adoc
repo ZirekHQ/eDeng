@@ -36,7 +36,7 @@ The engine guesses what a written number means:
 * A slash is a fraction over 2 to 10, 16, 32 or 100: `3/4` is "three quarters", and `9/11` is two numbers.
 * `May 5` is "May fifth", and `3pm` is "three p m".
 * `$5 million` is "five million dollars", and `$.99` is "ninety nine cents".
-* A comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
+* `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
 
 A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
 

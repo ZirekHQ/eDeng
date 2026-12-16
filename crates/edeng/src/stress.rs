@@ -53,8 +53,11 @@ impl FirstFull {
     }
 
     /// Primary on the first vowel that is not reduced, or on the first vowel
-    /// when all are.
+    /// when all are. No other sound keeps a primary mark.
     fn mark(&self, phonemes: &mut [Phoneme]) {
+        for phoneme in phonemes.iter_mut() {
+            phoneme.stress = phoneme.stress.filter(|stress| *stress != Stress::Primary);
+        }
         let full =
             |p: &Phoneme| self.vowels.contains(&p.symbol) && !self.reduced.contains(&p.symbol);
         let at = phonemes.iter().position(full).or_else(|| {

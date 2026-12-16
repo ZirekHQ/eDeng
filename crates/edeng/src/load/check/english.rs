@@ -2,7 +2,7 @@
 
 use toml::Spanned;
 
-use super::super::format::{English, List, Numbers};
+use super::super::format::{English, List, Numbers, Words};
 use super::Checker;
 use crate::LoadError;
 
@@ -12,9 +12,9 @@ impl Checker<'_, '_> {
         let Some(english) = &numbers.english else {
             return Ok(());
         };
-        if numbers.words.is_some() {
-            let message = "`[numbers.english]` cannot be used with `[numbers.words]`";
-            return Err(self.source.reject(english, message.to_owned()));
+        if let Some(table) = unread(numbers) {
+            let message = format!("`[numbers.{table}]` cannot be used with `[numbers.english]`");
+            return Err(self.source.reject(english, message));
         }
         let english = english.get_ref();
         self.english_lists(english)?;
@@ -22,7 +22,20 @@ impl Checker<'_, '_> {
         english
             .plurals
             .iter()
-            .try_for_each(|list| self.words(list, "plurals"))
+            .try_for_each(|list| self.plurals(list))
+    }
+
+    /// Each `plurals` entry names one word and gives its plural as one word.
+    fn plurals(&self, plurals: &Words) -> Result<(), LoadError> {
+        self.words(plurals, "plurals")?;
+        let spaced = |text: &str| text.contains(char::is_whitespace);
+        let fault = plurals
+            .iter()
+            .find(|(name, word)| spaced(name) || spaced(word.get_ref()));
+        fault.map_or(Ok(()), |(_, word)| {
+            let message = "a `plurals` entry is one word and its plural".to_owned();
+            Err(self.source.reject(word, message))
+        })
     }
 
     fn english_lists(&self, english: &English) -> Result<(), LoadError> {
@@ -42,6 +55,19 @@ impl Checker<'_, '_> {
         let mut suffixes = suffixes.get_ref().iter();
         suffixes.try_for_each(|suffix| self.letters_only(suffix))
     }
+}
+
+/// The first table of `numbers` that the English reader never reads.
+fn unread(numbers: &Numbers) -> Option<&'static str> {
+    [
+        ("words", numbers.words.is_some()),
+        ("sounds", numbers.sounds.is_some()),
+        ("calendar", numbers.calendar.is_some()),
+        ("clock", numbers.clock.is_some()),
+        ("ordinal", numbers.ordinal.is_some()),
+    ]
+    .into_iter()
+    .find_map(|(table, present)| present.then_some(table))
 }
 
 fn strings(english: &English) -> [(&Spanned<String>, &'static str); 15] {

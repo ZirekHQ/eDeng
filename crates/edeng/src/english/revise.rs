@@ -15,7 +15,8 @@ pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
     };
     magnitudes(tokens, english);
     for at in 0..tokens.len() {
-        let found = year(tokens, at, line).or_else(|| month_day(tokens, at, line, english));
+        let found =
+            year(tokens, at, line, english).or_else(|| month_day(tokens, at, line, english));
         let found = found.map(TokenKind::Value);
         let found = found.or_else(|| plural_unit(tokens, at, english));
         let found = found.or_else(|| half_of_range(tokens, at, english));
@@ -30,9 +31,15 @@ fn before<'t, 'a>(tokens: &'t [Token<'a>], at: usize, back: usize) -> Option<&'t
     at.checked_sub(back).and_then(|at| tokens.get(at))
 }
 
-/// The digits of a number that is written as bare digits, with no sign and no
-/// mark that joins it to another number.
-fn bare<'t>(tokens: &'t [Token<'_>], at: usize, line: &str) -> Option<&'t Digits> {
+/// The digits of a number that is written as bare digits, with no sign, no mark
+/// that joins it to another number, and no unit, currency, `%`, magnitude word
+/// or fraction after it.
+fn bare<'t>(
+    tokens: &'t [Token<'_>],
+    at: usize,
+    line: &str,
+    english: &English,
+) -> Option<&'t Digits> {
     let token = tokens.get(at)?;
     let TokenKind::Value(Value::Cardinal { amount, .. }) = &token.kind else {
         return None;
@@ -40,14 +47,18 @@ fn bare<'t>(tokens: &'t [Token<'_>], at: usize, line: &str) -> Option<&'t Digits
     let written = line.get(token.span.start..token.span.end)?;
     let plain = written == amount.integer.as_str() && !amount.negative;
     let signed = before(tokens, at, 1).is_some_and(|last| last.kind == TokenKind::Minus);
-    let counted = tokens.get(at + 1).is_some_and(counts);
+    let next = tokens.get(at + 1);
+    let counted = next.is_some_and(|next| {
+        let fraction = matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
+        fraction || counts(next) || is_magnitude(next, english)
+    });
     let alone = !signed && !counted && !joined(line, token);
     (plain && alone).then_some(&amount.integer)
 }
 
 /// A bare four-digit number, read as a year.
-fn year(tokens: &[Token<'_>], at: usize, line: &str) -> Option<Value> {
-    let digits = bare(tokens, at, line)?;
+fn year(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Option<Value> {
+    let digits = bare(tokens, at, line, english)?;
     let amount = match &tokens.get(at)?.kind {
         TokenKind::Value(Value::Cardinal { amount, .. }) => amount,
         _ => return None,
@@ -57,7 +68,7 @@ fn year(tokens: &[Token<'_>], at: usize, line: &str) -> Option<Value> {
 
 /// A day of 1 to 31 one space after the name of a month, as in `May 5`.
 fn month_day(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Option<Value> {
-    let digits = bare(tokens, at, line)?;
+    let digits = bare(tokens, at, line, english)?;
     let month = before(tokens, at, 1)?;
     let TokenKind::Word(name) = month.kind else {
         return None;
@@ -92,34 +103,51 @@ fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
         let Some([amount, sign, scale]) = tokens.get_mut(at - 2..=at) else {
             continue;
         };
-        let TokenKind::Currency { word, .. } = &sign.kind else {
-            continue;
-        };
-        let counted = matches!(amount.kind, TokenKind::Value(Value::Cardinal { .. }));
-        if counted && is_magnitude(scale, english) {
-            let word = english.plural(word);
-            sign.kind = TokenKind::Currency { word, minor: None };
+        let currency = matches!(sign.kind, TokenKind::Currency { .. });
+        let counted = matches!(
+            amount.kind,
+            TokenKind::Value(Value::Cardinal { .. } | Value::Range { .. } | Value::Fraction { .. })
+        );
+        let moves = currency && counted && is_magnitude(scale, english);
+        if let Some(plural) = pluralized(&sign.kind, english).filter(|_| moves) {
+            sign.kind = plural;
             std::mem::swap(sign, scale);
         }
     }
 }
 
-fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
+pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
     let scales = [&english.thousand, &english.million, &english.billion];
     matches!(token.kind, TokenKind::Word(word) if scales.iter().any(|scale| *scale == word))
 }
 
-/// The unit of a whole number and a fraction, in the plural, as in `2 1/2 km`.
+/// The unit or currency after a fraction whose numerator is not 1, or after a
+/// whole number and a fraction, in the plural, as in `3/4 km` and `2 1/2 km`.
 fn plural_unit<'a>(tokens: &[Token<'a>], at: usize, english: &English) -> Option<TokenKind<'a>> {
-    let TokenKind::Unit { written, word } = &tokens.get(at)?.kind else {
+    let TokenKind::Value(Value::Fraction { numerator, .. }) = &before(tokens, at, 1)?.kind else {
         return None;
     };
-    let fraction = &before(tokens, at, 1)?.kind;
-    let whole = &before(tokens, at, 2)?.kind;
-    let fraction = matches!(fraction, TokenKind::Value(Value::Fraction { .. }));
-    let mixed = fraction && matches!(whole, TokenKind::Value(Value::Cardinal { .. }));
-    let word = english.plural(word);
-    mixed.then_some(TokenKind::Unit { written, word })
+    let whole = before(tokens, at, 2).map(|token| &token.kind);
+    let mixed = matches!(whole, Some(TokenKind::Value(Value::Cardinal { .. })));
+    if !mixed && numerator.as_str() == "1" {
+        return None;
+    }
+    pluralized(&tokens.get(at)?.kind, english)
+}
+
+fn pluralized<'a>(kind: &TokenKind<'a>, english: &English) -> Option<TokenKind<'a>> {
+    match kind {
+        TokenKind::Unit { written, word } => Some(TokenKind::Unit {
+            written,
+            word: english.plural(word),
+        }),
+        TokenKind::Currency { word, code, .. } => Some(TokenKind::Currency {
+            word: english.plural(word),
+            code: code.clone(),
+            minor: None,
+        }),
+        _ => None,
+    }
 }
 
 /// The `am` or `pm` after a range, as in `4-5pm`.

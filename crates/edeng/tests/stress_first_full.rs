@@ -66,6 +66,17 @@ fn a_word_of_reduced_vowels_stresses_the_first() -> Result<(), LoadError> {
     Ok(())
 }
 
+#[test]
+fn a_stress_mark_of_a_rule_gives_way_to_the_pass() -> Result<(), LoadError> {
+    let marked = "[[pass.rule]]\nmatch = \"u\"\nsounds = \"ˈa\"\nexamples = [[\"u\", \"ˈa\"]]\n";
+    let pack = format!("{BASE}{LETTERS}{marked}{STRESS}");
+    let engine = Phonemizer::from_toml_named("x.toml", &pack)?;
+    let out = engine.phonemize(&Input::text("tatu"));
+    let texts: Vec<String> = out.sentences.iter().map(|s| s.text()).collect();
+    assert_eq!(texts, ["tˈata."]);
+    Ok(())
+}
+
 fn replaced(from: &str, to: &str) -> String {
     STRESS.replace(from, to)
 }
@@ -89,9 +100,12 @@ fn a_faulty_first_full_pass_is_rejected_with_its_line() -> Result<(), Box<dyn Er
             "`suffix-final` takes no `reduced`",
         ),
     ];
+    let above = format!("{BASE}{LETTERS}").lines().count();
     for (stress, want) in cases {
         let got = load(&stress).err().ok_or(want)?.to_string();
-        assert!(got.contains(want) && got.contains("x.toml:"), "{got}");
+        let mut lines = above + 1..=above + stress.lines().count();
+        let named = lines.any(|line| got.contains(&format!("x.toml:{line}:")));
+        assert!(got.contains(want) && named, "{got}");
     }
     Ok(())
 }

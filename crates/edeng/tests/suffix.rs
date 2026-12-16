@@ -193,6 +193,8 @@ fn a_bad_ending_names_the_file_and_the_line() {
             "`after`",
         ),
         ("after = [\"p\",", "after = [\"q\",", "unknown symbol"),
+        ("after = [\"p\",", "after = [\"ˈa\",", "stress mark"),
+        ("min_stem = 2", "min_stem = 0", "`min_stem` is 0"),
         (
             "forms = [{ sounds = \"o\" }]",
             "forms = [{ sounds = \"o\" }, { sounds = \"z\" }]",
@@ -214,6 +216,21 @@ fn a_bad_ending_names_the_file_and_the_line() {
         let found = fault(from, to);
         assert!(found.contains("toy.toml:"), "{found}");
         assert!(found.contains(wanted), "{wanted}: {found}");
+    }
+}
+
+#[test]
+fn a_bad_ending_is_reported_on_the_line_of_the_fault() {
+    let cases = [
+        ("spelling = \"o\"", "spelling = \"\""),
+        ("min_stem = 2", "min_stem = 0"),
+        ("repair = \"vowel\"", "repair = \"none\""),
+    ];
+    for (from, to) in cases {
+        let before = PACK.split(from).next().unwrap_or_default();
+        let line = before.matches('\n').count() + 1;
+        let found = fault(from, to);
+        assert!(found.contains(&format!("toy.toml:{line}:")), "{found}");
     }
 }
 
@@ -251,11 +268,31 @@ fn the_examples_of_endings_and_repairs_run_the_whole_chain() -> Result<(), LoadE
     Ok(())
 }
 
+#[test]
+fn a_listed_word_does_not_count_as_read_by_a_suffix() -> Result<(), Box<dyn Error>> {
+    let engine = with_lists("tabs\t/bat/\n", "takes\t/bat/\n")?;
+    let found: Vec<_> = ["tabs", "takes"].map(|word| engine.sections(word)).into();
+    assert_eq!(found, [Vec::<usize>::new(), Vec::new()]);
+    assert!(!with_lists("tab\t/tib/\n", "")?.sections("tabs").is_empty());
+    Ok(())
+}
+
 /// The readings of `words` with `pack` as the word list of the pack and
 /// `caller` as the caller list.
 fn listed(pack: &str, caller: &str, words: &[&str]) -> Result<Vec<String>, Box<dyn Error>> {
-    let source =
-        format!("{PACK}\n[[data]]\nfile = \"words.tsv\"\nlicence = \"MIT\"\nsource = \"test\"\n");
+    let engine = with_lists(pack, caller)?;
+    Ok(words.iter().map(|word| read(&engine, word)).collect())
+}
+
+fn with_lists(pack: &str, caller: &str) -> Result<Phonemizer, Box<dyn Error>> {
+    with_sections("", pack, caller)
+}
+
+/// [`with_lists`] with `sections` added to the pack.
+fn with_sections(sections: &str, pack: &str, caller: &str) -> Result<Phonemizer, Box<dyn Error>> {
+    let source = format!(
+        "{PACK}{sections}\n[[data]]\nfile = \"words.tsv\"\nlicence = \"MIT\"\nsource = \"test\"\n"
+    );
     let header = "written\tsay\tnote\n";
     let pack = format!("{header}{pack}");
     let files = [
@@ -265,14 +302,36 @@ fn listed(pack: &str, caller: &str, words: &[&str]) -> Result<Vec<String>, Box<d
     let engine = Phonemizer::from_pack(&edeng::Pack::new(&files))?;
     let caller = engine.parse_lexicon(&format!("{header}{caller}"));
     let caller = caller.map_err(|errors| format!("{errors:?}"))?;
-    let engine = engine.with_lexicon(caller)?;
-    Ok(words.iter().map(|word| read(&engine, word)).collect())
+    Ok(engine.with_lexicon(caller)?)
 }
 
 #[test]
 fn a_listed_stem_takes_the_ending() -> Result<(), Box<dyn Error>> {
     let found = listed("tab\t/tib/\n", "", &["tabs", "Tabs", "TABS"])?;
     assert_eq!(found, ["tibz", "tibz", "tibz"]);
+    Ok(())
+}
+
+#[test]
+fn a_decomposed_stem_takes_the_ending_like_a_composed_one() -> Result<(), Box<dyn Error>> {
+    let caller = "Béat\t/tib/\nÉbat\t/bit/\n";
+    let composed = listed("", caller, &["Béats", "BÉATS", "Ébats"])?;
+    let decomposed = listed(
+        "",
+        caller,
+        &["Be\u{301}ats", "BE\u{301}ATS", "E\u{301}bats"],
+    )?;
+    assert_eq!(decomposed, composed);
+    let ends: Vec<_> = composed.iter().step_by(2).collect();
+    assert_eq!(ends, ["tibz", "bits"]);
+    Ok(())
+}
+
+#[test]
+fn a_stem_with_an_expanding_fold_keeps_its_capital() -> Result<(), Box<dyn Error>> {
+    let fold = "\n[fold]\nalphabet = \"abdeikopstzj\"\nmap = { q = \"ta\" }\n";
+    let engine = with_sections(fold, "", "Qat\t/tib/\n")?;
+    assert_eq!(read(&engine, "Qats"), "tibz");
     Ok(())
 }
 

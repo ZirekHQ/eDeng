@@ -113,6 +113,30 @@ fn a_sum_keeps_its_magnitude_and_its_cents() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_sum_of_a_mixed_number_names_its_currency_last() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$1 1/2", "one and one half dollars"),
+        ("$1 1/2 million", "one and one half million dollars"),
+        (
+            "It is $2 3/4 now",
+            "It is two and three quarters dollars now",
+        ),
+        ("1 1/2 km", "one and one half kilometers"),
+        ("$-1 1/2", "minus one and one half dollars"),
+        (
+            "$1999 1/2",
+            "one thousand nine hundred ninety nine and one half dollars",
+        ),
+        (
+            "1999 1/2 km",
+            "one thousand nine hundred ninety nine and one half kilometers",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_month_before_its_day_is_a_date() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("May 5, 2026", "May fifth, twenty twenty six"),
@@ -189,5 +213,147 @@ fn courtesy_titles_are_read() -> Result<(), Box<dyn Error>> {
 fn an_abbreviation_of_several_words_needs_its_full_stop() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     assert_ne!(say(&engine, "etc"), say(&engine, "et cetera"));
+    Ok(())
+}
+
+fn refusal(pack: &str) -> String {
+    let loaded = Phonemizer::from_toml_named("eng.toml", pack);
+    loaded.err().map(|e| e.to_string()).unwrap_or_default()
+}
+
+#[test]
+fn a_number_table_that_english_does_not_read_is_refused() {
+    let months = ["\"a\""; 12].join(", ");
+    let ten = ["\"ə\""; 10].join(", ");
+    let eight = ["\"ə\""; 8].join(", ");
+    let tables = [
+        format!("calendar]\nmonths = [{months}]"),
+        "clock]\nhour = \"a\"\nquarter = \"a\"\nhalf = \"a\"\nto = \"a\"\nminute = \"a\"\n\
+         second = \"a\""
+            .to_string(),
+        "ordinal]\nplain = [\"a\", \"b\"]\nformal = [\"a\", \"b\"]".to_string(),
+        format!(
+            "sounds]\nunits = [{ten}]\nteens = [{ten}]\ntens = [{eight}]\nand = \"ə\"\n\
+             hundred = \"ə\"\nthousand = \"ə\"\nmillion = \"ə\"\ndecimal_word = \"a\""
+        ),
+    ];
+    for table in tables {
+        let found = refusal(&format!("{}\n[numbers.{table}\n", edeng_eng::MANIFEST));
+        assert!(found.contains("eng.toml:"), "{table}: {found}");
+        assert!(
+            found.contains("cannot be used with `[numbers.english]`"),
+            "{table}: {found}"
+        );
+    }
+}
+
+#[test]
+fn currencies_that_share_a_word_keep_their_own_hundredth() -> Result<(), Box<dyn Error>> {
+    let pound = "word = \"pound\", minor = \"penny\"";
+    let shared = "word = \"dollar\", minor = \"penny\"";
+    let manifest = edeng_eng::MANIFEST.replacen(pound, shared, 1);
+    let engine = Phonemizer::from_toml_named("eng.toml", &manifest)?;
+    for (input, spoken) in [
+        ("$1.01", "one dollar and one cent"),
+        ("£1.01", "one dollar and one penny"),
+    ] {
+        assert_eq!(say(&engine, input), say(&engine, spoken), "{input}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_plural_of_more_than_one_word_is_refused() {
+    for (from, to) in [
+        ("penny = \"pence\"", "penny = \"pen ce\""),
+        ("penny = \"pence\"", "\"a penny\" = \"pence\""),
+    ] {
+        let found = refusal(&edeng_eng::MANIFEST.replacen(from, to, 1));
+        assert!(
+            found.contains("eng.toml:") && found.contains("one word"),
+            "{found}"
+        );
+    }
+}
+
+#[test]
+fn a_fraction_of_a_hundred_is_read_in_hundredths() -> Result<(), Box<dyn Error>> {
+    let pairs = [("1/100", "one hundredth"), ("3/100", "three hundredths")];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn counted_range_ends_are_no_years() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "$1999-2500",
+            "one thousand nine hundred ninety nine to two thousand five hundred dollars",
+        ),
+        (
+            "1200-1500 km",
+            "one thousand two hundred to one thousand five hundred kilometers",
+        ),
+        (
+            "1200-1500 million",
+            "one thousand two hundred to one thousand five hundred million",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "1999 million",
+            "one thousand nine hundred ninety nine million",
+        ),
+        (
+            "$1999 million",
+            "one thousand nine hundred ninety nine million dollars",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_a_sum_keeps_its_magnitude() -> Result<(), Box<dyn Error>> {
+    let pairs = [("$5-10 million", "five to ten million dollars")];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_does_not_run_into_a_time_or_an_ordinal() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let to = say(&engine, "to");
+    for text in ["3-4:30pm", "5-10th"] {
+        let said = say(&engine, text);
+        assert!(!to.iter().any(|to| said.contains(to)), "{text}: {said:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_telephone_number_with_a_decimal_end_is_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [(
+        "123.5-1234.5 km",
+        "one hundred twenty three point five to one thousand two hundred thirty four point five kilometers",
+    )];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unit_after_a_fraction_above_one_is_plural() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("3/4 km", "three quarters kilometers"),
+        ("1/2 km", "one half kilometer"),
+        ("2 1/2 km", "two and one half kilometers"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
     Ok(())
 }

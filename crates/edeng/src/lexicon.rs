@@ -413,13 +413,18 @@ fn phonemes(ipa: &str, sounds: &Sounds<'_>) -> Result<Say, String> {
 }
 
 /// `stem` with the letters of `written` for as long as the two fold alike, so
-/// that a capitalized entry still matches it.
+/// that a capitalized entry still matches it. `written` is compared in NFC form,
+/// and one of its letters may fold to several letters of `stem`.
 fn cased(written: &str, stem: &str, table: &FoldTable) -> String {
-    let alike = |&(w, s): &(char, char)| fold(&w.to_string(), table) == s.to_string();
-    let kept = written.chars().zip(stem.chars()).take_while(alike);
-    let mut cased: String = kept.map(|(w, _)| w).collect();
-    cased.extend(stem.chars().skip(cased.chars().count()));
-    cased
+    let (mut cased, mut rest) = (String::new(), stem);
+    for letter in written.nfc() {
+        let folded = fold(letter.encode_utf8(&mut [0; 4]), table);
+        let after = rest.strip_prefix(&folded).filter(|_| !folded.is_empty());
+        let Some(after) = after else { break };
+        cased.push(letter);
+        rest = after;
+    }
+    cased + rest
 }
 
 /// A faulty word list of a pack as a load error, by its first faulty line.
@@ -522,7 +527,12 @@ impl Phonemizer {
     }
 
     /// The entry of the caller list, else that of the pack list.
-    fn entry(&self, word: &str, clause_final: bool, around: &Around<'_>) -> Option<Vec<Part>> {
+    pub(crate) fn entry(
+        &self,
+        word: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Part>> {
         let caller = self.listed(word, clause_final, around);
         caller.or_else(|| self.pack_entry(word, clause_final, around))
     }

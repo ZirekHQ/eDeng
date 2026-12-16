@@ -694,6 +694,14 @@ rule = "default"
 
 # Suffixes: the first that holds wins. Each stem is read as a word of its own.
 
+# A stem in "i" keeps it before "ing", so it gets none of the repairs below.
+[[suffix]]
+spelling = "ing"
+min_stem = 2
+left = ["i"]
+forms = [{ sounds = "ɪŋ" }]
+examples = [["skiing", "skˈɪɪŋ."]]
+
 [[suffix]]
 spelling = "ing"
 min_stem = 2

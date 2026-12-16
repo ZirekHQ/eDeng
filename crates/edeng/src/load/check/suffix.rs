@@ -93,13 +93,21 @@ impl Checker<'_, '_> {
 
     fn form(&self, form: &Form) -> Result<(), LoadError> {
         self.rule_sounds(&form.sounds)?;
-        form.after.iter().try_for_each(|sound| {
-            if self.phonemes(sound)? == 1 {
-                return Ok(());
-            }
-            let message = format!("`{}` is not one sound", sound.get_ref());
-            Err(self.source.reject(sound, message))
-        })
+        form.after
+            .iter()
+            .try_for_each(|sound| self.last_sound(sound))
+    }
+
+    /// An `after` sound is one sound with no stress mark, since a stem holds its
+    /// last sound without stress.
+    fn last_sound(&self, sound: &Spanned<String>) -> Result<(), LoadError> {
+        let fault = match self.phonemes(sound)? {
+            1 if !sound.get_ref().contains(['ˈ', 'ˌ']) => return Ok(()),
+            1 => "has a stress mark",
+            _ => "is not one sound",
+        };
+        let message = format!("`{}` {fault}", sound.get_ref());
+        Err(self.source.reject(sound, message))
     }
 
     fn repair(&self, spanned: &Spanned<Repair>) -> Result<(), LoadError> {

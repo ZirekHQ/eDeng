@@ -139,6 +139,19 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - A tagger implements `Model::word_types`: it gets written words in text order and answers with one type or none for each. The engine calls it once per clause. The contract does not promise a whole clause, so the engine can widen the stretch to a sentence without a new signature.
   - Alternative, one call per sentence now: not taken, because the engine reads one clause at a time and no tagger exists to show that it needs more (#48).
   - Alternative, one call per homograph: rejected, because a sequence tagger would repeat its work and a long clause would cost quadratic time.
+
+### English homograph tagger
+
+- **Model:** one small linear classifier (logistic regression) for each homograph, in Rust with no new dependency. It reads the two words on each side of the homograph, their endings, and capital letters. A word with no classifier gets no type.
+  - Alternative, a part-of-speech tagger for all words: not taken, because it needs a second data set and cannot split two noun readings such as `bass`.
+  - Alternative, a small neural net: not taken, because it needs an inference runtime, and about 90 sentences for each word are too few.
+- **Data:** Google's Wikipedia homograph data (§12), at a pinned commit: 162 homographs, 14,487 training sentences and 1,615 held-out sentences. A task in `xtask` trains from the training sentences only. It splits them into words with the engine, so training sees the words that the model gets. The same data and code give the same model file.
+- **Readings:** the model names a type. The conditioned rows are in the word list of `edeng-eng-words`, with type names of our own such as `past`. The rows do nothing without a model. The readings come from CMUdict. At most 126 of the 162 homographs have two or more pronunciations there, so we write the missing readings ourselves in the same sounds. We do not copy the pronunciation column of Google's data, because it is Apache-2.0.
+  - Alternative, rows inside the tagger package: not taken, because apps would have to load two lists and keep them in step.
+- **Package:** `edeng-eng-tagger`, GPL-3.0-or-later. It records its data and licence.
+- **Size limit:** the model file is at most 1 MB.
+- **Measure:** the share of the held-out sentences in which the engine reads the marked word correctly. The tagger passes when its share is higher than both the share without a model and 84.0%, the share of the most common training reading of each word. Training and tuning never read the held-out sentences.
+  - Alternative, beat only the share without a model: not taken, because counting the training labels would pass it.
 ## 8. API
 
 ```rust
@@ -358,6 +371,5 @@ The English voice is trained after 0.1. The formant synthesizer is a separate pr
 
 - A source for British English word sounds.
 - Language pack format, versioning and hosting.
-- Tagger design.
 - Whether `edeng-ssml` ships in 0.1.
 - Who retrains English, Spanish and Arabic voices.

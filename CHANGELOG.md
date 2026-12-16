@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The design of the English homograph tagger in `docs/design.md`: the model, data, size limit and measure. No tagger ships yet (#48).
 - English numbers, dates, times, years, fractions, ranges, money, units, symbols and titles in `edeng-eng`, the American way: a date is month first and a bare number from 1000 to 2099 is a year. A pack turns this on with `[numbers.english]`, which cannot be used with `[numbers.words]`. `edeng-normalize` adds the `English` type, `NumberData::english` and `is_year` (#45).
 - A title that stands for several words, such as `etc`, is read only when written with its full stop (#45).
 - The `edeng-eng` crate with the American English sound set: 24 consonants and 17 vowels in IPA, and the IPA of each CMUdict symbol. It is not published (#39).

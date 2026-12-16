@@ -82,6 +82,14 @@ fn a_neighbor_is_a_word_of_the_same_clause() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_piece_of_a_hyphenated_token_does_not_see_the_piece_before_it() -> Result<(), Box<dyn Error>> {
+    for engine in both("ta\t/te/\t\tprev=ka\nta\t/ae/\n")? {
+        assert_eq!(say(&engine, "ka-ta"), say(&engine, "ka-ae"));
+    }
+    Ok(())
+}
+
+#[test]
 fn a_neighbor_matches_by_folded_form() -> Result<(), Box<dyn Error>> {
     for engine in both("ta\t/te/\t\tprev=qa\nta\t/ae/\n")? {
         assert_eq!(say(&engine, "KA ta"), "ka te.");

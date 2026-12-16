@@ -14,10 +14,6 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
-- A word list with many readings of one word loads in linear time. The parser keeps the conditions of a word in a set, where it scanned every earlier reading (#46).
-- The loader refuses a `words.bin` that repeats a condition of a key with another reading between, as the parser refuses it in a `words.tsv` (#46).
-- A `when` column accepts spaces around `=`, as in `prev = ka` (#46).
-
 - The loader accepts a compiled key whose capital composes to a titlecase letter, such as `ᾈ`. `compile_lexicon` wrote such a key and the loader refused it as being in the wrong table (#40).
 - The engine refuses a `words.bin` whose symbol table is not in strictly rising order, or that holds a symbol no entry uses. `compile_lexicon` never writes such a file (#66).
 - A large word list with capitalised respellings loads in under 50 ms, like one in lowercase. A respelling that is not composed (NFC) is still checked more slowly (#65).
@@ -27,7 +23,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
-- A word list may give one word several readings. A header with a fourth column, `written`, `say`, `note`, `when`, lets a row carry a condition: `prev=<word>`, `next=<word>` or `type=<name>`, joined by commas. The engine uses the first reading whose condition holds, so a reading without a condition goes last. `prev` and `next` name the folded written word next to the token in its clause. A `type` is checked for its form, but never holds until a tagger supplies word types (#46).
+- A word list may give one word several readings. A header with a fourth column, `written`, `say`, `note`, `when`, lets a row carry a condition: `prev=<word>`, `next=<word>` or `type=<name>`, joined by commas. The engine uses the first reading whose condition holds, so a reading without a condition goes last. A condition may not repeat within a word, in `words.tsv` or in `words.bin`, and the parser checks it in linear time. A `when` column accepts spaces around `=`. `prev` and `next` name the folded written word next to the token in its clause. A `type` is checked for its form, but never holds until a tagger supplies word types (#46).
 - An Antora documentation component in `docs/` (`antora.yml` and pages under `docs/modules/ROOT/`), and a `notify-docs` workflow that tells the docs site about changes under `docs/` (#51).
 - A currency in `[numbers.currencies]` may have a `minor` word. A sign that touches a number on both sides, with exactly two digits after it, reads both amounts: `5€50` reads as five euro, fifty sent in the Kurmanji pack. Other digit counts keep the rule of #55, and a currency without `minor` is read as before (#62).
 - Compiled word lists: `Phonemizer::compile_lexicon` makes the bytes of `words.bin`, and a pack may hold that file in place of `words.tsv`. The engine searches it in place instead of building a table of its entries (#40).

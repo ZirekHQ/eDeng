@@ -442,6 +442,22 @@ map = { q = "k" }
     }
 
     #[test]
+    fn a_condition_has_a_size_and_a_type_the_parser_can_give() -> Result<(), LoadError> {
+        let long = "a".repeat(65);
+        let empty = "`prev` is empty or longer than 64 characters";
+        assert_eq!(readings(vec![("ka", after(&long))])?, of_entry(1, empty));
+        assert_eq!(readings(vec![("ka", after(&long[..64]))])?, None);
+        let kind = |kind: &str| When {
+            kind: Some(kind.into()),
+            ..When::default()
+        };
+        let message = "`type` is 1 to 16 of a to z, 0 to 9 and `_`";
+        assert_eq!(readings(vec![("ka", kind("Noun"))])?, of_entry(1, message));
+        assert_eq!(readings(vec![("ka", kind("noun"))])?, None);
+        Ok(())
+    }
+
+    #[test]
     fn a_flag_byte_names_only_conditions_that_exist() -> Result<(), LoadError> {
         let mut bytes = encode(&image(&[], &[("ka", ipa(1))])?);
         let at = bytes.len() - 6;

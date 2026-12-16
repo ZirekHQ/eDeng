@@ -40,6 +40,58 @@ minus_after = "([,;:\"“"
 lowercase_continues = true
 camel_split = true
 
+[numbers.format]
+group = ","
+decimal = "."
+
+# The American reading: a date is month first, a bare 1000 to 2099 is a year.
+[numbers.english]
+units = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+ordinal_units = ["zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
+ordinal_tens = ["twentieth", "thirtieth", "fortieth", "fiftieth", "sixtieth", "seventieth", "eightieth", "ninetieth"]
+ordinal_scales = ["hundredth", "thousandth", "millionth", "billionth"]
+ordinal_suffixes = ["st", "nd", "rd", "th"]
+hundred = "hundred"
+thousand = "thousand"
+million = "million"
+billion = "billion"
+point = "point"
+oh = "oh"
+and = "and"
+to = "to"
+oclock = "o'clock"
+minus = "minus"
+am = "a m"
+pm = "p m"
+second = "second"
+half = "half"
+quarter = "quarter"
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+plurals = { penny = "pence", foot = "feet", inch = "inches" }
+symbols = { "%" = "percent", "&" = "and", "@" = "at" }
+
+[numbers.currencies]
+USD = { sign = "$", word = "dollar", minor = "cent" }
+EUR = { sign = "€", word = "euro", minor = "cent" }
+GBP = { sign = "£", word = "pound", minor = "penny" }
+
+[numbers.units]
+km = "kilometer"
+cm = "centimeter"
+mm = "millimeter"
+kg = "kilogram"
+mg = "milligram"
+ml = "milliliter"
+
+[numbers.titles]
+Dr = "doctor"
+Mr = "mister"
+Mrs = "missus"
+Ms = "miz"
+Prof = "professor"
+etc = "et cetera"
+
 [[pass]]
 type = "letters"
 

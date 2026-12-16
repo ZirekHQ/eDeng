@@ -2,6 +2,7 @@
 //!
 //! The pack reads common spelling patterns and puts primary stress on the first
 //! vowel that is not reduced. It has no exception lists, so many words are read wrong.
+//! It reads numbers, dates, times, money and units as words, the American way.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

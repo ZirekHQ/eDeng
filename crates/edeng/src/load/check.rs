@@ -1,6 +1,7 @@
 //! Checks that need more than the shape of the manifest.
 
 mod cost;
+mod english;
 mod spelling;
 mod stress;
 mod suffix;

@@ -32,6 +32,8 @@ pub(crate) fn add_numbers(data: &mut NumberData, numbers: &Numbers) {
     data.words = number_words(numbers);
     let sounds = numbers.sounds.iter();
     sounds.for_each(|sounds| number_sounds(&mut data.sounds, sounds));
+    let english = numbers.english.iter();
+    english.for_each(|english| crate::english::add(data, english.get_ref()));
 }
 
 fn number_sounds(out: &mut NumberSounds, sounds: &format::NumberSounds) {
@@ -101,7 +103,7 @@ fn ordinal_endings(out: &mut NumberWords, ordinal: &Ordinal) {
     }
 }
 
-fn texts(list: &List) -> Vec<String> {
+pub(crate) fn texts(list: &List) -> Vec<String> {
     let words = list.get_ref().iter();
     words.map(|word| word.get_ref().clone()).collect()
 }
@@ -226,7 +228,9 @@ fn groups_end(data: &NumberData, text: &str, head: usize) -> usize {
 /// The digits after a decimal or group mark at the start of `text`, and the
 /// bytes of the mark and the digits.
 fn fraction<'a>(data: &NumberData, text: &'a str) -> Option<(&'a str, usize)> {
-    [&data.decimal, &data.group].into_iter().find_map(|mark| {
+    let group = data.english.is_none().then_some(&data.group);
+    let mut marks = [Some(&data.decimal), group].into_iter().flatten();
+    marks.find_map(|mark| {
         let rest = after(text, mark)?;
         let digits = rest.get(..digits_len(rest))?;
         (!digits.is_empty()).then(|| (digits, mark.len() + digits.len()))

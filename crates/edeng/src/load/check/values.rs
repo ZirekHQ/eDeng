@@ -48,6 +48,7 @@ impl Checker<'_, '_> {
         self.spoken(numbers)?;
         self.written(numbers)?;
         self.named(numbers)?;
+        self.english(numbers)?;
         self.signs(numbers, manifest.tokens.as_ref())
     }
 
@@ -105,9 +106,18 @@ impl Checker<'_, '_> {
             self.names(units, "units")?;
         }
         if let Some(titles) = &numbers.titles {
-            self.names(titles, "titles")?;
+            self.titles(titles, numbers.english.is_some())?;
         }
         Ok(())
+    }
+
+    /// An English title may stand for more than one word, as "etc" does.
+    fn titles(&self, list: &Words, english: bool) -> Result<(), LoadError> {
+        if !english {
+            return self.names(list, "titles");
+        }
+        self.words(list, "titles")?;
+        self.distinct_names(list, "titles")
     }
 
     /// Words, each under its own name, a word that can be met in the text.
@@ -154,7 +164,31 @@ impl Checker<'_, '_> {
             let message = format!("`{sign}` cannot be a fixed symbol");
             Err(self.source.reject(reading, message))
         })?;
+        self.symbols(numbers, &format, &mut seen)?;
         self.currencies(numbers, &format, seen)
+    }
+
+    /// An English symbol is met like a fixed one, and reads as one word.
+    fn symbols(
+        &self,
+        numbers: &Numbers,
+        format: &TokenFormat,
+        seen: &mut HashSet<String>,
+    ) -> Result<(), LoadError> {
+        let english = numbers.english.iter();
+        let mut symbols: Vec<_> = english
+            .flat_map(|english| english.get_ref().symbols.iter().flatten())
+            .collect();
+        symbols.sort_by_key(|(_, word)| word.span().start);
+        symbols.into_iter().try_for_each(|(sign, word)| {
+            self.spoken_text(word, "symbols")?;
+            self.unspaced(word, "symbols")?;
+            if readable(sign, format) && seen.insert(visible(sign)) {
+                return Ok(());
+            }
+            let message = format!("`{sign}` cannot be a symbol");
+            Err(self.source.reject(word, message))
+        })
     }
 
     /// A currency sign belongs to one currency and is no fixed symbol.
@@ -281,7 +315,7 @@ impl Checker<'_, '_> {
     }
 
     /// The reader ends an ordinal suffix at the first mark.
-    fn letters_only(&self, suffix: &Spanned<String>) -> Result<(), LoadError> {
+    pub(super) fn letters_only(&self, suffix: &Spanned<String>) -> Result<(), LoadError> {
         let letter = |c| is_letter(c) || is_combining_mark(c);
         let text = suffix.get_ref();
         if text.chars().all(letter) {
@@ -291,13 +325,13 @@ impl Checker<'_, '_> {
         Err(self.source.reject(suffix, message))
     }
 
-    fn all_filled(&self, values: &[(&Spanned<String>, &str)]) -> Result<(), LoadError> {
+    pub(super) fn all_filled(&self, values: &[(&Spanned<String>, &str)]) -> Result<(), LoadError> {
         values
             .iter()
             .try_for_each(|(value, key)| self.spoken_text(value, key))
     }
 
-    fn all_exact(&self, lists: &[(&List, usize, &str)]) -> Result<(), LoadError> {
+    pub(super) fn all_exact(&self, lists: &[(&List, usize, &str)]) -> Result<(), LoadError> {
         lists
             .iter()
             .try_for_each(|(list, length, key)| self.exact(list, *length, key))

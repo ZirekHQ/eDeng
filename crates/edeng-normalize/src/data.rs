@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use crate::{Amount, Meridiem, PluralCategory, PluralRule};
+
 /// What a language pack says about how numbers are written. An empty mark or
 /// set matches nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
@@ -36,6 +38,83 @@ pub struct NumberData {
     pub words: NumberWords,
     /// Sounds that the digits of numbers are read with.
     pub sounds: NumberSounds,
+    /// Words of the English reading. When set, values are read by it, and
+    /// `words` supplies only the minus word.
+    pub english: Option<English>,
+}
+
+/// The words of the English reading of values.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct English {
+    /// 0 to 19.
+    pub units: Vec<String>,
+    /// 20 to 90.
+    pub tens: Vec<String>,
+    /// The ordinals of 0 to 19.
+    pub ordinal_units: Vec<String>,
+    /// The ordinals of 20 to 90.
+    pub ordinal_tens: Vec<String>,
+    /// The ordinals of a hundred, a thousand, a million and a billion.
+    pub ordinal_scales: Vec<String>,
+    /// One hundred.
+    pub hundred: String,
+    /// One thousand.
+    pub thousand: String,
+    /// One million.
+    pub million: String,
+    /// One thousand million.
+    pub billion: String,
+    /// The word for the decimal mark.
+    pub point: String,
+    /// The word for a leading zero of a pair of digits.
+    pub oh: String,
+    /// The word before the hundredths of a sum and the seconds of a time.
+    pub and: String,
+    /// The word between the two ends of a range.
+    pub to: String,
+    /// The word after an hour with no minutes and no half of the day.
+    pub oclock: String,
+    /// The words before noon, separated by spaces.
+    pub am: String,
+    /// The words after noon, separated by spaces.
+    pub pm: String,
+    /// One second.
+    pub second: String,
+    /// One half.
+    pub half: String,
+    /// One quarter.
+    pub quarter: String,
+    /// January to December.
+    pub months: Vec<String>,
+    /// Singular word to its plural, for a plural that is not the word and `s`.
+    pub plurals: BTreeMap<String, String>,
+    /// Written symbol to its word.
+    pub symbols: BTreeMap<String, String>,
+}
+
+impl English {
+    /// The plural of `word`.
+    pub fn plural(&self, word: &str) -> String {
+        let listed = self.plurals.get(word).cloned();
+        listed.unwrap_or_else(|| format!("{word}s"))
+    }
+
+    /// The words of the half of the day, separated by spaces.
+    pub fn period(&self, period: Meridiem) -> &str {
+        match period {
+            Meridiem::Am => &self.am,
+            Meridiem::Pm => &self.pm,
+        }
+    }
+
+    /// `word` as it counts `amount`: as written for one, else its plural.
+    pub fn counted(&self, amount: &Amount, word: &str) -> String {
+        match PluralRule::IntegerOne.category(amount) {
+            PluralCategory::One => word.to_owned(),
+            _ => self.plural(word),
+        }
+    }
 }
 
 /// The sounds, in IPA, that the digits of numbers are read with. An empty sound

@@ -23,6 +23,23 @@ out = "..."
 
 `out` is the IPA of each sentence, joined with a space. `edeng_testkit::run_examples` runs both kinds and names the file and line of each failure.
 
+== English numbers
+
+A pack with a `[numbers.english]` section reads numbers, dates, times, years, fractions, ranges and money the American way. The section holds the words; `[numbers.format]`, `[numbers.currencies]`, `[numbers.units]` and `[numbers.titles]` work as in other packs. A pack cannot also have `[numbers.words]`.
+
+The engine guesses what a written number means:
+
+* `3/2/2026` is March 2.
+* A bare number from 1000 to 2099 is a year: `1999 people` reads as "nineteen ninety nine people". `1,999` is a plain number.
+* `555-1234` is a telephone number, not a range.
+* `5-10`, `5–10` and `2024-25` are ranges. A unit or currency after a range is plural.
+* A slash is a fraction over 2 to 10, 16, 32 or 100: `3/4` is "three quarters", and `9/11` is two numbers.
+* `May 5` is "May fifth", and `3pm` is "three p m".
+* `$5 million` is "five million dollars", and `$.99` is "ninety nine cents".
+* A comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
+
+A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
+
 [#word-lists]
 == Word lists
 

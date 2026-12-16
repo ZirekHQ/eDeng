@@ -357,6 +357,10 @@ impl<'a> Lexer<'a> {
         if c.is_ascii_digit() {
             return self.number();
         }
+        if let Some((value, len)) = crate::english::cents(&self.format.numbers, self.line, self.pos)
+        {
+            return self.push(TokenKind::Value(value), len);
+        }
         match normalize::minus(&self.format.numbers, self.line, self.pos) {
             Some(len) => self.push(TokenKind::Minus, len),
             None => self.punctuation(c),
@@ -369,7 +373,8 @@ impl<'a> Lexer<'a> {
         if let Some((value, suffix, len)) = forms::ordinal(data, self.from(self.pos), letters_len) {
             return Some((TokenKind::Ordinal { value, suffix }, len));
         }
-        let (value, len) = forms::moment(data, self.line, self.pos)?;
+        let english = crate::english::form(data, self.line, self.pos);
+        let (value, len) = english.or_else(|| forms::moment(data, self.line, self.pos))?;
         Some((TokenKind::Value(value), len))
     }
 

@@ -191,6 +191,169 @@
       ],
       "type": "object"
     },
+    "English": {
+      "additionalProperties": false,
+      "description": "`[numbers.english]`. A pack with it reads dates, times, years, fractions,\nranges and amounts the American way.",
+      "properties": {
+        "am": {
+          "description": "The words before noon, separated by spaces.",
+          "type": "string"
+        },
+        "and": {
+          "type": "string"
+        },
+        "billion": {
+          "type": "string"
+        },
+        "half": {
+          "type": "string"
+        },
+        "hundred": {
+          "type": "string"
+        },
+        "million": {
+          "type": "string"
+        },
+        "minus": {
+          "description": "The word for a minus sign.",
+          "type": "string"
+        },
+        "months": {
+          "description": "January to December.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 12,
+          "type": "array"
+        },
+        "oclock": {
+          "type": "string"
+        },
+        "oh": {
+          "description": "The word for a leading zero of a pair of digits.",
+          "type": "string"
+        },
+        "ordinal_scales": {
+          "description": "The ordinals of a hundred, a thousand, a million and a billion.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "ordinal_suffixes": {
+          "description": "The letters that make a number an ordinal.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ordinal_tens": {
+          "description": "The ordinals of 20 to 90.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 8,
+          "type": "array"
+        },
+        "ordinal_units": {
+          "description": "The ordinals of 0 to 19.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 20,
+          "type": "array"
+        },
+        "plurals": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Singular word to its plural, for a plural that is not the word and `s`.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "pm": {
+          "description": "The words after noon, separated by spaces.",
+          "type": "string"
+        },
+        "point": {
+          "description": "The word for the decimal mark.",
+          "type": "string"
+        },
+        "quarter": {
+          "type": "string"
+        },
+        "second": {
+          "type": "string"
+        },
+        "symbols": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Written symbol to its word.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "tens": {
+          "description": "20 to 90.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 8,
+          "type": "array"
+        },
+        "thousand": {
+          "type": "string"
+        },
+        "to": {
+          "description": "The word between the two ends of a range.",
+          "type": "string"
+        },
+        "units": {
+          "description": "0 to 19.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 20,
+          "type": "array"
+        }
+      },
+      "required": [
+        "units",
+        "tens",
+        "ordinal_units",
+        "ordinal_tens",
+        "ordinal_scales",
+        "ordinal_suffixes",
+        "hundred",
+        "thousand",
+        "million",
+        "billion",
+        "point",
+        "oh",
+        "and",
+        "to",
+        "oclock",
+        "minus",
+        "am",
+        "pm",
+        "second",
+        "half",
+        "quarter",
+        "months"
+      ],
+      "type": "object"
+    },
     "Example": {
       "additionalProperties": false,
       "description": "A text and what the whole chain reads in it.",
@@ -449,6 +612,17 @@
             "object",
             "null"
           ]
+        },
+        "english": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/English"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Words of the English reading of values."
         },
         "fixed": {
           "additionalProperties": {

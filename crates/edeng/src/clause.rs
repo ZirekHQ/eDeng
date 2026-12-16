@@ -190,11 +190,15 @@ fn seen<'a>(line: &str, tokens: Vec<Token<'a>>, format: &TokenFormat) -> Vec<See
     tokens.map(seen).collect()
 }
 
-/// Reads a unit by itself when a note replaces its amount.
+/// Reads a unit or currency by itself when a note replaces its amount.
 fn unmeasure(tokens: &mut [Seen<'_>], replaced: &[Span], at: usize) {
     let mut gone = false;
     for (token, end, said) in tokens {
-        if let (true, TokenKind::Unit { word, .. }) = (gone, &token.kind) {
+        let counted = match &token.kind {
+            TokenKind::Unit { word, .. } | TokenKind::Currency { word, .. } => Some(word),
+            _ => None,
+        };
+        if let (true, Some(word)) = (gone, counted) {
             let alone = (!word.is_empty()).then(|| Reading::Written(word.clone()));
             *said = alone.into_iter().collect();
         }

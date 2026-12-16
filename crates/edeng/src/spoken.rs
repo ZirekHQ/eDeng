@@ -1,6 +1,6 @@
 //! The tokens that are read in words or fixed sounds in place of their text.
 
-use edeng_normalize::{speak, NumberData, Piece, Value};
+use edeng_normalize::{speak, Amount, NumberData, Piece, Value};
 
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
@@ -8,7 +8,7 @@ use crate::token::{Token, TokenFormat, TokenKind};
 /// Whether the pack loads number words. Without them, money, units, titles and
 /// fixed symbols are read as written.
 pub(crate) fn speaks(data: &NumberData) -> bool {
-    !data.words.units.is_empty()
+    !data.words.units.is_empty() || data.english.is_some()
 }
 
 /// For each token, what is said in place of its text. A token that is read as
@@ -57,7 +57,7 @@ fn reading(
 ) -> Vec<Piece> {
     let data = &format.numbers;
     match &token.kind {
-        TokenKind::Value(value) => amount(value, next, data),
+        TokenKind::Value(value) => number(last, value, next, data),
         TokenKind::Ordinal { value, .. } => speak(value, data),
         TokenKind::Minus => vec![Piece::Word(data.words.minus.clone())],
         _ if !speaks(data) => Vec::new(),
@@ -67,48 +67,140 @@ fn reading(
 
 /// What is said for a token that a list of the pack names.
 fn listed(last: Option<&Token<'_>>, kind: &TokenKind<'_>, format: &TokenFormat) -> Vec<Piece> {
+    let data = &format.numbers;
     match kind {
-        TokenKind::Unit { written, word } => unit(last, written, word, &format.numbers),
-        TokenKind::Currency { word, .. } | TokenKind::Title { word, .. } => {
-            vec![Piece::Written(word.clone())]
+        TokenKind::Unit { word, .. } => counted(last, kind, word, data),
+        TokenKind::Currency { word, .. } if data.english.is_some() => {
+            counted(last, kind, word, data)
         }
-        TokenKind::Fixed(symbol) => {
-            let sounds = format.fixed.get(symbol).cloned();
-            sounds.map(Piece::Sounds).into_iter().collect()
+        TokenKind::Currency { word, .. } => vec![Piece::Written(word.clone())],
+        TokenKind::Title { word, .. } => {
+            let words = word.split_whitespace().map(str::to_owned);
+            words.map(Piece::Written).collect()
         }
+        TokenKind::Fixed(symbol) => fixed(symbol, format),
         _ => Vec::new(),
     }
 }
 
-/// The words of a number. Before a unit, only those said before the unit word.
+/// The word of a symbol of `[numbers.english]`, else its fixed sounds.
+fn fixed(symbol: &str, format: &TokenFormat) -> Vec<Piece> {
+    let english = format.numbers.english.as_ref();
+    let word = english.and_then(|english| english.symbols.get(symbol));
+    let word = word.cloned().map(Piece::Word);
+    let sounds = || format.fixed.get(symbol).cloned().map(Piece::Sounds);
+    word.or_else(sounds).into_iter().collect()
+}
+
+/// The words of a number. Before a unit or an English currency, only those said
+/// before its word.
 fn amount(value: &Value, next: Option<&Token<'_>>, data: &NumberData) -> Vec<Piece> {
-    let measured = match next.map(|next| &next.kind) {
-        Some(TokenKind::Unit { written, .. }) => measure(value, written, data),
-        _ => None,
-    };
+    let measured = next.and_then(|next| measure(value, &next.kind, data));
     measured.map_or_else(|| speak(value, data), |(before, _)| before)
 }
 
-fn unit(last: Option<&Token<'_>>, written: &str, word: &str, data: &NumberData) -> Vec<Piece> {
+/// What is said for a number, after "and" if it is the fraction of a mixed
+/// number.
+fn number(
+    last: Option<&Token<'_>>,
+    value: &Value,
+    next: Option<&Token<'_>>,
+    data: &NumberData,
+) -> Vec<Piece> {
+    let and = mixed_and(last, value, data);
+    and.into_iter().chain(amount(value, next, data)).collect()
+}
+
+/// The "and" between a whole number and its fraction, as in `1 1/2`.
+fn mixed_and(last: Option<&Token<'_>>, value: &Value, data: &NumberData) -> Option<Piece> {
+    let english = data.english.as_ref()?;
+    let Value::Fraction { .. } = value else {
+        return None;
+    };
+    let last = &last?.kind;
+    let whole = matches!(last, TokenKind::Value(Value::Cardinal { .. }));
+    whole.then(|| Piece::Word(english.and.clone()))
+}
+
+/// What is said at a unit or currency word.
+fn counted(
+    last: Option<&Token<'_>>,
+    kind: &TokenKind<'_>,
+    word: &str,
+    data: &NumberData,
+) -> Vec<Piece> {
     let measured = match last.map(|last| &last.kind) {
-        Some(TokenKind::Value(value)) => measure(value, written, data),
+        Some(TokenKind::Value(value)) => measure(value, kind, data),
         _ => None,
     };
     let alone = || vec![Piece::Written(word.to_owned())];
     measured.map_or_else(alone, |(_, from)| from)
 }
 
-/// The words of a measured amount: those said at the number, and those said at
-/// the unit. A half or quarter of one is said before the unit.
-fn measure(value: &Value, written: &str, data: &NumberData) -> Option<(Vec<Piece>, Vec<Piece>)> {
+/// The words of a counted amount: those said at the number, and those said at
+/// the unit or currency. A half or quarter of one is said before the unit.
+fn measure(
+    value: &Value,
+    next: &TokenKind<'_>,
+    data: &NumberData,
+) -> Option<(Vec<Piece>, Vec<Piece>)> {
+    if let Value::Range { .. } = value {
+        return several(value, next, data);
+    }
     let Value::Cardinal { amount, .. } = value else {
         return None;
     };
-    let (amount, unit) = (amount.clone(), key(written));
+    let amount = amount.clone();
+    match next {
+        TokenKind::Unit { written, .. } => Some(unit(amount, key(written), data)),
+        TokenKind::Currency { word, .. } => money(value, amount, word, data),
+        _ => None,
+    }
+}
+
+/// `measure` for a unit.
+fn unit(amount: Amount, unit: String, data: &NumberData) -> (Vec<Piece>, Vec<Piece>) {
     let zero = amount.integer.as_str() == "0";
-    let mut before = speak(&Value::unit(amount, unit), data);
+    split(&Value::unit(amount, unit), zero, data)
+}
+
+/// The words of `named`, split where its unit or currency starts.
+fn split(named: &Value, zero: bool, data: &NumberData) -> (Vec<Piece>, Vec<Piece>) {
+    let mut before = speak(named, data);
     let from = before.split_off(unit_start(&before, zero));
-    Some((before, from))
+    (before, from)
+}
+
+/// `measure` for a range, whose unit or currency is plural.
+fn several(
+    value: &Value,
+    next: &TokenKind<'_>,
+    data: &NumberData,
+) -> Option<(Vec<Piece>, Vec<Piece>)> {
+    let english = data.english.as_ref()?;
+    let (TokenKind::Unit { word, .. } | TokenKind::Currency { word, .. }) = next else {
+        return None;
+    };
+    let word = Piece::Written(english.plural(word));
+    Some((speak(value, data), vec![word]))
+}
+
+/// `measure` for an English sum. The word for one hundredth has no currency
+/// code, so it is counted by itself.
+fn money(
+    value: &Value,
+    amount: Amount,
+    word: &str,
+    data: &NumberData,
+) -> Option<(Vec<Piece>, Vec<Piece>)> {
+    let english = data.english.as_ref()?;
+    let mut currencies = data.currencies.iter();
+    let Some((code, _)) = currencies.find(|(_, main)| *main == word) else {
+        let word = Piece::Written(english.counted(&amount, word));
+        return Some((speak(value, data), vec![word]));
+    };
+    let zero = amount.integer.as_str() == "0";
+    Some(split(&Value::money(amount, code.clone()), zero, data))
 }
 
 /// Where the pieces said at the unit start: at the last piece after zero, else

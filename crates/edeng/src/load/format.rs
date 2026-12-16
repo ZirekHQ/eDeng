@@ -497,6 +497,86 @@ pub(crate) struct Numbers {
         schemars(with = "Option<BTreeMap<String, String>>")
     )]
     pub fixed: Option<Words>,
+    /// Words of the English reading of values.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<English>"))]
+    pub english: Option<Spanned<English>>,
+}
+
+/// `[numbers.english]`. A pack with it reads dates, times, years, fractions,
+/// ranges and amounts the American way.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct English {
+    /// 0 to 19.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 20]"))]
+    pub units: List,
+    /// 20 to 90.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 8]"))]
+    pub tens: List,
+    /// The ordinals of 0 to 19.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 20]"))]
+    pub ordinal_units: List,
+    /// The ordinals of 20 to 90.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 8]"))]
+    pub ordinal_tens: List,
+    /// The ordinals of a hundred, a thousand, a million and a billion.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 4]"))]
+    pub ordinal_scales: List,
+    /// The letters that make a number an ordinal.
+    #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
+    pub ordinal_suffixes: List,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub hundred: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub thousand: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub million: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub billion: Spanned<String>,
+    /// The word for the decimal mark.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub point: Spanned<String>,
+    /// The word for a leading zero of a pair of digits.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub oh: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub and: Spanned<String>,
+    /// The word between the two ends of a range.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub to: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub oclock: Spanned<String>,
+    /// The word for a minus sign.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub minus: Spanned<String>,
+    /// The words before noon, separated by spaces.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub am: Spanned<String>,
+    /// The words after noon, separated by spaces.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub pm: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub second: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub half: Spanned<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub quarter: Spanned<String>,
+    /// January to December.
+    #[cfg_attr(feature = "schema", schemars(with = "[String; 12]"))]
+    pub months: List,
+    /// Singular word to its plural, for a plural that is not the word and `s`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "Option<BTreeMap<String, String>>")
+    )]
+    pub plurals: Option<Words>,
+    /// Written symbol to its word.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "Option<BTreeMap<String, String>>")
+    )]
+    pub symbols: Option<Words>,
 }
 
 #[derive(Deserialize)]

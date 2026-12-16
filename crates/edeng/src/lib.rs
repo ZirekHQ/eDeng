@@ -5,6 +5,7 @@ mod boundary;
 mod clause;
 mod compiled;
 mod engine;
+mod english;
 mod examples;
 mod expand;
 mod fold;

@@ -93,7 +93,7 @@ A pack lists its passes in order. There are three types: `letters`, `stress`, `s
 - Each pass runs once, in one direction. It never re-reads its own output.
 - Context length is bounded. A respelling in the word list never triggers a second lookup.
 - Suffix sets mark boundaries. A rule's `scope` says whether it stops at a boundary. The word itself is never cut for the rules to the left.
-- English suffix handling also repairs the stem (restore `e`, undo doubling, `y`/`i`), requires a minimum stem length, and checks the word list again.
+- English suffix handling also repairs the stem (restore `e`, undo doubling, `y`/`i`), requires a minimum stem length, and checks the word list again. The last check waits for an English word list (#44).
 
 ### Built-in strategies
 
@@ -208,6 +208,19 @@ The letter rules are written by hand from common spelling patterns. They reduce 
 - Alternative, stress from suffixes and syllable weight: not taken, because the golden words do not need it and no accuracy number can guide it yet.
 - Limit: a word with an unstressed first vowel that its spelling does not show, such as `hotel`, gets the wrong stress. Irregular words need an exception list, which the pack does not have yet.
 
+### English suffixes
+
+A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The first suffix that holds is cut from the word. The first repair of its list that holds changes the stem. The letters pass reads the stem as a word of its own, and the suffix then adds the sound that the last sound of the stem selects. The stress pass reads the joined result.
+
+- One suffix is cut, once. The stem is not cut again.
+- A suffix needs a minimum stem length and can need a letter of a class in the stem, so `sing` and `bed` stay whole.
+- Alternative, more letter rules with right contexts: not taken, because a rule cannot restore an `e` or remove a doubled letter for the rules to its left.
+- Alternative, repairs fixed in the engine: not taken, because another language needs other repairs, and a pack can test each repair with its own examples.
+- A suffix or repair example passes only if its section reads the word. A passing output alone would not prove that the section works.
+- A pack holds at most 64 suffixes and 64 repairs in a list, because every word tries each of them and the loader takes untrusted packs.
+- Suffixes cannot be used with `suffix-final` stress. That stress pass and its word lists read the word as written, and a repaired stem spells another word. Alternative, define stress over a repaired stem: not taken until a language needs both.
+- Limit: a repair is a spelling guess, so it can restore an `e` that was never there. An English word list (#44) has to override these words.
+
 ## 10. Data format
 
 One TOML file per language, plus compiled lists for large word data.
@@ -263,7 +276,7 @@ Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 
 Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from CMUdict at commit `7479086`. Each row names that source. A word with more than one CMUdict pronunciation is in neither list.
 
-- `golden_words.tsv` holds 262 words of regular spelling, chosen by hand. The letter rules must read every one.
+- `golden_words.tsv` holds 291 words of regular spelling, chosen by hand. The letter rules and suffixes must read every one.
 - `held_out.tsv` holds 1,000 words that are not golden words. They are the first 1,000 by the SHA-256 of the word, among CMUdict words of `a` to `z` with at most one inner apostrophe. Its `reviewer` column is empty.
 - Alternative, frequent words with irregular ones as golden words: not taken, because the rules alone cannot pass them.
 - Alternative, held-out words written by volunteers: not taken, because accuracy would have no number until rows arrive.

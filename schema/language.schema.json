@@ -231,6 +231,28 @@
       ],
       "type": "object"
     },
+    "Form": {
+      "additionalProperties": false,
+      "description": "The sounds of an ending after some sounds.",
+      "properties": {
+        "after": {
+          "default": [],
+          "description": "Last sounds of a stem that take this form. Empty takes any stem, and\nonly the last form is empty.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sounds": {
+          "description": "IPA the ending writes, at most 16 phonemes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sounds"
+      ],
+      "type": "object"
+    },
     "Item": {
       "anyOf": [
         {
@@ -630,6 +652,52 @@
       ],
       "type": "string"
     },
+    "Repair": {
+      "additionalProperties": false,
+      "description": "Changes the end of a stem where its context holds.",
+      "properties": {
+        "becomes": {
+          "description": "Letters that take their place, at most 16 characters.",
+          "type": "string"
+        },
+        "ends": {
+          "description": "Letters the stem ends with, at most 16 characters.",
+          "type": "string"
+        },
+        "examples": {
+          "default": [],
+          "description": "Pairs of a word and its output of the whole chain.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "left": {
+          "description": "Context before `ends`, in text order. At most 8 items.",
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 8,
+          "type": "array"
+        }
+      },
+      "required": [
+        "ends",
+        "becomes"
+      ],
+      "type": "object"
+    },
     "Rule": {
       "additionalProperties": false,
       "description": "Turns letters into sounds where its context holds.",
@@ -788,6 +856,78 @@
         "default"
       ],
       "type": "string"
+    },
+    "Suffix": {
+      "additionalProperties": false,
+      "description": "An ending with its sounds. The stem is what is left of the word.",
+      "properties": {
+        "examples": {
+          "default": [],
+          "description": "Pairs of a word and its output of the whole chain.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "forms": {
+          "description": "Sounds of the ending. The first form that holds wins.",
+          "items": {
+            "$ref": "#/$defs/Form"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "left": {
+          "description": "Context at the end of the stem, in text order. At most 8 items.",
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
+        "min_stem": {
+          "description": "Letters the stem needs, at least 1.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "repair": {
+          "description": "Name of a list in `repairs` that restores the stem.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spelling": {
+          "description": "Letters of the ending, at most 16 characters.",
+          "type": "string"
+        },
+        "stem_needs": {
+          "description": "A class, such as `@V`, that one letter of the stem belongs to.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "spelling",
+        "min_stem",
+        "forms"
+      ],
+      "type": "object"
     },
     "Symbols": {
       "additionalProperties": false,
@@ -989,6 +1129,16 @@
       },
       "type": "array"
     },
+    "repairs": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/Repair"
+        },
+        "type": "array"
+      },
+      "description": "Named lists of stem repairs, for the suffixes.",
+      "type": "object"
+    },
     "schema": {
       "description": "Version of this file format.",
       "format": "uint32",
@@ -1010,6 +1160,13 @@
         }
       ],
       "description": "Letter names, for words that are spelled."
+    },
+    "suffix": {
+      "description": "Endings that are read apart from their stem. The first that holds wins.",
+      "items": {
+        "$ref": "#/$defs/Suffix"
+      },
+      "type": "array"
     },
     "tokens": {
       "anyOf": [

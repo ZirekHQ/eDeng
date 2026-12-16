@@ -82,6 +82,25 @@ fn an_example_fails_when_its_rule_does_not_fire() -> Result<(), Box<dyn Error>> 
 }
 
 #[test]
+fn a_suffix_or_repair_example_fails_when_its_section_is_not_used() -> Result<(), Box<dyn Error>> {
+    let suffix = "[[suffix]]\nspelling = \"s\"\nmin_stem = 1\nrepair = \"r\"\n\
+                  forms = [{ sounds = \"s\" }]\nexamples = [[\"a\", \"a.\"]]\n";
+    let repair = "[[repairs.r]]\nends = \"k\"\nbecomes = \"t\"\nexamples = [[\"as\", \"as.\"]]\n";
+    let body = rule("a", "a", "a", "a") + &rule("s", "s", "s", "s") + suffix + repair;
+    let report = run(&body)?;
+    let lines = [
+        line_of(&body, "[[\"a\", \"a.\"]]"),
+        line_of(&body, "[[\"as\", \"as.\"]]"),
+    ];
+    let wanted = [
+        (lines[0], "a", "a.", "a.", false),
+        (lines[1], "as", "as.", "as.", false),
+    ];
+    assert_eq!(found(&report), wanted);
+    Ok(())
+}
+
+#[test]
 fn a_wrong_output_fails_although_the_rule_fired() -> Result<(), Box<dyn Error>> {
     let body = rule("a", "a", "a", "o");
     let report = run(&body)?;

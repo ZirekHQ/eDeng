@@ -15,4 +15,4 @@ cargo xtask check
 
 == Trace a word
 
-`cargo xtask trace kmr <word>` shows which pass rules read a word.
+`cargo xtask trace kmr <word>` shows which pass rules and suffixes read a word.

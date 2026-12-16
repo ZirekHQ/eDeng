@@ -1,0 +1,252 @@
+//! Suffix endings: the stem is repaired, then read, then the ending is added.
+
+use std::error::Error;
+
+use edeng::{Input, LoadError, Phonemizer};
+
+const PACK: &str = r#"
+schema = 1
+min_engine = "0.1.0"
+language = "toy"
+inventory_version = 1
+licence = "GPL-3.0-or-later"
+source = "test"
+
+[inventory]
+vowels = ["a", "e", "i", "o"]
+consonants = ["b", "d", "k", "p", "s", "t", "z", "j"]
+
+[classes]
+V = ["a", "i", "o", "y"]
+C = ["b", "d", "k", "p", "s", "t"]
+
+[[pass]]
+type = "letters"
+
+[[pass.rule]]
+match = "a"
+right = ["@C", "e", "$"]
+sounds = "e"
+examples = [["ake", "ek"]]
+
+[[pass.rule]]
+match = "a"
+sounds = "a"
+examples = [["a", "a"]]
+
+[[pass.rule]]
+match = "e"
+right = ["$"]
+sounds = ""
+examples = [["be", "b"]]
+
+[[pass.rule]]
+match = "e"
+sounds = "e"
+examples = [["eb", "eb"]]
+
+[[pass.rule]]
+match = "i"
+sounds = "i"
+examples = [["i", "i"]]
+
+[[pass.rule]]
+match = "y"
+sounds = "j"
+examples = [["y", "j"]]
+
+[[pass.rule]]
+match = "b"
+sounds = "b"
+examples = [["b", "b"]]
+
+[[pass.rule]]
+match = "d"
+sounds = "d"
+examples = [["d", "d"]]
+
+[[pass.rule]]
+match = "k"
+sounds = "k"
+examples = [["k", "k"]]
+
+[[pass.rule]]
+match = "p"
+sounds = "p"
+examples = [["p", "p"]]
+
+[[pass.rule]]
+match = "s"
+sounds = "s"
+examples = [["s", "s"]]
+
+[[pass.rule]]
+match = "t"
+sounds = "t"
+examples = [["t", "t"]]
+
+[[repairs.vowel]]
+ends = "pp"
+becomes = "p"
+examples = [["tappo", "tapo"]]
+
+[[repairs.vowel]]
+ends = "i"
+becomes = "y"
+left = ["@C"]
+examples = [["tio", "tjo"]]
+
+[[repairs.vowel]]
+ends = ""
+becomes = "e"
+left = ["^", "@C", "a", "k"]
+examples = [["bako", "beko"]]
+
+[[suffix]]
+spelling = "o"
+min_stem = 2
+stem_needs = "@V"
+repair = "vowel"
+forms = [{ sounds = "o" }]
+examples = [["tappo", "tapo"]]
+
+[[suffix]]
+spelling = "s"
+min_stem = 3
+stem_needs = "@V"
+left = [["b", "e", "k", "t"]]
+forms = [{ after = ["p", "t", "k"], sounds = "s" }, { sounds = "z" }]
+examples = [["tabs", "tabz"]]
+"#;
+
+fn read(engine: &Phonemizer, word: &str) -> String {
+    let spoken = engine.phonemize(&Input::text(word));
+    let texts: String = spoken.sentences.into_iter().map(|s| s.text()).collect();
+    texts.trim_end_matches('.').to_string()
+}
+
+fn readings(words: &[&str]) -> Result<Vec<String>, LoadError> {
+    let engine = Phonemizer::from_toml_named("toy.toml", PACK)?;
+    Ok(words.iter().map(|word| read(&engine, word)).collect())
+}
+
+fn fault(from: &str, to: &str) -> String {
+    let source = PACK.replacen(from, to, 1);
+    let loaded = Phonemizer::from_toml_named("toy.toml", &source);
+    loaded.err().map(|e| e.to_string()).unwrap_or_default()
+}
+
+#[test]
+fn the_first_repair_that_holds_changes_the_stem() -> Result<(), LoadError> {
+    let found = readings(&["tappo", "bako", "tio", "tabo"])?;
+    assert_eq!(found, ["tapo", "beko", "tjo", "tabo"]);
+    Ok(())
+}
+
+#[test]
+fn an_ending_is_voiced_by_the_last_sound_of_the_stem() -> Result<(), LoadError> {
+    assert_eq!(readings(&["takes", "tabs"])?, ["teks", "tabz"]);
+    Ok(())
+}
+
+#[test]
+fn a_word_is_read_whole_when_no_ending_holds() -> Result<(), LoadError> {
+    let found = readings(&["bs", "tas", "tais", "bbbo", "o"])?;
+    assert_eq!(found, ["bs", "tas", "tais", "bbb", ""]);
+    Ok(())
+}
+
+#[test]
+fn a_trace_names_the_line_of_the_ending() -> Result<(), Box<dyn Error>> {
+    let engine = Phonemizer::from_toml_named("toy.toml", PACK)?;
+    let steps = engine.trace("tabs");
+    let last = steps.last().ok_or("no step")?;
+    let mut lines = PACK.lines().zip(1..).filter(|(l, _)| *l == "[[suffix]]");
+    let line = lines.nth(1).map(|(_, number)| number);
+    assert_eq!((&*last.pass, Some(last.line)), ("suffix", line));
+    assert_eq!((&*last.input, &*last.output), ("s", "z"));
+    Ok(())
+}
+
+#[test]
+fn a_trace_keeps_every_letter_of_a_word_without_an_ending() -> Result<(), LoadError> {
+    let engine = Phonemizer::from_toml_named("toy.toml", PACK)?;
+    let steps = engine.trace("tab");
+    let inputs: Vec<_> = steps.iter().map(|step| step.input.as_str()).collect();
+    assert_eq!(inputs, ["t", "a", "b"]);
+    Ok(())
+}
+
+#[test]
+fn a_bad_ending_names_the_file_and_the_line() {
+    let cases = [
+        ("spelling = \"o\"", "spelling = \"\"", "`spelling` is empty"),
+        (
+            "stem_needs = \"@V\"",
+            "stem_needs = \"@Q\"",
+            "unknown class",
+        ),
+        ("repair = \"vowel\"", "repair = \"none\"", "unknown repair"),
+        (
+            "{ sounds = \"z\" }",
+            "{ after = [\"b\"], sounds = \"z\" }",
+            "`after`",
+        ),
+        ("after = [\"p\",", "after = [\"q\",", "unknown symbol"),
+        (
+            "forms = [{ sounds = \"o\" }]",
+            "forms = [{ sounds = \"o\" }, { sounds = \"z\" }]",
+            "only the last",
+        ),
+        ("forms = [{ sounds = \"o\" }]", "forms = []", "no form"),
+        (
+            "examples = [[\"tabs\", \"tabz\"]]",
+            "examples = []",
+            "no examples",
+        ),
+        (
+            "ends = \"pp\"\nbecomes = \"p\"",
+            "ends = \"\"\nbecomes = \"\"",
+            "changes nothing",
+        ),
+    ];
+    for (from, to, wanted) in cases {
+        let found = fault(from, to);
+        assert!(found.contains("toy.toml:"), "{found}");
+        assert!(found.contains(wanted), "{wanted}: {found}");
+    }
+}
+
+#[test]
+fn a_pack_with_too_many_endings_or_repairs_is_refused() {
+    let repair = "[[repairs.vowel]]\nends = \"t\"\nbecomes = \"d\"\nexamples = [[\"a\", \"a\"]]\n";
+    let suffix = "[[suffix]]\nspelling = \"a\"\nmin_stem = 1\nforms = [{ sounds = \"a\" }]\nexamples = [[\"a\", \"a\"]]\n";
+    for (section, wanted) in [(repair, "repairs"), (suffix, "suffixes")] {
+        let source = format!("{PACK}\n{}", section.repeat(64));
+        let loaded = Phonemizer::from_toml_named("toy.toml", &source);
+        let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+        assert!(found.contains(&format!("more than 64 {wanted}")), "{found}");
+    }
+}
+
+#[test]
+fn suffixes_are_refused_with_suffix_final_stress() {
+    let stress =
+        "[[pass]]\ntype = \"stress\"\nstrategy = \"suffix-final\"\nboundary = \"stress\"\n\
+                  [[pass.example]]\nword = \"a\"\nout = \"a\"\nrule = \"default\"\n\
+                  [boundary.stress]\nsuffixes = [\"a\"]\nmin_vowels = 1\nrepeat = false\n";
+    let source = format!("{PACK}\n{stress}");
+    let loaded = Phonemizer::from_toml_named("toy.toml", &source);
+    let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(found.contains("suffix-final"), "{found}");
+}
+
+#[test]
+fn the_examples_of_endings_and_repairs_run_the_whole_chain() -> Result<(), LoadError> {
+    let files = [("language.toml", PACK.as_bytes())];
+    let (_, examples) = Phonemizer::from_pack_with_examples(&edeng::Pack::new(&files))?;
+    let chain = examples.iter().filter(|e| e.rule.is_none());
+    let words: Vec<_> = chain.map(|e| e.word.as_str()).collect();
+    assert_eq!(words, ["tappo", "tabs", "tappo", "tio", "bako"]);
+    Ok(())
+}

@@ -39,10 +39,10 @@ struct Rule {
 }
 
 /// Alternatives.
-type Item = Vec<Atom>;
+pub(crate) type Item = Vec<Atom>;
 
 #[derive(Debug)]
-enum Atom {
+pub(crate) enum Atom {
     Literal(String),
     In(Arc<HashSet<char>>),
     NotIn(Arc<HashSet<char>>),
@@ -117,14 +117,10 @@ fn can_fire<'r>(
 
 impl Rule {
     fn new(spec: &format::Rule, classes: &Classes, sounds: &Sounds<'_>) -> Self {
-        let items = |context: &[toml::Spanned<format::Item>]| {
-            let items = context.iter().map(|i| item(i.get_ref(), classes));
-            items.collect()
-        };
         Self {
             pattern: lower(spec.pattern.get_ref()),
-            left: items(&spec.left),
-            right: items(&spec.right),
+            left: items(&spec.left, classes),
+            right: items(&spec.right, classes),
             scoped: spec.scope.is_some(),
             phonemes: sounds.segment(spec.sounds.get_ref()).unwrap_or_default(),
         }
@@ -143,9 +139,19 @@ impl Rule {
         };
         let before = word.get(..at)?;
         let after = word.get(end..limit)?;
-        let left = walk(before, self.left.iter().rev(), Atom::before);
+        let left = ends_with(before, &self.left);
         (left && walk(after, &self.right, Atom::after)).then_some(end)
     }
+}
+
+pub(crate) fn items(context: &[toml::Spanned<format::Item>], classes: &Classes) -> Vec<Item> {
+    let items = context.iter().map(|i| item(i.get_ref(), classes));
+    items.collect()
+}
+
+/// Whether `text` ends as `left` says, the items in text order.
+pub(crate) fn ends_with(text: &str, left: &[Item]) -> bool {
+    walk(text, left.iter().rev(), Atom::before)
 }
 
 fn item(spec: &format::Item, classes: &Classes) -> Item {

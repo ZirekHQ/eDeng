@@ -20,6 +20,9 @@ C = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", 
 K = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "s", "t", "v", "x", "z"]
 # The letters that can open a word before its only vowel.
 O = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", "v", "w", "x", "z"]
+# The letters that can carry a stem's vowel.
+W = ["a", "e", "i", "o", "u", "y"]
+ER = ["e", "r"]
 
 [tokens]
 joiners = "'’"
@@ -636,3 +639,159 @@ reduced = ["ə", "ɚ"]
 word = "about"
 out = "əbˈaʊt"
 rule = "default"
+
+# Suffixes: the first that holds wins. Each stem is read as a word of its own.
+
+[[suffix]]
+spelling = "ing"
+min_stem = 2
+stem_needs = "@W"
+repair = "stem"
+forms = [{ sounds = "ɪŋ" }]
+examples = [["going", "ɡˈoʊɪŋ."]]
+
+[[suffix]]
+spelling = "ed"
+min_stem = 2
+stem_needs = "@W"
+left = ["!@ER"]
+repair = "stem"
+forms = [
+    { after = ["t", "d"], sounds = "əd" },
+    { after = ["p", "k", "f", "θ", "s", "ʃ", "tʃ"], sounds = "t" },
+    { sounds = "d" },
+]
+examples = [["jumped", "dʒˈʌmpt."], ["ended", "ˈɛndəd."]]
+
+# After "r" only behind a vowel or another "r", so that "hundred" stays whole.
+[[suffix]]
+spelling = "ed"
+min_stem = 2
+stem_needs = "@W"
+left = [["a", "e", "i", "o", "u", "y", "r"], "r"]
+repair = "stem"
+forms = [
+    { after = ["t", "d"], sounds = "əd" },
+    { after = ["p", "k", "f", "θ", "s", "ʃ", "tʃ"], sounds = "t" },
+    { sounds = "d" },
+]
+examples = [["starred", "stˈɑɹd."]]
+
+[[suffix]]
+spelling = "es"
+min_stem = 3
+stem_needs = "@W"
+left = [["x", "ch", "sh", "ss", "zz", "i"]]
+repair = "y"
+forms = [
+    { after = ["s", "z", "ʃ", "ʒ", "tʃ", "dʒ"], sounds = "əz" },
+    { after = ["p", "t", "k", "f", "θ"], sounds = "s" },
+    { sounds = "z" },
+]
+examples = [["boxes", "bˈɑksəz."], ["tries", "tɹˈaɪz."]]
+
+# Not after "s", "u", "i" or an apostrophe, so that "this", "bus" and "he's" stay whole.
+[[suffix]]
+spelling = "s"
+min_stem = 3
+stem_needs = "@W"
+left = [["a", "b", "c", "d", "e", "f", "g", "h", "k", "l", "m", "n", "o", "p", "r", "t", "v", "w", "x", "y", "z"]]
+forms = [
+    { after = ["s", "z", "ʃ", "ʒ", "tʃ", "dʒ"], sounds = "əz" },
+    { after = ["p", "t", "k", "f", "θ"], sounds = "s" },
+    { sounds = "z" },
+]
+examples = [["dogs", "dˈɑɡz."], ["cats", "kˈæts."]]
+
+# The repairs of a stem before "ing" and "ed": the first that holds wins.
+
+[[repairs.stem]]
+ends = "bb"
+becomes = "b"
+examples = [["rubbed", "ɹˈʌbd."]]
+
+[[repairs.stem]]
+ends = "dd"
+becomes = "d"
+examples = [["wedding", "wˈɛdɪŋ."]]
+
+[[repairs.stem]]
+ends = "gg"
+becomes = "g"
+examples = [["hugged", "hˈʌɡd."]]
+
+[[repairs.stem]]
+ends = "mm"
+becomes = "m"
+examples = [["hummed", "hˈʌmd."]]
+
+[[repairs.stem]]
+ends = "nn"
+becomes = "n"
+examples = [["planned", "plˈænd."]]
+
+[[repairs.stem]]
+ends = "pp"
+becomes = "p"
+examples = [["hopping", "hˈɑpɪŋ."]]
+
+[[repairs.stem]]
+ends = "rr"
+becomes = "r"
+examples = [["starred", "stˈɑɹd."]]
+
+[[repairs.stem]]
+ends = "tt"
+becomes = "t"
+examples = [["sitting", "sˈɪtɪŋ."]]
+
+[[repairs.stem]]
+ends = "i"
+becomes = "y"
+left = ["@C"]
+examples = [["tried", "tɹˈaɪd."]]
+
+[[repairs.stem]]
+ends = "c"
+becomes = "ce"
+examples = [["dancing", "dˈænsɪŋ."]]
+
+[[repairs.stem]]
+ends = "v"
+becomes = "ve"
+examples = [["waving", "wˈeɪvɪŋ."]]
+
+# One vowel before one consonant: the "e" was dropped, as in "hoping".
+[[repairs.stem]]
+ends = ""
+becomes = "e"
+left = ["^", ["^", "@C"], ["^", "@C"], ["^", "@C"], "@V", ["b", "d", "g", "k", "l", "m", "n", "p", "r", "s", "t", "z"]]
+examples = [["hoping", "hˈoʊpɪŋ."]]
+
+[[repairs.y]]
+ends = "i"
+becomes = "y"
+left = ["@C"]
+examples = [["flies", "flˈaɪz."]]
+
+# Words that no suffix or repair above may change.
+
+[[example]]
+text = "sing"
+out = "sˈɪŋ."
+
+[[example]]
+text = "bed"
+out = "bˈɛd."
+
+[[example]]
+text = "this"
+out = "θˈɪs."
+
+[[example]]
+text = "helped"
+out = "hˈɛlpt."
+
+[[example]]
+text = "hundred"
+out = "hˈʌndɹɛd."

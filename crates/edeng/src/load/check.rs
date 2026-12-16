@@ -3,6 +3,7 @@
 mod cost;
 mod spelling;
 mod stress;
+mod suffix;
 mod values;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -44,6 +45,7 @@ impl Checker<'_, '_> {
         self.letters(manifest)?;
         self.boundaries(manifest)?;
         self.passes(manifest)?;
+        self.endings(manifest)?;
         self.spelling(manifest)?;
         self.acronym(manifest)?;
         self.numbers(manifest)?;

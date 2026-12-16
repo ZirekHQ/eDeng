@@ -10,6 +10,7 @@ use crate::load::format::Manifest;
 use crate::load::{self, LoadError, Pack};
 use crate::spelling::{spell, spelled_prefix, Spelling};
 use crate::stress::{assign_stress, default_stress, StressPass, StressRule};
+use crate::suffix::{Suffix, Suffixes};
 use crate::token::TokenFormat;
 use crate::trace::Origin;
 use crate::{steps, Input, Model, Note, Part, Phoneme};
@@ -21,6 +22,7 @@ pub struct Phonemizer {
     context: Option<Boundary>,
     letters: Option<LettersPass>,
     stress: Option<StressPass>,
+    suffixes: Option<Suffixes>,
     spelling: Option<Spelling>,
     acronym: Option<Acronym>,
     inventory_version: u32,
@@ -59,6 +61,7 @@ impl Phonemizer {
         engine.context = context_boundary(manifest, &classes);
         engine.letters = letters_pass(manifest, &classes, &engine.inventory(), (name, source));
         engine.stress = StressPass::new(manifest, &classes, &engine.format);
+        engine.suffixes = suffixes(manifest, &classes, &engine.inventory(), (name, source));
         engine.spelling = engine.compile_spelling(manifest);
         engine.acronym = manifest.acronym.as_ref().map(Acronym::new);
         engine
@@ -159,12 +162,41 @@ impl Phonemizer {
         parts.ok()
     }
 
-    /// A folded word as the passes read it, without their word lists.
+    /// A folded word as the passes and suffixes read it, without word lists.
     fn default_stressed(&self, word: &str) -> Vec<Phoneme> {
-        let applied = self.apply_folded(word);
+        let Reading { word, applied, .. } = self.read_folded(word.to_string());
         match &self.stress {
-            Some(pass) => default_stress(word, applied, pass),
+            Some(pass) => default_stress(&word, applied, pass),
             None => joined(applied),
+        }
+    }
+
+    /// A folded word as the letters pass and the suffixes read it.
+    pub(crate) fn read_folded(&self, word: String) -> Reading<'_> {
+        let split = self.suffixes.as_ref().and_then(|set| {
+            let (suffix, stem) = set.split(&word)?;
+            Some((set, suffix, stem))
+        });
+        match split {
+            Some((set, suffix, stem)) => self.read_suffixed((set, suffix), stem),
+            None => Reading {
+                applied: self.apply_folded(&word),
+                word,
+                suffix: None,
+            },
+        }
+    }
+
+    fn read_suffixed<'e>(
+        &'e self,
+        (set, suffix): (&'e Suffixes, &'e Suffix),
+        stem: String,
+    ) -> Reading<'e> {
+        let mut applied = self.apply_folded(&stem);
+        Reading {
+            word: suffix.appended(stem, &mut applied),
+            applied,
+            suffix: Some((set, suffix)),
         }
     }
 
@@ -181,6 +213,7 @@ impl Phonemizer {
             context: None,
             letters: None,
             stress: None,
+            suffixes: None,
             spelling: None,
             acronym: None,
             inventory_version: manifest.inventory_version,
@@ -230,6 +263,13 @@ impl Phonemizer {
         &self.format
     }
 
+    /// Lines of the suffix and the repair that read one hyphen piece.
+    pub(crate) fn piece_sections(&self, piece: &str) -> Vec<usize> {
+        let word = fold(piece, self.format.fold_table());
+        let set = self.suffixes.as_ref();
+        set.map_or_else(Vec::new, |set| set.sections(&word).collect())
+    }
+
     pub(crate) fn letters(&self) -> Option<&LettersPass> {
         self.letters.as_ref()
     }
@@ -242,7 +282,7 @@ impl Phonemizer {
         clause_final: bool,
     ) -> (Vec<Phoneme>, Option<StressRule>) {
         let word = fold(piece, self.format.fold_table());
-        let applied = self.apply_folded(&word);
+        let Reading { word, applied, .. } = self.read_folded(word);
         let Some(pass) = &self.stress else {
             return (joined(applied), None);
         };
@@ -283,6 +323,26 @@ impl Phonemizer {
             consonants: &self.consonants,
         }
     }
+}
+
+/// One word, as read.
+pub(crate) struct Reading<'e> {
+    /// The word the sounds came from, which has the repaired stem.
+    pub word: String,
+    pub applied: Vec<Applied>,
+    /// The suffix that wrote the last of `applied`.
+    pub suffix: Option<(&'e Suffixes, &'e Suffix)>,
+}
+
+fn suffixes(
+    manifest: &Manifest,
+    classes: &Classes,
+    inventory: &Inventory<'_>,
+    file: (&str, &str),
+) -> Option<Suffixes> {
+    let sounds = load::Sounds::new(inventory);
+    let any = !manifest.suffixes.is_empty();
+    any.then(|| Suffixes::new(manifest, classes, sounds, file))
 }
 
 fn context_boundary(manifest: &Manifest, classes: &Classes) -> Option<Boundary> {

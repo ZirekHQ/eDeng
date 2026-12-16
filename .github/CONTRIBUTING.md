@@ -67,12 +67,12 @@ from the loader types. Commit the rewritten file with the format change.
 
 ## Trace a word
 
-`cargo xtask trace kmr <word>` prints one line for each pass rule that fires, in order:
+`cargo xtask trace kmr <word>` prints one line for each pass rule or suffix that fires, in order:
 
     letters language.toml:108 g -> ɟ
 
 The line gives the pass, the pack file, the line of the rule, the folded letters the rule read and
-the IPA it wrote. `Phonemizer::trace` returns the same steps. The trace covers pass rules only, not
+the IPA it wrote. `Phonemizer::trace` returns the same steps. The trace covers pass rules and suffixes only, not
 word lists, spelling or stress, so a listed or spelled word can sound different in normal reading.
 
 ## Examples
@@ -84,6 +84,41 @@ Each rule needs `examples`, pairs of a word and the output of the pass for it. A
     out = "..."
 
 `out` is the IPA of each sentence, joined with a space. `edeng_testkit::run_examples` runs both kinds and names the file and line of each failure.
+
+## Suffixes
+
+A `[[suffix]]` section cuts an ending from a word, reads the stem with the `letters` pass, and adds the sound of the ending. The first suffix in file order that holds wins, and only one is cut.
+
+    [[suffix]]
+    spelling = "ed"
+    min_stem = 2
+    stem_needs = "@W"
+    left = ["!@ER"]
+    repair = "stem"
+    forms = [{ after = ["t", "d"], sounds = "əd" }, { sounds = "d" }]
+    examples = [["ended", "ˈɛndəd."]]
+
+| Key | Meaning |
+|---|---|
+| `spelling` | Letters at the end of the word. |
+| `min_stem` | Fewest letters the stem may have, at least 1. |
+| `stem_needs` | Optional class. The stem must hold one of its letters. |
+| `left` | Optional condition on the end of the stem, written like the `left` of a rule. |
+| `repair` | Optional name of a `[[repairs.<name>]]` list. |
+| `forms` | Sounds of the ending. The first form whose `after` holds the last sound of the stem wins. The last form has no `after`. |
+| `examples` | Words and the output of the whole chain for them. |
+
+An example of a suffix or a repair passes only if its section reads the word. Put a word that no suffix may change into an `[[example]]` entry.
+
+A pack holds at most 64 suffixes and 64 repairs in a list. A pack with a `suffix-final` stress pass cannot use suffixes.
+
+A repair changes the end of the stem before the `letters` pass reads it. The first repair of the list that holds wins. `ends` is removed, `becomes` is added, and `left` is a condition on what stands before `ends`:
+
+    [[repairs.stem]]
+    ends = "i"
+    becomes = "y"
+    left = ["@C"]
+    examples = [["tried", "tɹˈaɪd."]]
 
 ## Stress pass
 

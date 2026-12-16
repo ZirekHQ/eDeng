@@ -23,7 +23,7 @@ fn each_golden_row_has_word_sounds_and_source() {
         assert_eq!(row.len(), 3, "{row:?}");
         assert!(row.iter().all(|cell| !cell.is_empty()), "{row:?}");
     }
-    assert_eq!(rows(GOLDEN).count(), 262);
+    assert_eq!(rows(GOLDEN).count(), 291);
 }
 
 #[test]

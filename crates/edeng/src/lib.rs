@@ -21,6 +21,7 @@ mod spelling;
 mod spoken;
 mod steps;
 mod stress;
+mod suffix;
 mod token;
 mod trace;
 mod tree;

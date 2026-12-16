@@ -22,6 +22,8 @@ pub struct Example {
     /// The pass and the index of the rule under test, both in file order.
     /// `None` for an example of the whole chain.
     pub rule: Option<(usize, usize)>,
+    /// Line of the suffix or repair under test, which must read the word.
+    pub section: Option<usize>,
 }
 
 /// What one pass did with a word.
@@ -57,6 +59,17 @@ impl Phonemizer {
             _ => Vec::new(),
         };
         pass_run(parts)
+    }
+
+    /// Lines of the suffixes and repairs that read the pieces of `word`.
+    #[doc(hidden)]
+    pub fn sections(&self, word: &str) -> Vec<usize> {
+        let spoken = self.format().spoken(word);
+        let pieces = parts(&spoken, self.format().camel_split).into_iter();
+        pieces
+            .flatten()
+            .flat_map(|piece| self.piece_sections(piece))
+            .collect()
     }
 
     /// What `read` makes of each hyphen piece, one list for each camel part.
@@ -106,7 +119,34 @@ fn list(file: &str, manifest: &Manifest, lines: &Lines) -> Vec<Example> {
     });
     let chain = manifest.examples.iter();
     let chain = chain.map(|spec| chain_example(file, spec, lines));
-    rules.chain(branches).chain(chain).collect()
+    let endings = ending_examples(file, manifest, lines);
+    rules.chain(branches).chain(endings).chain(chain).collect()
+}
+
+/// The examples of the suffixes, then of the repairs. Both run the whole chain.
+fn ending_examples<'a>(
+    file: &'a str,
+    manifest: &'a Manifest,
+    lines: &'a Lines,
+) -> impl Iterator<Item = Example> + 'a {
+    let suffixes = manifest.suffixes.iter();
+    let suffixes = suffixes.flat_map(move |suffix| {
+        let section = lines.of(suffix.span().start);
+        let pairs = suffix.get_ref().examples.iter();
+        pairs.map(move |pair| (section, pair))
+    });
+    let repairs = manifest.repairs.values().flatten();
+    let repairs = repairs.flat_map(move |repair| {
+        let section = lines.of(repair.span().start);
+        let pairs = repair.get_ref().examples.iter();
+        pairs.map(move |pair| (section, pair))
+    });
+    let all = suffixes.chain(repairs);
+    all.filter_map(move |(section, pair)| {
+        let mut example = rule_example(file, pair, None, lines)?;
+        example.section = Some(section);
+        Some(example)
+    })
 }
 
 fn stress_example(
@@ -166,5 +206,6 @@ fn example(
         word: word.get_ref().clone(),
         expected: out.get_ref().clone(),
         rule,
+        section: None,
     }
 }

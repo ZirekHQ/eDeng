@@ -4,7 +4,7 @@ mod synthetic;
 
 use std::error::Error;
 
-use edeng::{Input, LexiconError, Phonemizer, Sentence};
+use edeng::{Input, LexiconError, Model, Phonemizer, Sentence};
 use synthetic::{compile, compiled, load, manifest, parsed};
 
 const HEADER: &str = "written\tsay\tnote\twhen\n";
@@ -319,6 +319,74 @@ fn a_condition_with_both_neighbors_wins_when_it_comes_first() -> Result<(), Box<
     for engine in both(rows)? {
         assert_eq!(say(&engine, "ka ta ka"), "ka ke ka.");
         assert_eq!(say(&engine, "ka ta"), "ka te.");
+    }
+    Ok(())
+}
+
+const TYPED: &str = "ta\t/te/\t\ttype=noun\nta\t/ke/\t\tprev=ka\nta\t/ae/\n";
+
+/// Calls `ta` a noun, but only in the clause it expects.
+#[derive(Debug, Clone, Copy)]
+struct Expects(&'static [&'static str]);
+
+impl Model for Expects {
+    fn word_types(&self, words: &[&str]) -> Vec<Option<String>> {
+        let known = words == self.0;
+        let typed = |word: &&str| (known && *word == "ta").then(|| "noun".to_string());
+        words.iter().map(typed).collect()
+    }
+}
+
+/// Types the first word only.
+#[derive(Debug, Clone, Copy)]
+struct Short;
+
+impl Model for Short {
+    fn word_types(&self, _: &[&str]) -> Vec<Option<String>> {
+        vec![Some("noun".to_string())]
+    }
+}
+
+fn typed(model: impl Model + Copy + 'static) -> Result<[Phonemizer; 2], Box<dyn Error>> {
+    Ok(both(TYPED)?.map(|engine| engine.with_model(Box::new(model))))
+}
+
+#[test]
+fn without_a_model_the_rule_default_applies_to_a_typed_word() -> Result<(), Box<dyn Error>> {
+    for engine in both(TYPED)? {
+        assert_eq!(say(&engine, "ta"), "ae.");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_type_from_the_model_picks_the_reading() -> Result<(), Box<dyn Error>> {
+    for engine in typed(Expects(&["ta"]))? {
+        assert_eq!(say(&engine, "ta"), "te.");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_typed_reading_wins_over_a_later_neighbor_reading() -> Result<(), Box<dyn Error>> {
+    for engine in typed(Expects(&["ka", "ta"]))? {
+        assert_eq!(say(&engine, "ka ta"), "ka te.");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_model_gets_the_words_of_one_clause() -> Result<(), Box<dyn Error>> {
+    for engine in typed(Expects(&["ta", "ka"]))? {
+        assert_eq!(say(&engine, "ka, ta ka"), "ka,te ka.");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_word_the_model_leaves_out_has_no_type() -> Result<(), Box<dyn Error>> {
+    for engine in typed(Short)? {
+        assert_eq!(say(&engine, "ta ta"), "te ae.");
     }
     Ok(())
 }

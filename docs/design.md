@@ -105,10 +105,10 @@ Engine strategies are generic. They are written from a behaviour description, wi
 
 - A word entry holds one or more readings. A reading may carry a condition: word type, or neighboring words.
 - A condition is an optional fourth TSV column, `when`: comma-joined terms `prev=<word>`, `next=<word>` and `type=<name>`, all of which must hold. A word repeats once per reading. The first reading that holds wins, and a reading with no condition goes last.
-  - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and never holds until then.
+  - Why neighbors and a type slot: neighbors work today with no tagger, and `type` keeps the format stable when the tagger (#49) arrives. `type` is checked for form only and holds only when a model gives the token that type (§7).
   - Alternative, neighbors only: rejected, because adding `type` later would change the format and the compiled bytes again.
   - Alternative, a separate conditions file: rejected, because a homograph's readings then live in two places.
-  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of a lookup does not grow with the readings of its word (#73). A word lists each condition once, and only four conditions can hold at a token: none, the previous word, the next word, or both. The lookup finds each of the four by key and takes the one that comes first in the file. With a tagger the count grows to eight.
+  - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of a lookup does not grow with the readings of its word (#73). A word lists each condition once, and only eight conditions can hold at a token: each set of the previous word, the next word and the type. The lookup finds each of them by key and takes the one that comes first in the file. Without a model there is no type, so four can hold.
   - Alternative, index the readings by their first term: rejected, because a hostile list can give 100,000 readings the same first term.
   - A respelling uses only unconditioned readings. `words.bin` stores the condition and the place in the file (the rank) of each record, format version 2. The records of one key sort by condition, so the lookup searches them in place. The ranks of a key number its readings from 0, and the reading without a condition has the last rank.
 - A reading is IPA, or a respelling in the language's own letters.
@@ -132,7 +132,9 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - The engine defines the interface. Each model is its own package.
 - Planned models: homograph tagger (English first), Arabic vowel marks.
 - Each model records its training data and licence.
-
+- A tagger implements `Model::word_types`: it gets written words in text order and answers with one type or none for each. The engine calls it once per clause. The contract does not promise a whole clause, so the engine can widen the stretch to a sentence without a new signature.
+  - Alternative, one call per sentence now: not taken, because the engine reads one clause at a time and no tagger exists to show that it needs more (#48).
+  - Alternative, one call per homograph: rejected, because a sequence tagger would repeat its work and a long clause would cost quadratic time.
 ## 8. API
 
 ```rust

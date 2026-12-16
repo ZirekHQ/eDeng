@@ -467,6 +467,7 @@ impl<'e> Builder<'e> {
         let ends = !mem::take(&mut self.unread_last);
         let last = clause.len().saturating_sub(1);
         let folded = Self::spoken_words(&clause);
+        let types = self.engine.word_types(&folded);
         let gaps = mem::take(&mut self.gaps);
         let mut blocked = vec![false; clause.len() + 1];
         for gap in gaps {
@@ -483,6 +484,7 @@ impl<'e> Builder<'e> {
             let around = Around {
                 prev: neighbor(at.checked_sub(1), at),
                 next: neighbor(at.checked_add(1), at + 1),
+                kind: types.get(at).and_then(Option::as_deref),
             };
             let word = self.word(held, span, (ends && at == last, acronyms), around);
             self.words.push(word);

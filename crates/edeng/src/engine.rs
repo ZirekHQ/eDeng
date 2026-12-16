@@ -12,7 +12,7 @@ use crate::spelling::{spell, spelled_prefix, Spelling};
 use crate::stress::{assign_stress, default_stress, StressPass, StressRule};
 use crate::token::TokenFormat;
 use crate::trace::Origin;
-use crate::{steps, Input, Note, Part, Phoneme};
+use crate::{steps, Input, Model, Note, Part, Phoneme};
 
 /// A loaded language.
 #[derive(Debug)]
@@ -30,6 +30,7 @@ pub struct Phonemizer {
     pub(crate) words: WordList,
     /// The word list of the caller.
     pub(crate) caller: Lexicon,
+    model: Option<Box<dyn Model>>,
 }
 
 /// The sound set of a language. A voice is trained on one version of it.
@@ -78,6 +79,30 @@ impl Phonemizer {
             phonemes.extend(self.default_stressed(rest));
             Some(phonemes)
         })
+    }
+
+    /// Adds the model that types words for the `type=` conditions of the word
+    /// lists, in place of any earlier one. Without a model, no such condition
+    /// holds.
+    #[must_use]
+    pub fn with_model(mut self, model: Box<dyn Model>) -> Self {
+        self.model = Some(model);
+        self
+    }
+
+    /// One type for each entry of `words`, by position, and `None` for an entry
+    /// that is `None`. Empty when there is no model or no word.
+    pub(crate) fn word_types(&self, words: &[Option<String>]) -> Vec<Option<String>> {
+        let Some(model) = &self.model else {
+            return Vec::new();
+        };
+        let written: Vec<&str> = words.iter().flatten().map(String::as_str).collect();
+        if written.is_empty() {
+            return Vec::new();
+        }
+        let mut types = model.word_types(&written).into_iter();
+        let typed = |word: &Option<String>| word.as_ref().and_then(|_| types.next().flatten());
+        words.iter().map(typed).collect()
     }
 
     /// Whether the words of one clause let its capital words be acronyms.
@@ -163,6 +188,7 @@ impl Phonemizer {
             consonants: load::plain(&manifest.inventory.consonants),
             words: WordList::default(),
             caller: Lexicon::default(),
+            model: None,
         }
     }
 

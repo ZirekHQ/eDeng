@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- The `Model` trait and `Phonemizer::with_model`. A model gives a word type to each written word of a clause, so a `type=` condition of a word list can hold. A lookup then tries up to eight conditions instead of four. Without a model, output does not change (#47).
+
 ### Changed
 
 - The cost of looking up a word no longer grows with its readings. A lookup tries the four conditions that can hold, and `words.bin` stores its records of one key sorted by condition, each with its place in the file. A test with 100,000 readings of one word fails when a lookup takes 2,000 more steps than one with 10 (#73).

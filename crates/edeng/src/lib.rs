@@ -13,6 +13,7 @@ mod input;
 mod letters;
 mod lexicon;
 mod load;
+mod model;
 mod normalize;
 mod note;
 mod part;
@@ -34,6 +35,7 @@ pub use lexicon::{ForeignSymbol, Lexicon, LexiconError};
 #[cfg(feature = "schema")]
 pub use load::pack_schema;
 pub use load::{LoadError, Pack};
+pub use model::Model;
 pub use note::{Note, NoteError, ReadAs};
 pub use trace::TraceStep;
 pub use tree::{Break, Clause, Part, Phoneme, Phonemization, Sentence, Span, Stress, Word};

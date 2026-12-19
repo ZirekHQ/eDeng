@@ -45,9 +45,9 @@ jobs:
           # Space-separated logins that never need to agree. A linked [bot] co-author is skipped. Any
           # other [bot] login is exempt only when it opened a PR with this head, as emails can be forged.
           ALLOWLIST: austek
-          # Change CLA_VERSION with SENTENCE and CLA.md, so that everyone agrees again.
-          CLA_VERSION: "1.0"
-          SENTENCE: I have read the Zirek Individual Contributor License Agreement, version 1.0, and I agree to it.
+          # Change CLA_VERSION, SENTENCE, CLA.md and CONTRIBUTING.md together: everyone agrees again.
+          CLA_VERSION: "2.0"
+          SENTENCE: I have read the Zirek Individual Contributor License Agreement, version 2.0, and I agree to it.
           MARKER: <!-- cla-check -->
         run: |
           set -euo pipefail
@@ -239,7 +239,7 @@ jobs:
           > ${SENTENCE}
 
           ${list}
-          You only need to do this once; later pull requests pass on their own. If a commit email is not linked to a GitHub account, add it to your account (Settings, Emails) and post the sentence again, or amend the commit to use an email that is, and push again."
+          You only need to do this once for each version of the agreement; later pull requests pass on their own. If a commit email is not linked to a GitHub account, add it to your account (Settings, Emails) and post the sentence again, or amend the commit to use an email that is, and push again."
           fi
 
           post_status "$state" "$description"

@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 type Test = Result<(), Box<dyn Error>>;
 
 const SENTENCE: &str =
-    "I have read the Zirek Individual Contributor License Agreement, version 1.0, and I agree to it.";
+    "I have read the Zirek Individual Contributor License Agreement, version 2.0, and I agree to it.";
 const PASSED: &[&str] = &["pending", "success"];
 const FAILED: &[&str] = &["pending", "failure"];
 const NO_RESULT: &[&str] = &["pending"];
@@ -329,19 +329,19 @@ fn many_agreement_comments_pass() -> Test {
 
 #[test]
 fn record_by_user_id_passes() -> Test {
-    run(recorded(vec![record("alice", "1.0")]))?.expect(0, PASSED);
+    run(recorded(vec![record("alice", "2.0")]))?.expect(0, PASSED);
     Ok(())
 }
 
 #[test]
 fn record_by_login_fails() -> Test {
-    run(recorded(vec!["alice".into(), "1.0/alice".into()]))?.expect(0, FAILED);
+    run(recorded(vec!["alice".into(), "2.0/alice".into()]))?.expect(0, FAILED);
     Ok(())
 }
 
 #[test]
 fn record_of_another_version_fails() -> Test {
-    run(recorded(vec![record("alice", "0.9")]))?.expect(0, FAILED);
+    run(recorded(vec![record("alice", "1.0")]))?.expect(0, FAILED);
     Ok(())
 }
 
@@ -364,7 +364,7 @@ fn unsigned_opener_fails() -> Test {
 #[test]
 fn unlinked_author_email_fails() -> Test {
     let s = Scenario {
-        signed: vec![record("alice", "1.0")],
+        signed: vec![record("alice", "2.0")],
         ..scenario(vec![commit("x@example.org")])
     };
     run(s)?.expect(0, FAILED);
@@ -384,7 +384,7 @@ fn bot_opener_passes() -> Test {
 #[test]
 fn bot_author_of_a_human_pull_request_fails() -> Test {
     let s = Scenario {
-        signed: vec![record("alice", "1.0")],
+        signed: vec![record("alice", "2.0")],
         ..scenario(vec![commit_of(&["renovate[bot]"], "alice")])
     };
     run(s)?.expect(0, FAILED);
@@ -544,8 +544,8 @@ fn agreement_is_recorded_for_the_author() -> Test {
     assert_eq!(
         (outcome.record_path.as_str(), record),
         (
-            "signatures/1.0/1.json",
-            json!({"login": "alice", "user_id": 1, "cla_version": "1.0", "pull_request": 1, "comment": "u"}),
+            "signatures/2.0/1.json",
+            json!({"login": "alice", "user_id": 1, "cla_version": "2.0", "pull_request": 1, "comment": "u"}),
         )
     );
     Ok(())
@@ -580,7 +580,7 @@ fn unsigned_co_author_fails() -> Test {
 #[test]
 fn signed_co_author_passes() -> Test {
     let s = Scenario {
-        signed: vec![record("bob", "1.0")],
+        signed: vec![record("bob", "2.0")],
         ..with_co_author("bob")
     };
     run(s)?.expect(0, PASSED);

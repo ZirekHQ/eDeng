@@ -23,6 +23,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The Contributor License Agreement is now version 2.0. It no longer names GPL-3.0-or-later as the project's licence, and it asks contributors to say which parts an AI tool produced. Every contributor agrees again.
 - eDeng is now licensed under MPL-2.0 instead of GPL-3.0-or-later, without the "Incompatible With Secondary Licenses" notice, so it can still be combined with GPL code. `edeng-kmr` stays GPL-3.0-or-later, because its Kurmanji data was written from the recorded output of a port of eSpeak NG's rules; a program that includes it is distributed under GPL-3.0-or-later. Packaged crates hold `LICENSE` instead of `COPYING`, except `edeng-kmr`. Releases published before this change stay available under GPL-3.0-or-later.
 - The cost of looking up a word no longer grows with its readings. A lookup tries only the conditions that can hold, and `words.bin` stores its records of one key sorted by condition, each with its place in the file. A test with 100,000 readings of one word fails when a lookup takes 2,000 more steps than one with 10 (#73).
 - `words.bin` has format version 2, which stores a condition and a rank with each record. An engine refuses a version 1 file with `format version 1 is not supported`. Compile the list again (#46).

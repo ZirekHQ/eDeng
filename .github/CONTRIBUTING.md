@@ -1,8 +1,8 @@
 # Contributing to eDeng
 
 eDeng turns text into phonemes for speech engines. Language rules live in plain data files, so
-native speakers can improve a language without writing Rust. The project is GPL-3.0-or-later.
-Contributions need the Contributor License Agreement below.
+native speakers can improve a language without writing Rust. The project is MPL-2.0, except
+the Kurmanji pack `edeng-kmr`, which is GPL-3.0-or-later. Contributions need the Contributor License Agreement below.
 
 ## Contributor License Agreement (required)
 
@@ -18,9 +18,9 @@ isn't linked to your GitHub account. Amend the commit and push again, or add the
 account and post the agreement comment again to re-run the check.
 
 You keep the copyright in your work. The CLA lets the project change its licence later without
-tracking down every contributor, for example to publish apps that use eDeng in stores whose terms
-conflict with the GPL. eDeng stays GPL-3.0-or-later today, and every release published under that
-licence stays available under it. A Developer Certificate of Origin (DCO) sign-off would not be
+tracking down every contributor. eDeng used it to move from GPL-3.0-or-later to MPL-2.0; every
+release published under GPL-3.0-or-later stays available under it. Version 1.0 of the agreement still
+says the project is GPL-3.0-or-later today; a later version of the agreement will correct that. A Developer Certificate of Origin (DCO) sign-off would not be
 enough: it only confirms that you may submit the work under the current licence.
 
 Material copied or converted from third parties keeps its own licence, and the agreement does not
@@ -429,7 +429,7 @@ The workflow needs this setup once. Finish it before the first tag, because GitH
 - A tag ruleset that restricts the creation of `v*` tags to maintainers.
 - A trusted publisher on crates.io for each of the four crates: repository `ZirekHQ/eDeng`, workflow `release.yaml`, environment `release`. The `publish` job exchanges its GitHub identity for a short-lived token, so no secret is stored. crates.io accepts a trusted publisher only for a crate that exists, so a new crate needs one publish from a maintainer's machine with a token, as in the steps above.
 
-Each packaged crate has a `COPYING` and a `NOTICE` link to the files at the root. A new published crate needs both links and an `include` list in its `Cargo.toml`.
+Each packaged MPL-2.0 crate has a `LICENSE` and a `NOTICE` link to the files at the root. A new published crate needs both links and an `include` list in its `Cargo.toml`. `edeng-kmr` holds its own `COPYING` with the GPL text and sets `license = "GPL-3.0-or-later"`.
 
 ## Commit signing (recommended)
 
@@ -442,5 +442,7 @@ Keep the copyright notices in `NOTICE` and in source headers when you copy or co
 
 To write engine code, do not read any eSpeak source, including the ports `espeak-ng-rs` and
 `espeak-ng-oxide`. Do not read `dengjen`'s `kurmanji-phonemizer/src/`. The one exception is its
-`#[cfg(test)]` blocks. Put eSpeak-derived material only in `crates/edeng-kmr/`.
+`#[cfg(test)]` blocks. Put eSpeak-derived material only in `crates/edeng-kmr/`, the one crate under GPL-3.0-or-later. Code
+outside it is MPL-2.0 and must not be derived from GPL sources. Third-party data outside it, such as
+the CMUdict word lists (BSD-2-Clause), keeps its own licence.
 [`AGENTS.md`](../AGENTS.md) lists the allowed sources under "Provenance".

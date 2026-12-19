@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true
-include = ["/src/**", "/COPYING", "/NOTICE"]
+include = ["/src/**", "/LICENSE", "/NOTICE"]
 
 [dependencies]
 edeng = { workspace = true }

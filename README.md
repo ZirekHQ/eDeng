@@ -1,6 +1,6 @@
 # eDeng
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](https://mozilla.org/MPL/2.0/)
 
 eDeng turns text into phonemes for speech engines. Language rules live in plain TOML files that native speakers can read and edit. Each rule carries example words that run as tests.
 
@@ -33,6 +33,6 @@ The workspace holds the library crates under `crates/`. `cargo xtask check` runs
 
 ## Licence
 
-GPL-3.0-or-later. See [`COPYING`](https://github.com/ZirekHQ/eDeng/blob/main/COPYING) and [`NOTICE`](https://github.com/ZirekHQ/eDeng/blob/main/NOTICE) for the projects eDeng builds on.
+MPL-2.0 ([`LICENSE`](https://github.com/ZirekHQ/eDeng/blob/main/LICENSE)), except the Kurmanji pack `edeng-kmr`, which stays GPL-3.0-or-later ([`crates/edeng-kmr/COPYING`](https://github.com/ZirekHQ/eDeng/blob/main/crates/edeng-kmr/COPYING)) because its data was written from the recorded output of a port of eSpeak NG's Kurmanji rules. An app that includes `edeng-kmr` is distributed under GPL-3.0-or-later. The MPL-2.0 files are not marked "Incompatible With Secondary Licenses", so they can be combined with GPL code. See [`NOTICE`](https://github.com/ZirekHQ/eDeng/blob/main/NOTICE) for the projects eDeng builds on.
 
 Contributions need the [Contributor License Agreement](https://github.com/ZirekHQ/eDeng/blob/main/CLA.md).

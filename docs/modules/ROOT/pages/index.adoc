@@ -42,4 +42,4 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 
 == Licence
 
-GPL-3.0-or-later. Contributions need the https://github.com/ZirekHQ/eDeng/blob/main/CLA.md[Contributor License Agreement].
+MPL-2.0, except the Kurmanji pack `edeng-kmr`, which stays GPL-3.0-or-later because its data was written from the recorded output of a port of eSpeak NG's Kurmanji rules. An app that includes `edeng-kmr` is distributed under GPL-3.0-or-later. The MPL-2.0 files are not marked "Incompatible With Secondary Licenses", so they can be combined with GPL code. Contributions need the https://github.com/ZirekHQ/eDeng/blob/main/CLA.md[Contributor License Agreement].

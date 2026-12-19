@@ -1,11 +1,20 @@
-eDeng is licensed under GPL-3.0-or-later (see COPYING).
+eDeng is licensed under the Mozilla Public License 2.0 (MPL-2.0, see LICENSE), except the
+`edeng-kmr` crate (`crates/edeng-kmr/`), which is licensed under GPL-3.0-or-later (see
+`crates/edeng-kmr/COPYING`). The files are not marked "Incompatible With Secondary Licenses", so
+MPL-2.0 code can be combined with code under the GNU GPL, LGPL and AGPL.
+
+`edeng-kmr` stays under GPL-3.0-or-later because its Kurmanji data was written from the recorded
+output of a port of eSpeak NG's Kurmanji rules, and its test tables come from `dengjen`'s
+`kurmanji-phonemizer` crate. A program that includes `edeng-kmr` is distributed under
+GPL-3.0-or-later.
 
 eDeng starts from the work of these projects. Their copyright notices stay with any code or data
 that eDeng copies or converts from them.
 
 - eSpeak NG (https://github.com/espeak-ng/espeak-ng), GPL-3.0-or-later.
   Copyright the eSpeak NG authors, and Jonathan Duddington for the original eSpeak.
-  Language rules, dictionaries and phoneme data that eDeng converts come from this project.
+  Language rules, dictionaries and phoneme data that eDeng converts come from this project. Such
+  material is only in `crates/edeng-kmr/`.
 - espeak-ng-rs (https://github.com/eugenehp/espeak-ng-rs), Rust port of eSpeak NG.
   Copyright Eugene Hauptmann. The ZirekHQ/espeak-ng-oxide repository derives from it. This
   repository holds none of the Git history of `espeak-ng-rs` or `espeak-ng-oxide`. Any code or
@@ -51,6 +60,3 @@ data of Google (https://github.com/google-research-datasets/WikipediaHomographDa
 held-out test sentences are a copy of that data. The data is under the Apache License 2.0
 (`crates/edeng-eng-tagger/LICENSE-APACHE`), and its sentences come from Wikipedia. The copy
 joins the files and keeps the sense, the sentence and the place of the word.
-
-An additional permission under GPL section 7 for App Store distribution is planned. It is not
-granted yet. It will not cover eSpeak-derived material.

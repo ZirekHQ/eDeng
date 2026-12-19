@@ -25,7 +25,7 @@ These rules apply to all engine code.
   - the `tests/*.tsv` files;
   - the `#[cfg(test)]` blocks, extracted with `git -C <dengjen> show origin/main:<file> | awk '/#\[cfg\(test\)\]/{t=1} t'`;
   - the built crate, run as a black box.
-- Put eSpeak-derived material only in `crates/edeng-kmr/`.
+- Put eSpeak-derived material only in `crates/edeng-kmr/`. It is the one GPL-3.0-or-later crate; everything else is MPL-2.0.
 
 # Verification gates
 - `cargo xtask check`: format, lint, test (doctests included), `wasm32` build, fuzz target type-check and data audit.

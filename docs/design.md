@@ -43,7 +43,7 @@ Large work is acceptable when it lowers later maintenance.
 
 ## 2. Constraints
 
-- GPL-3.0-or-later, with a planned App Store permission (section 12).
+- MPL-2.0, except the Kurmanji pack `edeng-kmr`, which stays GPL-3.0-or-later (section 12).
 - `#![forbid(unsafe_code)]`. No panics on reachable paths. Errors name the file and line.
 - Run time grows linearly with input length.
 - The engine builds for `wasm32`.
@@ -151,7 +151,7 @@ Engine strategies are generic. They are written from a behaviour description, wi
   - The conditioned rows are in `list/homographs.tsv`, and the build joins it with `words.tsv`. `words.tsv` stays the converted CMUdict list with one reading for each word.
 - **Result:** at the first training, the tagger reads 93.1% of the held-out sentences correctly, against 57.3% without a model. The model file is about 110 KB. "Correctly" means as the engine says the word for its marked type, so the measure checks the choice of type, not the sound of the reading.
 - **Limits:** the training data has one reading only for 18 of the 162 homographs, so the tagger never selects another reading of them.
-- **Package:** `edeng-eng-tagger`, GPL-3.0-or-later. It records its data and licence.
+- **Package:** `edeng-eng-tagger`, MPL-2.0 code with Apache-2.0 data. It records its data and licence.
 - **Size limit:** the model file is at most 1 MB.
 - **Measure:** the share of the held-out sentences in which the engine reads the marked word correctly. The tagger passes when its share is higher than both the share without a model and 84.0%, the share of the most common training reading of each word. Training and tuning never read the held-out sentences.
   - Alternative, beat only the share without a model: not taken, because counting the training labels would pass it.
@@ -310,13 +310,18 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 
 ## 12. Licence and distribution
 
-- eDeng is GPL-3.0-or-later. An additional permission (GPL section 7) for App Store distribution is planned and not granted yet.
-- Contributors accept the same contributor agreement as `dengjen`.
+- eDeng is MPL-2.0, except `edeng-kmr`, which is GPL-3.0-or-later. A program that includes `edeng-kmr` is distributed under GPL-3.0-or-later.
+- No file is marked "Incompatible With Secondary Licenses" (MPL-2.0 Exhibit B), so MPL-2.0 code can be combined with GPL code, such as `dengjen` and eSpeak NG.
+- Contributors accept the same contributor agreement as `dengjen`. It lets the project change the licence without asking every contributor again.
 - The engine and all code that goes into an app contain nothing derived from eSpeak.
 - Language packs can be downloaded by the user. The app states the size and asks first. We publish each pack's editable source.
-- eSpeak-derived data stays in a GPL-only pack without the permission. Today's Kurmanji data is eSpeak-derived.
-- Public data used under the permission is CC0, public domain, MIT or BSD. Other GPL-compatible data goes only into GPL-only packs.
+- eSpeak-derived data stays in a GPL-3.0-or-later pack. Today's Kurmanji data is eSpeak-derived, so `edeng-kmr` keeps that licence until the clean Kurmanji pack (#78) replaces its data and tests.
+- Data in MPL-2.0 packs is CC0, public domain, MIT, BSD or Apache-2.0. Other GPL-compatible data goes only into GPL-only packs.
 - Every word list and model records its source.
+- Alternative, GPL-3.0-or-later with an additional permission (GPL section 7) for App Store distribution: not taken, because other developers' apps would need the same permission, its wording needs a lawyer (#53), and it cannot cover eSpeak-derived material.
+- Alternative, dual MPL-2.0 and GPL-3.0-or-later: not taken, because MPL-2.0 without Exhibit B already allows combining with GPL code, so a second licence adds terms without adding a use.
+- Alternative, MIT or Apache-2.0: not taken, because changes to eDeng's own files would not have to be shared.
+- Alternative, relicense `edeng-kmr` too: not taken, because its data was written from the recorded output of a port of eSpeak's Kurmanji rules, and its tests come from `dengjen`'s `kurmanji-phonemizer`. A lawyer reviews this (ZirekHQ/.github#44).
 
 ### English data
 
@@ -325,7 +330,7 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 | Use | Source | Stated licence | Goes into |
 |---|---|---|---|
 | Word sounds, American English | [CMUdict](https://github.com/cmusphinx/cmudict) | BSD-2-Clause | The permissive pack |
-| Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | A GPL-only tagger pack |
+| Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | `edeng-eng-tagger` |
 
 - The permissive pack has no tagger. Apps that use it, such as App Store builds, read homographs with rules and hints.
 - British English has no chosen source.

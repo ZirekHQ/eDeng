@@ -15,7 +15,7 @@ Rust library that turns text into phonemes for speech engines. Language rules li
 # Layout
 - `crates/edeng` (engine), `crates/edeng-normalize`, `crates/edeng-testkit`, `crates/edeng-kmr`, `crates/edeng-eng`, `crates/edeng-eng-words`, `crates/edeng-eng-tagger`; repository tasks in `xtask`.
 - MSRV is Rust 1.85.
-- Architecture: [`architecture.adoc`](docs/modules/ROOT/pages/architecture.adoc) for this repository, and the org-wide [architecture page](https://github.com/ZirekHQ/.github/blob/main/docs/architecture.md). Read both before you add a crate or move a feature, and update them in the same change.
+- Architecture: [`architecture.adoc`](docs/modules/ROOT/pages/architecture.adoc) for this repository, and the org-wide [architecture page](https://github.com/ZirekHQ/.github/blob/main/docs/architecture.md). Read both before you add a crate or move a feature. Update `architecture.adoc` in the same change, and the org page in a linked pull request in `ZirekHQ/.github`.
 
 # Provenance
 These rules apply to all engine code.
@@ -26,7 +26,7 @@ These rules apply to all engine code.
   - the `tests/*.tsv` files;
   - the `#[cfg(test)]` blocks, extracted with `git -C <dengjen> show origin/main:<file> | awk '/#\[cfg\(test\)\]/{t=1} t'`;
   - the built crate, run as a black box.
-- Put eSpeak-derived material only in `crates/edeng-kmr/`. It is the one GPL-3.0-or-later crate; everything else is MPL-2.0.
+- Add no new eSpeak-derived material. The current Kurmanji data stays in `crates/edeng-kmr/` until the clean pack replaces it. It is the one GPL-3.0-or-later crate; everything else is MPL-2.0.
 
 # Verification gates
 - `cargo xtask check`: format, lint, test (doctests included), `wasm32` build, fuzz target type-check and data audit.

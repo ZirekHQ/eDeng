@@ -447,6 +447,7 @@ Signed commits are marked Verified on GitHub. See
 ## Licence and attribution
 
 Keep the copyright notices in `NOTICE` and in source headers when you copy or convert code or data.
+Credits for material in `edeng-kmr` go into `crates/edeng-kmr/NOTICE`.
 
 To write engine code, do not read any eSpeak source, including the ports `espeak-ng-rs` and
 `espeak-ng-oxide`. Do not read `dengjen`'s `kurmanji-phonemizer/src/`. The one exception is its

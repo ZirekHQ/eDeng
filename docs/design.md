@@ -185,12 +185,16 @@ This is a sketch. All public data types are `#[non_exhaustive]`. A `Pack` holds 
 
 ### `dengjen` behavior to keep for Kurmanji
 
-The `kurmanji-phonemizer` tests define it. Port the golden files and the inline tests for sentences, tokens, numbers and dates. Run a comparison over a local corpus. Points that are easy to lose:
+The `kurmanji-phonemizer` tests define it. Port the golden files and the inline tests for sentences, tokens, numbers and dates. Run a comparison over a local corpus.
 
-- Each input line is a paragraph. An empty clause adds no text, but its break can still end the sentence.
-- Clause-final stress applies only to a word with a single part.
-- A colon prints `.` without ending the sentence. An ellipsis joins without a space.
-- A skipped Arabic-script word still counts as the last word of a clause.
+Points that are easy to lose are listed below. No issue describes them. Each point names what shows it in `crates/edeng-kmr/tests/`. The `kurmanji-phonemizer` tests show the paragraph, colon and ellipsis behavior. They do not show the other three points, which rest on the output of that crate run as a black box.
+
+- Each input line is a paragraph (`each_line_is_its_own_paragraph` in `sentences.rs`).
+- An empty clause adds no text, but its break can still end the sentence (rows `Erê.! Na` and `Erê?.. Na` of `parity_sentences.tsv`).
+- Clause-final stress applies only to a word with a single part (`a_hyphen_or_camel_word_is_never_clause_final` in `stress.rs`).
+- A colon prints `.` without ending the sentence (`colon_continues_the_sentence_with_a_full_stop_suffix` in `sentences.rs`).
+- An ellipsis joins without a space (`an_ellipsis_joins_the_clauses_without_a_suffix` in `sentences.rs`).
+- A skipped Arabic-script word still counts as the last word of a clause (`unread_text_ends_a_clause_only_behind_a_break` in `stress.rs`).
 
 ## 9. Sound sets and voices
 
@@ -318,6 +322,8 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - eSpeak-derived data stays in a GPL-3.0-or-later pack. Today's Kurmanji data is eSpeak-derived, so `edeng-kmr` keeps that licence until the clean Kurmanji pack (#78) replaces its data and tests.
 - Data in MPL-2.0 packs is CC0, public domain, MIT, BSD or Apache-2.0. Other GPL-compatible data goes only into GPL-only packs.
 - Every word list and model records its source.
+- The root `NOTICE`, which the MPL-2.0 crates ship, says where eSpeak-derived material is. The credits for eSpeak NG, `espeak-ng-rs` and `dengjen` are in `crates/edeng-kmr/NOTICE`.
+  - Alternative, the credits in the root `NOTICE`: not taken, because every MPL-2.0 crate would credit projects it holds nothing from.
 - Alternative, GPL-3.0-or-later with an additional permission (GPL section 7) for App Store distribution: not taken, because other developers' apps would need the same permission, its wording needs a lawyer (#53), and it cannot cover eSpeak-derived material.
 - Alternative, dual MPL-2.0 and GPL-3.0-or-later: not taken, because MPL-2.0 without Exhibit B already allows combining with GPL code, so a second licence adds terms without adding a use.
 - Alternative, MIT or Apache-2.0: not taken, because changes to eDeng's own files would not have to be shared.

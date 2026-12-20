@@ -171,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn wasm32_builds_every_package_in_crates() -> Result<(), Box<dyn Error>> {
+    fn wasm32_builds_the_whole_workspace_but_xtask() -> Result<(), Box<dyn Error>> {
         let manifest = std::fs::read_to_string(schema::root().join("Cargo.toml"))?;
         let manifest: toml::Table = toml::from_str(&manifest)?;
         let members = manifest
@@ -186,6 +186,25 @@ mod tests {
         assert_eq!(members, ["crates/*", "xtask"]);
         assert!(WASM32.ends_with(&["--workspace", "--exclude", "xtask"]));
         Ok(())
+    }
+
+    #[test]
+    fn the_msrv_job_builds_every_package_in_crates() -> io::Result<()> {
+        let root = schema::root();
+        let workflow = std::fs::read_to_string(root.join(".github/workflows/ci.yml"))?;
+        let entries = std::fs::read_dir(root.join("crates"))?.collect::<io::Result<Vec<_>>>()?;
+        let missing: Vec<_> = entries
+            .iter()
+            .filter(|entry| entry.path().join("Cargo.toml").is_file())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| !workflow.lines().any(|l| l.trim() == msrv_build(name)))
+            .collect();
+        assert_eq!(missing, Vec::<String>::new());
+        Ok(())
+    }
+
+    fn msrv_build(package: &str) -> String {
+        format!("cargo +1.85 build --locked -p {package}")
     }
 
     #[test]

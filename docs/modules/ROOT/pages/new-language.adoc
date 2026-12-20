@@ -43,7 +43,9 @@ It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it 
 . To read numbers, add `[numbers.format]` and `[numbers.sounds]`, which gives the IPA of the cardinals. To turn numbers, dates and times into words, `[numbers.words]` also needs `minus`, `vowels` and `date_linking`, with `[numbers.calendar]`, `[numbers.clock]` and `[numbers.ordinal]`. The Kurmanji pack shows these sections.
 . Add golden words to `tests/golden_words.tsv`.
 . Add held-out words to `tests/held_out.tsv`, with the columns `word`, `sounds`, `reviewer` and `date`, and optionally `source`. Do not write rules from these words. A word counts as reviewed when it has a reviewer.
-. Add a line for the crate to the `msrv` job in `.github/workflows/ci.yml`.
-. Run `cargo xtask check`.
+. Add a line for the crate to the `msrv` job in `.github/workflows/ci.yml`. A test fails until you do.
+. Add `-p edeng-<code>` to the `cargo-tree-args` of the `org-policy` job in `.github/workflows/org-policy.yaml`, so the licences of its dependencies are checked.
+. Name the crate in the layout line of `AGENTS.md`, in the crate list of `.github/CONTRIBUTING.md`, in `docs/modules/ROOT/pages/architecture.adoc` and under `[Unreleased]` in `CHANGELOG.md`.
+. Run `cargo xtask check`. It fails while `language.toml` or `NOTICE` still holds a `REPLACE:` text.
 
 `cargo xtask trace` and `cargo xtask accuracy` read Kurmanji only. To see the accuracy of your pack on its held-out list, run `cargo test -p edeng-<code> -- --nocapture`.

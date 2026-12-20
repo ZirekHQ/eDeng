@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{schema, Step};
 
-const TEMPLATE: &str = "edeng-template";
+pub const TEMPLATE: &str = "edeng-template";
 const PLACEHOLDER: &str = "zxx";
 const USAGE: &str = "usage: cargo xtask new-pack <three-letter ISO 639-3 code>";
 const LOCK: &[&str] = &["update", "--workspace", "--offline"];
@@ -50,7 +50,6 @@ fn add(
 ) -> Result<(), Box<dyn Error>> {
     let pack = create(root, code)?;
     lock().inspect_err(|_| {
-        // The lock error is the one to report.
         let _ = fs::remove_dir_all(&pack);
     })
 }
@@ -64,7 +63,6 @@ fn create(root: &Path, code: &str) -> Result<PathBuf, NewPackError> {
         _ => NewPackError::Copy(error),
     })?;
     if let Err(error) = copy(&crates.join(TEMPLATE), &target, code) {
-        // The copy error is the one to report.
         let _ = fs::remove_dir_all(&target);
         return Err(NewPackError::Copy(error));
     }

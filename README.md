@@ -24,7 +24,7 @@ Releases are pre-releases, and `cargo add` skips them unless you name the versio
 
 ## Development
 
-The workspace holds the library crates under `crates/`. `cargo xtask check` runs every gate. `cargo xtask trace kmr <word>` shows which pass rules read a word. `cargo xtask compare-espeak <corpus.txt>` lists the lines that an installed `espeak-ng` reads differently. `cargo xtask compare-file <corpus.txt> <expected.txt>` lists the lines that are not read as a file of expected output says. See [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md), which also covers [working with AI tools](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#working-with-ai-tools-optional).
+The workspace holds the library crates under `crates/`. `cargo xtask check` runs every gate. `cargo xtask new-pack <code>` starts a [new language pack](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/new-language.adoc). `cargo xtask trace kmr <word>` shows which pass rules read a word. `cargo xtask compare-espeak <corpus.txt>` lists the lines that an installed `espeak-ng` reads differently. `cargo xtask compare-file <corpus.txt> <expected.txt>` lists the lines that are not read as a file of expected output says. See [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md), which also covers [working with AI tools](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#working-with-ai-tools-optional).
 ## Plan
 
 - First users: `dengjen` and `dengjen-nvda`.

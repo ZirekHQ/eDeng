@@ -1,0 +1,22 @@
+schema = 1
+min_engine = "0.1.0"
+language = "zxx"
+inventory_version = 1
+licence = "MPL-2.0"
+source = "REPLACE: name the public sources of these sounds and rules"
+
+[inventory]
+vowels = ["a"]
+consonants = []
+
+[fold]
+alphabet = "a"
+map = {}
+
+[[pass]]
+type = "letters"
+
+[[pass.rule]]
+match = "a"
+sounds = "a"
+examples = [["a", "a"]]

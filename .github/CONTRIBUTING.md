@@ -52,6 +52,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
 - `crates/edeng-eng-tagger`: the American English homograph tagger.
+- `crates/edeng-template`: the placeholder pack that `cargo xtask new-pack <code>` copies. See [Add a language pack](../docs/modules/ROOT/pages/new-language.adoc).
 - `xtask`: repository tasks.
 
 ## English word list

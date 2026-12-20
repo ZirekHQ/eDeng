@@ -1,0 +1,245 @@
+use std::error::Error;
+use std::fmt;
+use std::fs::{self, DirEntry};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use crate::{schema, Step};
+
+const TEMPLATE: &str = "edeng-template";
+const PLACEHOLDER: &str = "zxx";
+const USAGE: &str = "usage: cargo xtask new-pack <three-letter ISO 639-3 code>";
+const LOCK: &[&str] = &["update", "--workspace", "--offline"];
+
+#[derive(Debug)]
+enum NewPackError {
+    Code(String),
+    Exists(PathBuf),
+    Copy(io::Error),
+}
+
+impl fmt::Display for NewPackError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Code(code) => write!(f, "`{code}` is not a language code\n{USAGE}"),
+            Self::Exists(path) => write!(f, "{}: already exists", path.display()),
+            Self::Copy(source) => write!(f, "could not copy {TEMPLATE}: {source}"),
+        }
+    }
+}
+
+impl Error for NewPackError {}
+
+/// Creates `crates/edeng-<code>` for the one code in `args` and adds it to
+/// `Cargo.lock`. On an error, no new crate stays.
+pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
+    let [code] = args else {
+        return Err(USAGE.into());
+    };
+    add(&schema::root(), code, || {
+        Ok(Step::cargo("lock", LOCK).run()?)
+    })?;
+    writeln!(io::stdout(), "created crates/edeng-{code}")?;
+    Ok(())
+}
+
+fn add(
+    root: &Path,
+    code: &str,
+    lock: impl FnOnce() -> Result<(), Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    let pack = create(root, code)?;
+    lock().inspect_err(|_| {
+        // The lock error is the one to report.
+        let _ = fs::remove_dir_all(&pack);
+    })
+}
+
+fn create(root: &Path, code: &str) -> Result<PathBuf, NewPackError> {
+    check_code(code)?;
+    let crates = root.join("crates");
+    let target = crates.join(format!("edeng-{code}"));
+    fs::create_dir(&target).map_err(|error| match error.kind() {
+        io::ErrorKind::AlreadyExists => NewPackError::Exists(target.clone()),
+        _ => NewPackError::Copy(error),
+    })?;
+    if let Err(error) = copy(&crates.join(TEMPLATE), &target, code) {
+        // The copy error is the one to report.
+        let _ = fs::remove_dir_all(&target);
+        return Err(NewPackError::Copy(error));
+    }
+    Ok(target)
+}
+
+fn check_code(code: &str) -> Result<(), NewPackError> {
+    let letters = code.len() == 3 && code.bytes().all(|b| b.is_ascii_lowercase());
+    if letters && code != PLACEHOLDER {
+        Ok(())
+    } else {
+        Err(NewPackError::Code(code.to_string()))
+    }
+}
+
+fn copy(from: &Path, to: &Path, code: &str) -> io::Result<()> {
+    fs::read_dir(from)?.try_for_each(|entry| {
+        let entry = entry?;
+        copy_entry(&entry, to, code).map_err(|error| {
+            let message = format!("{}: {error}", entry.path().display());
+            io::Error::new(error.kind(), message)
+        })
+    })
+}
+
+fn copy_entry(entry: &DirEntry, to: &Path, code: &str) -> io::Result<()> {
+    let source = entry.path();
+    let target = to.join(entry.file_name());
+    let kind = entry.file_type()?;
+    if kind.is_symlink() {
+        return link(&fs::read_link(source)?, &target);
+    }
+    if kind.is_dir() {
+        fs::create_dir(&target)?;
+        return copy(&source, &target, code);
+    }
+    fs::write(target, renamed(&fs::read_to_string(source)?, code))
+}
+
+fn renamed(text: &str, code: &str) -> String {
+    text.replace(TEMPLATE, &format!("edeng-{code}"))
+        .replace("edeng_template", &format!("edeng_{code}"))
+        .replace(PLACEHOLDER, code)
+}
+
+#[cfg(unix)]
+fn link(original: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(original, link)
+}
+
+#[cfg(windows)]
+fn link(original: &Path, link: &Path) -> io::Result<()> {
+    std::os::windows::fs::symlink_file(original, link)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::temp_dir::TempDir;
+
+    fn workspace(test: &str) -> Result<TempDir, Box<dyn Error>> {
+        let root = TempDir::new(test)?;
+        let template = root.path().join("crates").join(TEMPLATE);
+        // A directory left by an earlier run with the same process id.
+        let _ = fs::remove_dir_all(root.path().join("crates"));
+        fs::create_dir_all(&template)?;
+        duplicate(&schema::root().join("crates").join(TEMPLATE), &template)?;
+        Ok(root)
+    }
+
+    fn duplicate(from: &Path, to: &Path) -> io::Result<()> {
+        for entry in fs::read_dir(from)? {
+            let entry = entry?;
+            let target = to.join(entry.file_name());
+            let kind = entry.file_type()?;
+            if kind.is_symlink() {
+                link(&fs::read_link(entry.path())?, &target)?;
+            } else if kind.is_dir() {
+                fs::create_dir(&target)?;
+                duplicate(&entry.path(), &target)?;
+            } else {
+                fs::copy(entry.path(), target)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn texts(dir: &Path, found: &mut Vec<String>) -> io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.is_symlink() {
+                continue;
+            }
+            if path.is_dir() {
+                texts(&path, found)?;
+            } else {
+                found.push(fs::read_to_string(path)?);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_new_pack_holds_every_template_file_renamed() -> Result<(), Box<dyn Error>> {
+        let root = workspace("new-pack-files")?;
+        let pack = create(root.path(), "tur")?;
+        assert_eq!(pack, root.path().join("crates/edeng-tur"));
+        let manifest = fs::read_to_string(pack.join("Cargo.toml"))?;
+        assert!(manifest.contains("name = \"edeng-tur\""), "{manifest}");
+        let tests = fs::read_to_string(pack.join("tests/pack.rs"))?;
+        assert!(tests.contains("edeng_tur::pack()"), "{tests}");
+        let data = fs::read_to_string(pack.join("pack/language.toml"))?;
+        assert!(data.contains("language = \"tur\""), "{data}");
+        let mut found = Vec::new();
+        texts(&pack, &mut found)?;
+        assert_eq!(found.len(), 7);
+        let left = ["edeng-template", "edeng_template", "zxx"];
+        assert!(!found.iter().any(|t| left.iter().any(|l| t.contains(l))));
+        Ok(())
+    }
+
+    #[test]
+    fn the_licence_stays_a_link_to_the_root_licence() -> Result<(), Box<dyn Error>> {
+        let root = workspace("new-pack-licence")?;
+        let pack = create(root.path(), "tur")?;
+        let link = fs::read_link(pack.join("LICENSE"))?;
+        assert_eq!(link, Path::new("../../LICENSE"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_code_that_is_not_three_small_letters_is_rejected() -> Result<(), Box<dyn Error>> {
+        let root = workspace("new-pack-code")?;
+        for code in ["", "tu", "turk", "TUR", "tü", "../", "a-b", "zxx"] {
+            let result = create(root.path(), code);
+            assert!(matches!(result, Err(NewPackError::Code(_))), "{code}");
+        }
+        assert_eq!(fs::read_dir(root.path().join("crates"))?.count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn an_existing_crate_is_left_unchanged() -> Result<(), Box<dyn Error>> {
+        let root = workspace("new-pack-exists")?;
+        let existing = root.path().join("crates/edeng-kmr");
+        fs::create_dir(&existing)?;
+        let result = create(root.path(), "kmr");
+        assert!(matches!(result, Err(NewPackError::Exists(_))));
+        assert_eq!(fs::read_dir(existing)?.count(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_copy_leaves_no_crate() -> Result<(), Box<dyn Error>> {
+        let root = TempDir::new("new-pack-no-template")?;
+        fs::create_dir(root.path().join("crates"))?;
+        let result = create(root.path(), "tur");
+        assert!(matches!(result, Err(NewPackError::Copy(_))));
+        assert!(!root.path().join("crates/edeng-tur").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_lock_leaves_no_crate() -> Result<(), Box<dyn Error>> {
+        let root = workspace("new-pack-lock")?;
+        let result = add(root.path(), "tur", || Err("no lock".into()));
+        assert!(result.is_err());
+        assert!(!root.path().join("crates/edeng-tur").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn the_command_takes_one_code() {
+        let two = ["tur".to_string(), "fas".to_string()];
+        assert!(run(&two).is_err());
+        assert!(run(&[]).is_err());
+    }
+}

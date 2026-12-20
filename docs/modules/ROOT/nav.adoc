@@ -3,5 +3,6 @@
 * xref:usage.adoc[Usage]
 * xref:language-data.adoc[Language data]
 * xref:new-language.adoc[Add a language pack]
+* xref:volunteer.adoc[Help with your language]
 * xref:architecture.adoc[Architecture]
 * xref:contributing.adoc[Contributing]

@@ -2,6 +2,8 @@
 
 The full guide is https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md[`.github/CONTRIBUTING.md`]. Contributions need the https://github.com/ZirekHQ/eDeng/blob/main/CLA.md[Contributor License Agreement].
 
+Native speakers can help without code: see xref:volunteer.adoc[Help with your language].
+
 == Before you open a PR
 
 Run the gates that CI runs:

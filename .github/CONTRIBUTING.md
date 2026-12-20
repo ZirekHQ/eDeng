@@ -337,6 +337,32 @@ informs only and never fails the workflow.
 lines that differ from the same line of the expected file. Write the sentences of one line with
 ` | ` between them. Punctuation is compared.
 
+## Language volunteers
+
+Native speakers follow the guide
+[Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc).
+They sign up in the
+[Language volunteers](https://github.com/ZirekHQ/ZirekHQ.github.io/discussions/categories/language-volunteers)
+discussion category and send work through the `Language:` issue forms. The forms add the labels
+`volunteer` and `area/language-data`.
+
+When a volunteer issue arrives:
+
+1. Reply within 7 days. The guide promises it.
+2. Check that both terms boxes are ticked. Without them, the answers cannot be used.
+3. Check each named source and its licence. Data in MPL-2.0 packs must be CC0, public domain, MIT,
+   BSD or Apache-2.0.
+4. Ask questions as comments on the issue. Turn the answers into rules with examples,
+   `pack/words.tsv` rows or number sections, and name the issue in the `source` of each entry.
+5. Credit the volunteer as the form says: in the pack's `NOTICE`, in the `reviewer` column of the
+   rows they reviewed, and in the release notes. A volunteer who chose "Not at all" is credited
+   only by the issue number.
+6. Close the issue with the commit that uses it.
+
+`.github/ISSUE_TEMPLATE/` also holds copies of the org's `bug_report.yaml`, `feature_request.yaml`
+and `config.yml`, because a repository's own forms hide the org's. The `Issue forms` workflow fails
+when a copy differs from `ZirekHQ/.github`. Change the org's file first, then copy it.
+
 ## Keep docs up to date
 
 Update docs in the same PR as the code: `README.md`, `CHANGELOG.md`, `AGENTS.md`, the pages under

@@ -1,0 +1,32 @@
+name: Issue forms
+
+# eDeng's own issue forms hide the org's, so eDeng keeps copies that must match.
+on:
+  pull_request:
+    branches: [ main ]
+    paths: [ ".github/ISSUE_TEMPLATE/**", ".github/workflows/issue-forms.yaml" ]
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  org-copies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare with ZirekHQ/.github
+        shell: bash
+        run: |
+          status=0
+          for file in bug_report.yaml feature_request.yaml config.yml; do
+            curl -fsSL "https://raw.githubusercontent.com/ZirekHQ/.github/main/.github/ISSUE_TEMPLATE/$file" \
+              | diff -u - ".github/ISSUE_TEMPLATE/$file" || status=1
+          done
+          exit "$status"

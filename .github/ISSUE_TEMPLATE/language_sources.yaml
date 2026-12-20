@@ -1,0 +1,62 @@
+name: "Language: sources we can use"
+description: Point us to grammars, word lists or sound recordings for your language.
+title: "[Language] Sources: "
+labels: ["volunteer", "area/language-data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the guide first: [Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc).
+        We check every licence before we use a source. A maintainer replies within 7 days.
+
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Turkish
+    validations:
+      required: true
+
+  - type: textarea
+    id: list
+    attributes:
+      label: Sources
+      description: One row per source. Write "unknown" when you do not know the licence.
+      value: |
+        | Title | Link or publisher | What it covers | Licence |
+        |---|---|---|---|
+        |  |  |  |  |
+    validations:
+      required: true
+
+  - type: textarea
+    id: tools
+    attributes:
+      label: Tools
+      description: If an AI tool or other software produced any part of your answer, name it and say which part.
+
+  - type: dropdown
+    id: credit
+    attributes:
+      label: Credit
+      description: How the pack's NOTICE file and the release notes name you.
+      options:
+        - By my GitHub name
+        - By a pseudonym I give below
+        - Not at all
+    validations:
+      required: true
+
+  - type: input
+    id: pseudonym
+    attributes:
+      label: Pseudonym
+      description: Only if you chose a pseudonym above.
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Terms
+      options:
+        - label: I release my answers under CC0 1.0 (public domain).
+          required: true

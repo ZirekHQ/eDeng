@@ -1,0 +1,86 @@
+name: "Language: how words are spelled and said"
+description: Describe how the letters of your language are said. No coding or phonetics needed.
+title: "[Language] Spelling: "
+labels: ["volunteer", "area/language-data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the guide first: [Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc).
+        It has a filled example of this table. A maintainer replies within 7 days.
+
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Turkish
+    validations:
+      required: true
+
+  - type: input
+    id: region
+    attributes:
+      label: Region or dialect you speak
+      placeholder: Istanbul
+    validations:
+      required: true
+
+  - type: textarea
+    id: letters
+    attributes:
+      label: Letters and how they are said
+      description: One row per letter or letter group. Describe the sound in words, or compare it with a sound in English or another language. Give two or three example words.
+      value: |
+        | Letter or group | How it is said | Example words | Exceptions |
+        |---|---|---|---|
+        |  |  |  |  |
+    validations:
+      required: true
+
+  - type: textarea
+    id: stress
+    attributes:
+      label: Stress
+      description: Which part of a word is said louder or longer? Give examples, and words that break the pattern.
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Write "my own speech", or name each book or website you used, with its licence if you know it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: tools
+    attributes:
+      label: Tools
+      description: If an AI tool or other software produced any part of your answer, name it and say which part.
+
+  - type: dropdown
+    id: credit
+    attributes:
+      label: Credit
+      description: How the pack's NOTICE file and the release notes name you.
+      options:
+        - By my GitHub name
+        - By a pseudonym I give below
+        - Not at all
+    validations:
+      required: true
+
+  - type: input
+    id: pseudonym
+    attributes:
+      label: Pseudonym
+      description: Only if you chose a pseudonym above.
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Terms
+      options:
+        - label: I release my answers under CC0 1.0 (public domain).
+          required: true
+        - label: I did not copy from eSpeak NG, a dictionary's pronunciations, Wiktionary, Wikipedia or other speech software.
+          required: true

@@ -57,7 +57,7 @@ When the rules cannot settle how a word is said, ask native speakers. https://gi
 . Ask each question as a choice about the speaker's own speech. For example: does the "a" in "dance" sound like "father" or like "cat"?
 . Post the words in batches of 20.
 . Ask each volunteer to agree to release their answers under CC0 1.0, and to answer from their own speech, not from a dictionary or another lexicon.
-. Mention the volunteers for the language who signed up in https://github.com/ZirekHQ/eDeng/issues/156[eDeng#156].
+. Mention the volunteers for the language who signed up in the https://github.com/orgs/ZirekHQ/discussions/54[native speakers discussion].
 . Accept a word when two or three answers agree. Leave it open when they disagree.
 . Put the accepted words in `pack/words.tsv`. In its `[[data]]` entry, set `licence = "CC0-1.0"` and name the issue in `source`.
 

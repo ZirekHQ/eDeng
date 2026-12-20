@@ -17,7 +17,7 @@ Large work is acceptable when it lowers later maintenance.
 
 ### Non-goals
 
-- Audio synthesis. A formant synthesizer is a planned second project (section 14).
+- Audio synthesis, including a formant synthesizer (#91). Alternative, a formant synthesizer after 0.1: not taken, because eSpeak's cannot be reused, so it would start from zero, and the clean packs and retrained neural voices are what end the use of eSpeak.
 - Byte-exact compatibility with C eSpeak NG, or a `speak_lib.h` interface.
 - eSpeak's sound sets for English, Spanish and Arabic.
 - An importer for eSpeak data.
@@ -39,7 +39,7 @@ Large work is acceptable when it lowers later maintenance.
 | Arabic text without vowel marks | Vowel model (section 7) |
 | Partial SSML | Text notes and an SSML package |
 | Uneven language quality | Published accuracy score per language |
-| Audio quality | Outside eDeng: neural voices, later the synthesizer |
+| Audio quality | Outside eDeng: neural voices |
 
 ## 2. Constraints
 
@@ -377,7 +377,7 @@ Whoever maintains an export has to read eSpeak's files, and the clean Kurmanji p
 | 7 | Spanish |
 | 8 | Arabic and the vowel model |
 
-The English voice is trained after 0.1. The formant synthesizer is a separate project after 0.1.
+The English voice is trained after 0.1.
 
 ## 15. Risks
 

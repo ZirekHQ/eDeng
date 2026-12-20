@@ -25,6 +25,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The design note drops the planned formant synthesizer (#91).
 - The design note ranks replacing eSpeak NG first, with nothing derived from eSpeak, and drops the planned export of rules and corrected words to eSpeak NG (#77).
 - The `NOTICE` of the MPL-2.0 crates no longer credits eSpeak NG, `espeak-ng-rs` or `dengjen`. Those credits are in the `NOTICE` of `edeng-kmr`, the only crate that holds material from them (#86).
 - The Contributor License Agreement is now version 2.0. It no longer names GPL-3.0-or-later as the project's licence, and it asks contributors to say which parts an AI tool produced. Every contributor agrees again.

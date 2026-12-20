@@ -25,6 +25,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The design note ranks replacing eSpeak NG first, with nothing derived from eSpeak, and drops the planned export of rules and corrected words to eSpeak NG (#77).
 - The `NOTICE` of the MPL-2.0 crates no longer credits eSpeak NG, `espeak-ng-rs` or `dengjen`. Those credits are in the `NOTICE` of `edeng-kmr`, the only crate that holds material from them (#86).
 - The Contributor License Agreement is now version 2.0. It no longer names GPL-3.0-or-later as the project's licence, and it asks contributors to say which parts an AI tool produced. Every contributor agrees again.
 - eDeng is now licensed under MPL-2.0 instead of GPL-3.0-or-later, without the "Incompatible With Secondary Licenses" notice, so it can still be combined with GPL code. `edeng-kmr` stays GPL-3.0-or-later, because its Kurmanji data was written from the recorded output of a port of eSpeak NG's rules; a program that includes it is distributed under GPL-3.0-or-later. Packaged crates hold `LICENSE` instead of `COPYING`, except `edeng-kmr`. Releases published before this change stay available under GPL-3.0-or-later.

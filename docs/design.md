@@ -8,10 +8,10 @@ eDeng is a pure-Rust text-to-phonemes library for speech engines. The first user
 
 Priorities, in order:
 
-1. Be better than eSpeak and close its shortcomings.
-2. Be easy to contribute to and easy to maintain.
-3. Stay open to new features, with a strong testing pyramid.
-4. Replace eSpeak (secondary).
+1. Replace eSpeak NG: do its text-to-phoneme job with nothing derived from eSpeak, free to ship in App Store apps, so that `dengjen` holds no phoneme code.
+2. Be better than eSpeak and close its shortcomings.
+3. Be easy to contribute to and easy to maintain.
+4. Stay open to new features, with a strong testing pyramid.
 
 Large work is acceptable when it lowers later maintenance.
 
@@ -358,10 +358,11 @@ User documentation is an Antora component in `docs/`, built by the ZirekHQ docs 
 
 eDeng holds the main copy of the Kurmanji rules.
 
-- A script exports the Kurmanji rules to eSpeak NG for each new `inventory_version`.
-- Corrected words for other languages are converted to eSpeak symbols and sent too.
-- eSpeak's format cannot hold every eDeng feature. The export sends what fits.
-- Exported material goes under plain GPL.
+eDeng sends nothing to eSpeak NG: no rules and no corrected words. Nobody does this work for the project.
+
+Whoever maintains an export has to read eSpeak's files, and the clean Kurmanji pack (#78) is written by people and tools kept apart from them.
+
+- Alternative, an export held as a separate role that never works on the clean pack: not taken, because the separation would depend on a second person, and a path that does not exist cannot be crossed.
 
 ## 14. Order of work
 

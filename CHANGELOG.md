@@ -30,6 +30,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A compiled word list is refused when the question, exclamation, full stop, comma or colon marks of the language changed since it was compiled, because a stored condition depends on them. Compile the list again (#46).
 - The `publish` job of the `Release` workflow uses trusted publishing instead of the `CARGO_REGISTRY_TOKEN` secret. Add a trusted publisher on crates.io for each crate (`ZirekHQ/eDeng`, `release.yaml`, environment `release`) and delete the secret.
 - The contributor guide lists optional steps for working with AI tools.
+- CI runs the organization policy workflow: the org rules list, eSpeak NG data files, and permissive licences for every package except `edeng-kmr` and `xtask`.
 - `parity_sentences.tsv` holds the text inputs of the old crate's inline tests, and `differences.md` lists where each old test runs. Every input gives the old output (#34).
 - A loader test covers an unused symbol at the first and a middle index of the symbol table, beside the last index (#69).
 - A release test loads 135,000 respellings with decomposed accents and fails when the load takes 2 steps per compiled byte or more. The measured count is 1.6 (#68).

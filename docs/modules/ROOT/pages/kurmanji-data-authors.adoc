@@ -57,9 +57,9 @@ These commands print commit metadata, line counts and author names, never a line
 ----
 git clone --filter=blob:none --no-checkout https://github.com/espeak-ng/espeak-ng.git
 cd espeak-ng
-git log --follow --format='C %h %as %an' --numstat origin/master -- dictsource/ku_rules \
+git log --follow --format='C %h %as %an' --numstat fe4ad0aa63a91d1ba3b90bb634e6aead00cd8aba -- dictsource/ku_rules \
   | awk '$1=="C"{print; next} NF==3{print "  +"$1" -"$2}'
-git blame --line-porcelain origin/master -- dictsource/ku_rules | grep -a '^author ' | sort | uniq -c
+git blame --line-porcelain fe4ad0aa63a91d1ba3b90bb634e6aead00cd8aba -- dictsource/ku_rules | grep -a '^author ' | sort | uniq -c
 ----
 
 Run the same two commands with `dictsource/ku_list`.

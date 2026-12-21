@@ -72,6 +72,19 @@ remove that row of `homographs.tsv`, or give it a condition. For another CMUdict
 type whose sound differs from the listed one. The build puts these rows before `words.tsv`. A word
 that `words.tsv` lacks also has a row without a condition there.
 
+## Letters behind the sounds of the English word list
+
+`cargo xtask eng-align` links each sound of the American word list to the letters that wrote it. It
+prints how many rows it cannot align, with examples. `cargo xtask eng-align <word>` prints the
+links of one word:
+
+    thought /θˈɔt/ th=θ ough=ˈɔ t=t
+
+`xtask/src/eng_align/spellings.toml` lists the sounds that letters can write, each with an example
+word. To add one, put it in `[spellings]`, or in `[rare]` when only a few words have it. A test
+fails when the example word does not use it, and another when more than 1% of the rows are not
+aligned. Do not add a spelling for a row whose sounds are wrong: correct the row instead.
+
 ## English homograph tagger
 
 `cargo xtask eng-tagger <data dir>` trains `crates/edeng-eng-tagger/model/model.tsv` on the

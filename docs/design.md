@@ -353,6 +353,10 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - Alternative, commit the CMUdict file and convert it in the build script: not taken, because a correction would need a second file and every build would run the conversion.
 - Alternative, the list inside `edeng-eng`: not taken, because every app would carry a large list.
 
+`cargo xtask eng-align` links each sound of a row to the letters that wrote it, because some British rules depend on the letters: CMUdict gives `hot` and `father` the same vowel. A table lists the sounds that a group of letters can write, each with an example word that runs as a test. The aligner takes the cheapest way to cover the word with the table: a link with sounds costs 2, a silent letter 3, and a rare reading 3 more. A row that the table cannot cover is reported as not aligned. The table and the aligner are in `xtask`, so no pack ships them.
+- Alternative, a statistical aligner trained on the list: not taken, because it links every row, also one whose sounds do not match its letters, and nobody can correct one link by hand.
+- Alternative, the letter rules of `edeng-eng` run backwards: not taken, because they choose one sound for each spelling in its context, and the list holds many words that they read wrong.
+
 ## 12. Licence and distribution
 
 - eDeng is MPL-2.0, except `edeng-kmr`, which is GPL-3.0-or-later. A program that includes `edeng-kmr` is distributed under GPL-3.0-or-later.

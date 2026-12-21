@@ -68,7 +68,7 @@ left = ["^"]
 sounds = "haːʔ"
 examples = [["هَؤُلَاءِ", "haːʔulaːʔi"]]
 
-# The same words after a clitic: wa, fa, bi, ka or li.
+# The same words after a clitic: wa, fa, bi, ka or li, and only wa or fa before لَكِن.
 
 [[pass.rule]]
 match = "هَذ"
@@ -129,7 +129,7 @@ examples = [["لِلَّهِ", "lillaːhi"]]
 
 # Hamzat al-wasl. At the start of a word it is read with a glottal stop. A following vowel mark
 # gives its vowel; without one, it takes a before the article and i before other words. After wa,
-# fa or ka, a plain alif before a letter with sukun is hamzat al-wasl and is silent.
+# fa or ka, a plain alif before a letter with sukun is hamzat al-wasl: the alif is silent and the fatha stays short.
 
 [[pass.rule]]
 match = "ا"

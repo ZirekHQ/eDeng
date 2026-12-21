@@ -270,10 +270,9 @@ Version 1 has 28 consonants and 6 vowels, written in IPA: `a`, `i`, `u` and long
 
 ### Modern Standard Arabic letters
 
-The pack reads text written with all its vowel marks, letter by letter. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin, ta marbuta and the forms of hamza. A few frequent words with a dagger alif, such as `هَٰذَا` and `الله`, have their own rules, at the start of a word and after a one-letter clitic such as `وَ`. After `وَ`, `فَ` or `كَ`, a plain alif before a letter with sukun is read as hamzat al-wasl, so `وَاسْمُهُ` is `wasmuhu`. A plain alif before a letter with a vowel stays long, so `وَالِد` is `waːlid`.
+The pack reads text written with all its vowel marks, letter by letter. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin, ta marbuta and the forms of hamza. A few frequent words that are often spelled without their dagger alif, such as `هَذَا` and `الله`, have rules for that spelling, at the start of a word and after a one-letter clitic such as `وَ`. After `وَ`, `فَ` or `كَ`, a plain alif before a letter with sukun is hamzat al-wasl: the alif is silent and the fatha stays short, so `وَاسْمُهُ` is `wasmuhu`. A plain alif before a letter with a vowel stays long, so `وَالِد` is `waːlid`.
 
 - Limit: a word is read alone. A hamzat al-wasl at the start of a word is always read with `ʔ`, as at the start of a sentence, also after a word that ends in a vowel.
-- Limit: the rules for single words such as `هَٰذَا` hold only at the start of a word, so a prefixed form such as `وَهَٰذَا` is read wrong.
 - Limit: no pausal forms. A final vowel or tanwin is read as written.
 - Limit: a word without its vowel marks is read wrong. Adding the marks needs a model or a word list.
 - Alternative, rules from the paper of El-Imam on Arabic letter-to-sound rules: not used, because its page could not be read.

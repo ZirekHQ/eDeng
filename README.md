@@ -6,7 +6,7 @@ eDeng turns text into phonemes for speech engines. Language rules live in plain 
 
 ## Why eDeng
 
-eDeng replaces eSpeak NG's text-to-phoneme job. It holds nothing derived from eSpeak, and its MPL-2.0 licence lets apps ship in app stores, which eSpeak NG's GPL does not. Language behavior lives in data files that speakers can edit, not in C code. Every rule carries examples that run as tests, and each language is to publish an accuracy score. The [design note](https://github.com/ZirekHQ/eDeng/blob/main/docs/design.md#a-new-library-not-espeak-ng) gives the alternatives and why they were not taken.
+eDeng replaces eSpeak NG's text-to-phoneme job. Its engine and packs hold nothing derived from eSpeak, and their MPL-2.0 licence lets apps ship in app stores, which eSpeak NG's GPL does not. The one exception is the current Kurmanji pack `edeng-kmr` (see [Licence](#licence)). Language behavior lives in data files that speakers can edit, not in C code. Every rule carries examples that run as tests, and each language is to publish an accuracy score. The [design note](https://github.com/ZirekHQ/eDeng/blob/main/docs/design.md#a-new-library-not-espeak-ng) gives the alternatives and why they were not taken.
 
 ## Status
 

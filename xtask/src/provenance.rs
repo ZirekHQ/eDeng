@@ -18,6 +18,7 @@ const PROMPTS: &str = "provenance/";
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Log {
+    complete: Option<Spanned<bool>>,
     #[serde(default)]
     file: Vec<Entry>,
     similarity: Option<Similarity>,
@@ -79,8 +80,18 @@ impl Faults<'_> {
     fn of(&self, log: &Log) -> Vec<String> {
         let mut found: Vec<String> = log.file.iter().flat_map(|e| self.entry(e)).collect();
         found.extend(log.similarity.iter().flat_map(|s| self.similarity(s)));
+        found.extend(self.unchecked(log));
         found.extend(self.unnamed(log));
         found
+    }
+
+    /// A complete log holds the similarity check.
+    fn unchecked(&self, log: &Log) -> Option<String> {
+        let complete = log.complete.as_ref().filter(|complete| *complete.get_ref());
+        let message = "`complete` needs `[similarity]`";
+        complete
+            .filter(|_| log.similarity.is_none())
+            .map(|complete| self.at(complete, message))
     }
 
     fn entry(&self, entry: &Entry) -> Vec<String> {
@@ -121,9 +132,14 @@ impl Faults<'_> {
 
     fn missing(&self, entry: &Entry) -> Option<String> {
         let path = entry.path.get_ref();
-        let logged = path != LOG && !path.starts_with(PROMPTS) && self.files.contains(path);
-        let message = format!("`path` names no file of the crate: {path}");
-        (!path.trim().is_empty() && !logged).then(|| self.at(&entry.path, &message))
+        let message = if path == LOG || path.starts_with(PROMPTS) {
+            format!("`path` may not name the log or a prompt log: {path}")
+        } else if !path.trim().is_empty() && !self.files.contains(path) {
+            format!("`path` names no file of the crate: {path}")
+        } else {
+            return None;
+        };
+        Some(self.at(&entry.path, &message))
     }
 
     fn saw(&self, saw: &Spanned<Vec<String>>) -> Option<String> {
@@ -281,6 +297,20 @@ date = "2026-12-21"
     }
 
     #[test]
+    fn check_reports_an_entry_for_the_log_or_a_prompt_log() {
+        for path in [LOG, "provenance/rules.md"] {
+            let log = format!("{ENTRY}{}", ENTRY.replace("pack/language.toml", path));
+            assert_eq!(
+                check(&log, &crate_files()),
+                [format!(
+                    "provenance.toml:11: `path` may not name the log or a prompt log: {path}"
+                )],
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
     fn check_reports_a_prompt_log_that_is_missing() {
         assert_eq!(
             check(ENTRY, &files(&[LOG, "pack/language.toml"])),
@@ -411,6 +441,21 @@ date = "2026-12-22"
 result = "no shared passage of 5 lines or more"
 "#
         );
+        assert_eq!(check(&log, &crate_files()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn check_reports_a_complete_log_without_a_similarity_check() {
+        let log = format!("complete = true\n{ENTRY}");
+        assert_eq!(
+            check(&log, &crate_files()),
+            ["provenance.toml:1: `complete` needs `[similarity]`"]
+        );
+    }
+
+    #[test]
+    fn check_accepts_a_log_that_is_not_complete_without_a_similarity_check() {
+        let log = format!("complete = false\n{ENTRY}");
         assert_eq!(check(&log, &crate_files()), Vec::<String>::new());
     }
 

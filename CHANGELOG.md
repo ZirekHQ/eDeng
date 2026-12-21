@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The page "Authors of eSpeak NG's Kurmanji data" records, from the commit history alone, who wrote `ku_rules` and `ku_list`, in which commits, and how many lines. The licence request in #79 starts from it (#163).
 - A pack crate may hold a provenance log, `provenance.toml`, which records who or which model wrote each file, what they could see, the prompts and the date, and a final similarity check against eSpeak NG's `ku` files. `cargo xtask data` fails when a crate with the log has a file without an entry, an entry with an empty or wrong field, or a prompt log in `provenance/` that no entry names. A log marked `complete = true` also fails without the similarity check. The page "Provenance log" describes the format (#85).
 - The page "Help with your language" guides native speakers, and five `Language:` issue forms take their answers. eDeng keeps copies of the org's issue forms, and the `Issue forms` workflow fails when they drift (#158).
 - The README and the docs home page explain why eDeng replaces eSpeak NG, and the design note records the alternatives (#157).

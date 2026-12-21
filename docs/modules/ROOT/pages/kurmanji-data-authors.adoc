@@ -1,0 +1,65 @@
+= Authors of eSpeak NG's Kurmanji data
+
+`edeng-kmr` stays under GPL-3.0-or-later because its data comes from eSpeak NG's `dictsource/ku_rules` and `dictsource/ku_list`. If every author of those two files licenses their part to Zirek, the pack can change licence (https://github.com/ZirekHQ/eDeng/issues/79[eDeng#79]). This page records who the authors are.
+
+The record comes from the commit history of https://github.com/espeak-ng/espeak-ng[espeak-ng/espeak-ng] at commit `fe4ad0aa63a91d1ba3b90bb634e6aead00cd8aba` (2026-12-15). Nobody read or copied the content of either file to make it.
+
+== Authors
+
+[cols="2,1,1,1,1"]
+|===
+|Author |File |Lines added |Lines removed |Lines at `fe4ad0aa`
+
+|Jonathan Duddington (`jonsd`) |`ku_rules` |119 |1 |117
+|Ali Ustek (`austek`) |`ku_rules` |1 |1 |1
+|Jonathan Duddington (`jonsd`) |`ku_list` |133 |1 |124
+|Ali Ustek (`austek`) |`ku_list` |52 |12 |48
+|===
+
+At `fe4ad0aa`, `ku_rules` has 118 lines and `ku_list` has 172.
+
+`jonsd` is the account of Jonathan Duddington, who wrote the original eSpeak. The commits signed `Ali Ustek` and `austek` carry one email address, and `austek` is that person's GitHub account.
+
+== Commits
+
+[cols="1,1,2,1"]
+|===
+|Commit |Date |Author |File and lines
+
+|`eab1faff` |2008-03-06 |`jonsd` |`ku_rules` +115 −0, `ku_list` +127 −0
+|`c6e7a698` |2008-04-13 |`jonsd` |`ku_rules` +3 −0, `ku_list` +6 −1
+|`1c0de9e4` |2008-04-16 |`jonsd` |`ku_rules` +1 −1
+|`708ac12e` |2019-04-27 |`Ali Ustek` |`ku_list` +6 −6
+|`64b7c862` |2026-08-12 |`austek` |`ku_list` +9 −0
+|`9235b3d0` |2026-08-12 |`austek` |`ku_list` +10 −0
+|`e6c93075` |2026-08-12 |`austek` |`ku_list` +4 −0
+|`c8417352` |2026-08-12 |`austek` |`ku_list` +6 −4
+|`70f7fceb` |2026-08-12 |`austek` |`ku_list` +1 −0
+|`87e41142` |2026-08-12 |`austek` |`ku_rules` +1 −1
+|`5c228959` |2026-10-28 |`austek` |`ku_list` +4 −0
+|`e4877cef` |2026-10-28 |`austek` |`ku_list` +1 −1
+|`e07d9b29` |2026-10-28 |`austek` |`ku_list` +10 −0
+|`a009d3ff` |2026-10-28 |`austek` |`ku_list` +1 −1
+|===
+
+Alexandr Epaneshnikov committed the 2026-08-12 commits and merged the later ones as an eSpeak NG maintainer. The maintainer wrote none of the lines in these commits.
+
+== Limits
+
+* `eab1faff` creates both files in eSpeak 1.33. The history does not show whether someone sent Jonathan Duddington the data before that commit.
+* A merge or a squash commit names the person who merged it. The counts above follow the commits that changed each file, so they name the person who wrote the lines.
+
+== Check the record again
+
+These commands print commit metadata, line counts and author names, never a line of either file. The clone holds no checked-out files.
+
+[source,sh]
+----
+git clone --filter=blob:none --no-checkout https://github.com/espeak-ng/espeak-ng.git
+cd espeak-ng
+git log --follow --format='C %h %as %an' --numstat origin/master -- dictsource/ku_rules \
+  | awk '$1=="C"{print; next} NF==3{print "  +"$1" -"$2}'
+git blame --line-porcelain origin/master -- dictsource/ku_rules | grep -a '^author ' | sort | uniq -c
+----
+
+Run the same two commands with `dictsource/ku_list`.

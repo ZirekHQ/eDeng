@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The `edeng-arb` crate: a Modern Standard Arabic pack for text written with all its vowel marks. It has 28 consonants and 6 vowels in IPA, and a doubled symbol for a consonant with shadda. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin and ta marbuta. It marks no stress, and reads a word without its marks wrong. It reads 999 of 1,000 unreviewed held-out words from the QCRI lexicon as the lexicon does. It is not published (#87).
 - The page "Authors of eSpeak NG's Kurmanji data" records, from the commit history alone, who wrote `ku_rules` and `ku_list`, in which commits, and how many lines. The licence request in #79 starts from it (#163).
 - A pack crate may hold a provenance log, `provenance.toml`, which records who or which model wrote each file, what they could see, the prompts and the date, and a final similarity check against eSpeak NG's `ku` files. `cargo xtask data` fails when a crate with the log has a file without an entry, an entry with an empty or wrong field, or a prompt log in `provenance/` that no entry names. A log marked `complete = true` also fails without the similarity check. The page "Provenance log" describes the format (#85).
 - The page "Help with your language" guides native speakers, and five `Language:` issue forms take their answers. eDeng keeps copies of the org's issue forms, and the `Issue forms` workflow fails when they drift (#158).

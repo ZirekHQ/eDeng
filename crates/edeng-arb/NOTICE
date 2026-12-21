@@ -1,0 +1,28 @@
+The `edeng-arb` crate is licensed under the Mozilla Public License 2.0 (MPL-2.0, see LICENSE).
+
+The letter rules in `pack/language.toml` were written for eDeng from these public descriptions of
+Arabic spelling and sounds. No text or data is copied from them:
+
+- "Arabic diacritics", Wikipedia (https://en.wikipedia.org/wiki/Arabic_diacritics), CC BY-SA 4.0,
+  read on 2026-12-21.
+- "Arabic phonology", Wikipedia (https://en.wikipedia.org/wiki/Arabic_phonology), CC BY-SA 4.0,
+  read on 2026-12-21.
+- Yassine El Kheir, Hamdy Mubarak, Ahmed Ali and Shammur Absar Chowdhury, "Beyond Orthography:
+  Automatic Recovery of Short Vowels and Dialectal Sounds in Arabic", arXiv:2408.02430
+  (https://arxiv.org/abs/2408.02430).
+
+The word lists `tests/held_out.tsv` and `tests/golden_words.tsv` hold words from the QCRI Modern
+Standard Arabic lexicon, release 2014-03-17
+(https://alt.qcri.org/resources/msa-dictionary/releases/current/ar-ar_lexicon_2014-03-17.txt.bz2,
+SHA-256 8663d433d007a2af8db4aac3b69c107f050d03f406b7eeb187103e2f19a3361e), under the Apache
+License 2.0 (`LICENSE-APACHE`):
+
+    Copyright (c) 2014, Qatar Foundation for Education, Science and Community Development
+    (on behalf of Qatar Computing Research Institute)
+    Author: Ahmed Ali
+
+The lists change the lexicon: they keep 1,000 words chosen by the SHA-256 of the marked word, add vowel
+marks rebuilt from the lexicon's sounds, and write the sounds in IPA. These lists are not part of
+the published crate. Golden words whose `source` names another work were written for eDeng.
+
+No material comes from eSpeak NG, espeak-ng-rs or espeak-ng-oxide.

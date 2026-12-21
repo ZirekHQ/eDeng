@@ -1,0 +1,701 @@
+schema = 1
+min_engine = "0.1.0"
+language = "arb"
+inventory_version = 1
+licence = "MPL-2.0"
+source = "Rules for vowelled Modern Standard Arabic written for eDeng from the Wikipedia articles Arabic diacritics and Arabic phonology (read 2026-12-21) and the letter-to-sound rules described by El Kheir et al., arXiv:2408.02430; no text or data is copied"
+
+# Marks are written as escapes, in the order that NFC gives them:
+# tanwin (064B-064D), then a short vowel (064E-0650), shadda (0651),
+# sukun (0652) and the dagger alif (0670).
+
+[inventory]
+vowels = ["a", "i", "u", "aː", "iː", "uː"]
+consonants = ["ʔ", "b", "t", "θ", "dʒ", "ħ", "x", "d", "ð", "r", "z", "s", "ʃ", "sˤ", "dˤ", "tˤ", "ðˤ", "ʕ", "ɣ", "f", "q", "k", "l", "m", "n", "h", "w", "j"]
+
+[fold]
+alphabet = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىيٱ\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0670"
+map = { "ی" = "ي", "ک" = "ك", "ﻻ" = "لا", "ﻼ" = "لا", "ﻷ" = "لأ", "ﻸ" = "لأ", "ﻹ" = "لإ", "ﻺ" = "لإ", "ﻵ" = "لآ", "ﻶ" = "لآ" }
+
+[classes]
+Mark = ["\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651", "\u0652", "\u0670"]
+# The letters that take over the l of the article.
+Sun = ["ت", "ث", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ل", "ن"]
+
+[tokens]
+joiners = ""
+comma = "،,؛;"
+colon = ":"
+question = "؟?"
+exclamation = "!"
+full_stop = ".۔"
+ellipsis = ["…", "..."]
+dashes = "–—"
+brackets = "()[]{}<>\"«»“”‘’"
+minus = "−"
+hyphen_minus = "-"
+minus_after = "([،,؛;:\"“«"
+lowercase_continues = false
+camel_split = false
+
+[[pass]]
+type = "letters"
+
+# Words spelled without the dagger alif that they are read with.
+
+[[pass.rule]]
+match = "هَذ"
+left = ["^"]
+sounds = "haːð"
+examples = [["هَذَا", "haːðaː"], ["هَذِهِ", "haːðihi"]]
+
+[[pass.rule]]
+match = "ذَلِك"
+left = ["^"]
+sounds = "ðaːlik"
+examples = [["ذَلِكَ", "ðaːlika"]]
+
+[[pass.rule]]
+match = "لَكِ"
+left = ["^"]
+right = ["ن"]
+sounds = "laːki"
+examples = [["لَكِنَّ", "laːkinna"], ["لَكِنْ", "laːkin"]]
+
+[[pass.rule]]
+match = "هَؤ"
+left = ["^"]
+sounds = "haːʔ"
+examples = [["هَؤُلَاءِ", "haːʔulaːʔi"]]
+
+# The name of God, written without the dagger alif.
+
+[[pass.rule]]
+match = "لله"
+left = ["^", ["ا", "ٱ"]]
+sounds = "llaːh"
+examples = [["الله", "ʔallaːh"]]
+
+[[pass.rule]]
+match = "للّه"
+left = ["^", ["ا", "ٱ"]]
+sounds = "llaːh"
+examples = [["اللّه", "ʔallaːh"]]
+
+[[pass.rule]]
+match = "للَّه"
+left = ["^", ["ا", "ٱ"]]
+sounds = "llaːh"
+examples = [["اللَّهُ", "ʔallaːhu"]]
+
+[[pass.rule]]
+match = "للَّه"
+left = ["^", ["ب", "و", "ف", "ت"], ["\u064E", "\u0650"], ["ا", "ٱ"]]
+sounds = "llaːh"
+examples = [["بِاللَّهِ", "billaːhi"], ["وَاللَّهِ", "wallaːhi"]]
+
+[[pass.rule]]
+match = "لَّه"
+left = ["^", "ل", "\u0650"]
+sounds = "llaːh"
+examples = [["لِلَّهِ", "lillaːhi"]]
+
+# Hamzat al-wasl. At the start of a word it is read with a glottal stop. A following vowel mark
+# gives its vowel; without one, it takes a before the article and i before other words.
+
+[[pass.rule]]
+match = "ا"
+left = ["^"]
+right = ["ل"]
+sounds = "ʔa"
+examples = [["الْقَمَر", "ʔalqamar"]]
+
+[[pass.rule]]
+match = "ا"
+left = ["^"]
+right = ["@Mark"]
+sounds = "ʔ"
+examples = [["اِسْم", "ʔism"]]
+
+[[pass.rule]]
+match = "ا"
+left = ["^"]
+sounds = "ʔi"
+examples = [["اسْم", "ʔism"]]
+
+[[pass.rule]]
+match = "ٱ"
+left = ["^"]
+right = ["ل"]
+sounds = "ʔa"
+examples = [["ٱلْحَمْد", "ʔalħamd"]]
+
+[[pass.rule]]
+match = "ٱ"
+left = ["^"]
+sounds = "ʔi"
+examples = [["ٱسْم", "ʔism"]]
+
+[[pass.rule]]
+match = "ٱ"
+sounds = ""
+examples = [["بِٱسْمِ", "bismi"]]
+
+[[pass.rule]]
+match = "\u064Eا"
+left = ["^", ["و", "ف", "ك"]]
+right = ["ل", "\u0652"]
+sounds = "a"
+examples = [["وَالْكِتَاب", "walkitaːb"]]
+
+[[pass.rule]]
+match = "\u064Eا"
+left = ["^", ["و", "ف", "ك"]]
+right = ["ل", "@Sun"]
+sounds = "a"
+examples = [["فَالشَّمْس", "faʃʃams"]]
+
+[[pass.rule]]
+match = "\u0650ا"
+sounds = "i"
+examples = [["بِالْقَلَم", "bilqalam"]]
+
+# The l of the article before a sun letter.
+
+[[pass.rule]]
+match = "ل"
+left = ["^", ["ا", "ٱ"]]
+right = ["@Sun"]
+sounds = ""
+examples = [["الشَّمْس", "ʔaʃʃams"], ["ٱلرَّحْمَٰن", "ʔarraħmaːn"]]
+
+[[pass.rule]]
+match = "ل"
+left = ["^", ["و", "ف", "ب", "ك"], ["\u064E", "\u0650"], ["ا", "ٱ"]]
+right = ["@Sun"]
+sounds = ""
+examples = [["وَالشَّمْس", "waʃʃams"]]
+
+[[pass.rule]]
+match = "ل"
+left = ["^", "ل", "\u0650"]
+right = ["@Sun"]
+sounds = ""
+examples = [["لِلشَّمْس", "liʃʃams"]]
+
+# Long vowels.
+
+[[pass.rule]]
+match = "\u064Eا"
+sounds = "aː"
+examples = [["بَاب", "baːb"], ["وَالِد", "waːlid"], ["فَالِح", "faːliħ"]]
+
+[[pass.rule]]
+match = "\u064E\u0651ا"
+sounds = "aː"
+examples = [["عَطَّار", "ʕatˤtˤaːr"]]
+
+[[pass.rule]]
+match = "\u064Eى"
+sounds = "aː"
+examples = [["عَلَى", "ʕalaː"]]
+
+[[pass.rule]]
+match = "\u064E\u0651ى"
+sounds = "aː"
+examples = [["صَلَّى", "sˤallaː"]]
+
+[[pass.rule]]
+match = "\u064E\u0670"
+sounds = "aː"
+examples = [["رَحْمَٰن", "raħmaːn"]]
+
+[[pass.rule]]
+match = "\u064E\u0651\u0670"
+sounds = "aː"
+examples = [["اللَّٰه", "ʔallaːh"]]
+
+[[pass.rule]]
+match = "\u0670"
+left = ["ى"]
+sounds = ""
+examples = [["مُوسَىٰ", "muːsaː"]]
+
+[[pass.rule]]
+match = "\u0670"
+sounds = "aː"
+examples = [["ذٰلِك", "ðaːlik"]]
+
+[[pass.rule]]
+match = "\u064Fوا"
+right = ["$"]
+sounds = "uː"
+examples = [["كَتَبُوا", "katabuː"]]
+
+[[pass.rule]]
+match = "\u064Fو"
+right = [["$", "!@Mark"]]
+sounds = "uː"
+examples = [["نُور", "nuːr"], ["أَبُو", "ʔabuː"]]
+
+[[pass.rule]]
+match = "\u064F\u0651و"
+right = [["$", "!@Mark"]]
+sounds = "uː"
+examples = [["قُدُّوس", "qudduːs"]]
+
+[[pass.rule]]
+match = "\u0650ي"
+right = [["$", "!@Mark"]]
+sounds = "iː"
+examples = [["كَبِير", "kabiːr"], ["فِي", "fiː"]]
+
+[[pass.rule]]
+match = "\u0650\u0651ي"
+right = [["$", "!@Mark"]]
+sounds = "iː"
+examples = [["صِدِّيق", "sˤiddiːq"]]
+
+[[pass.rule]]
+match = "ا"
+left = ["و", "\u0652"]
+right = ["$"]
+sounds = ""
+examples = [["رَمَوْا", "ramaw"]]
+
+[[pass.rule]]
+match = "ا"
+sounds = "aː"
+examples = [["كِتاب", "kitaːb"]]
+
+[[pass.rule]]
+match = "ى"
+sounds = "aː"
+examples = [["مُوسى", "muːsaː"]]
+
+# Short vowels, sukun and shadda.
+
+[[pass.rule]]
+match = "\u064E"
+sounds = "a"
+examples = [["قَلَم", "qalam"]]
+
+[[pass.rule]]
+match = "\u064F"
+sounds = "u"
+examples = [["خُبْز", "xubz"]]
+
+[[pass.rule]]
+match = "\u0650"
+sounds = "i"
+examples = [["طِفْل", "tˤifl"]]
+
+[[pass.rule]]
+match = "\u0652"
+sounds = ""
+examples = [["كَلْب", "kalb"]]
+
+[[pass.rule]]
+match = "\u0651"
+sounds = ""
+examples = [["رَبّ", "rabb"]]
+
+# Tanwin.
+
+[[pass.rule]]
+match = "\u064Bا"
+sounds = "an"
+examples = [["كِتَابًا", "kitaːban"]]
+
+[[pass.rule]]
+match = "\u064B\u0651ا"
+sounds = "an"
+examples = [["جِدًّا", "dʒiddan"]]
+
+[[pass.rule]]
+match = "\u064Bى"
+sounds = "an"
+examples = [["هُدًى", "hudan"]]
+
+[[pass.rule]]
+match = "ا\u064B"
+sounds = "an"
+examples = [["كِتَاباً", "kitaːban"]]
+
+[[pass.rule]]
+match = "\u064B"
+sounds = "an"
+examples = [["مَدِينَةً", "madiːnatan"]]
+
+[[pass.rule]]
+match = "\u064C"
+sounds = "un"
+examples = [["كِتَابٌ", "kitaːbun"]]
+
+[[pass.rule]]
+match = "\u064D"
+sounds = "in"
+examples = [["كِتَابٍ", "kitaːbin"]]
+
+# Ta marbuta: t before a vowel, h with sukun, and silent at the end.
+
+[[pass.rule]]
+match = "ة"
+right = ["@Mark"]
+sounds = "t"
+examples = [["مَدِينَةٌ", "madiːnatun"]]
+
+[[pass.rule]]
+match = "ة\u0652"
+sounds = "h"
+examples = [["مَدْرَسَةْ", "madrasah"]]
+
+[[pass.rule]]
+match = "ة"
+sounds = ""
+examples = [["مَدْرَسَة", "madrasa"]]
+
+# Hamza.
+
+[[pass.rule]]
+match = "آ"
+sounds = "ʔaː"
+examples = [["قُرْآن", "qurʔaːn"]]
+
+[[pass.rule]]
+match = "أ"
+sounds = "ʔ"
+examples = [["سَأَلَ", "saʔala"]]
+
+[[pass.rule]]
+match = "إ"
+right = ["@Mark"]
+sounds = "ʔ"
+examples = [["إِسْلَام", "ʔislaːm"]]
+
+[[pass.rule]]
+match = "إ"
+sounds = "ʔi"
+examples = [["إسْلَام", "ʔislaːm"]]
+
+[[pass.rule]]
+match = "ؤ"
+sounds = "ʔ"
+examples = [["مُؤْمِن", "muʔmin"]]
+
+[[pass.rule]]
+match = "ئ"
+sounds = "ʔ"
+examples = [["سَائِل", "saːʔil"]]
+
+[[pass.rule]]
+match = "ء"
+sounds = "ʔ"
+examples = [["سَمَاء", "samaːʔ"]]
+
+# Consonants. A consonant before shadda is doubled.
+
+[[pass.rule]]
+match = "ب"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "bb"
+examples = [["حُبُّ", "ħubbu"]]
+
+[[pass.rule]]
+match = "ب"
+sounds = "b"
+examples = [["بَحْر", "baħr"]]
+
+[[pass.rule]]
+match = "ت"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "tt"
+examples = [["سِتَّة", "sitta"]]
+
+[[pass.rule]]
+match = "ت"
+sounds = "t"
+examples = [["تَمْر", "tamr"]]
+
+[[pass.rule]]
+match = "ث"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "θθ"
+examples = [["حَثَّ", "ħaθθa"]]
+
+[[pass.rule]]
+match = "ث"
+sounds = "θ"
+examples = [["ثَلْج", "θaldʒ"]]
+
+[[pass.rule]]
+match = "ج"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "dʒdʒ"
+examples = [["حَجّ", "ħadʒdʒ"]]
+
+[[pass.rule]]
+match = "ج"
+sounds = "dʒ"
+examples = [["جَمَل", "dʒamal"]]
+
+[[pass.rule]]
+match = "ح"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ħħ"
+examples = [["صِحَّة", "sˤiħħa"]]
+
+[[pass.rule]]
+match = "ح"
+sounds = "ħ"
+examples = [["حَرْب", "ħarb"]]
+
+[[pass.rule]]
+match = "خ"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "xx"
+examples = [["مُخّ", "muxx"]]
+
+[[pass.rule]]
+match = "خ"
+sounds = "x"
+examples = [["خَيْر", "xajr"]]
+
+[[pass.rule]]
+match = "د"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "dd"
+examples = [["رَدَّ", "radda"]]
+
+[[pass.rule]]
+match = "د"
+sounds = "d"
+examples = [["دَرْس", "dars"]]
+
+[[pass.rule]]
+match = "ذ"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ðð"
+examples = [["لَذَّة", "laðða"]]
+
+[[pass.rule]]
+match = "ذ"
+sounds = "ð"
+examples = [["ذَهَب", "ðahab"]]
+
+[[pass.rule]]
+match = "ر"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "rr"
+examples = [["مَرَّة", "marra"]]
+
+[[pass.rule]]
+match = "ر"
+sounds = "r"
+examples = [["رَأْس", "raʔs"]]
+
+[[pass.rule]]
+match = "ز"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "zz"
+examples = [["عَزَّ", "ʕazza"]]
+
+[[pass.rule]]
+match = "ز"
+sounds = "z"
+examples = [["زَيْت", "zajt"]]
+
+[[pass.rule]]
+match = "س"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ss"
+examples = [["حِسّ", "ħiss"]]
+
+[[pass.rule]]
+match = "س"
+sounds = "s"
+examples = [["سَمَك", "samak"]]
+
+[[pass.rule]]
+match = "ش"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ʃʃ"
+examples = [["رَشَّ", "raʃʃa"]]
+
+[[pass.rule]]
+match = "ش"
+sounds = "ʃ"
+examples = [["شَمْس", "ʃams"]]
+
+[[pass.rule]]
+match = "ص"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "sˤsˤ"
+examples = [["قِصَّة", "qisˤsˤa"]]
+
+[[pass.rule]]
+match = "ص"
+sounds = "sˤ"
+examples = [["صَبْر", "sˤabr"]]
+
+[[pass.rule]]
+match = "ض"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "dˤdˤ"
+examples = [["غَضَّ", "ɣadˤdˤa"]]
+
+[[pass.rule]]
+match = "ض"
+sounds = "dˤ"
+examples = [["ضَيْف", "dˤajf"]]
+
+[[pass.rule]]
+match = "ط"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "tˤtˤ"
+examples = [["قِطّ", "qitˤtˤ"]]
+
+[[pass.rule]]
+match = "ط"
+sounds = "tˤ"
+examples = [["طَيْر", "tˤajr"]]
+
+[[pass.rule]]
+match = "ظ"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ðˤðˤ"
+examples = [["حَظّ", "ħaðˤðˤ"]]
+
+[[pass.rule]]
+match = "ظ"
+sounds = "ðˤ"
+examples = [["ظُهْر", "ðˤuhr"]]
+
+[[pass.rule]]
+match = "ع"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ʕʕ"
+examples = [["مُشِعّ", "muʃiʕʕ"]]
+
+[[pass.rule]]
+match = "ع"
+sounds = "ʕ"
+examples = [["عَيْن", "ʕajn"]]
+
+[[pass.rule]]
+match = "غ"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ɣɣ"
+examples = [["صَغَّرَ", "sˤaɣɣara"]]
+
+[[pass.rule]]
+match = "غ"
+sounds = "ɣ"
+examples = [["غَيْم", "ɣajm"]]
+
+[[pass.rule]]
+match = "ف"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ff"
+examples = [["صَفّ", "sˤaff"]]
+
+[[pass.rule]]
+match = "ف"
+sounds = "f"
+examples = [["فَم", "fam"]]
+
+[[pass.rule]]
+match = "ق"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "qq"
+examples = [["حَقّ", "ħaqq"], ["حَقٌّ", "ħaqqun"]]
+
+[[pass.rule]]
+match = "ق"
+sounds = "q"
+examples = [["قَمَر", "qamar"]]
+
+[[pass.rule]]
+match = "ك"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "kk"
+examples = [["سُكَّر", "sukkar"]]
+
+[[pass.rule]]
+match = "ك"
+sounds = "k"
+examples = [["كَلْب", "kalb"]]
+
+[[pass.rule]]
+match = "ل"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ll"
+examples = [["كُلّ", "kull"], ["مُعَلِّم", "muʕallim"]]
+
+[[pass.rule]]
+match = "ل"
+sounds = "l"
+examples = [["لَيْل", "lajl"]]
+
+[[pass.rule]]
+match = "م"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "mm"
+examples = [["أُمّ", "ʔumm"]]
+
+[[pass.rule]]
+match = "م"
+sounds = "m"
+examples = [["مَلِك", "malik"]]
+
+[[pass.rule]]
+match = "ن"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "nn"
+examples = [["إِنَّ", "ʔinna"]]
+
+[[pass.rule]]
+match = "ن"
+sounds = "n"
+examples = [["نَهْر", "nahr"]]
+
+[[pass.rule]]
+match = "ه"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "hh"
+examples = [["فَهَّمَ", "fahhama"]]
+
+[[pass.rule]]
+match = "ه"
+sounds = "h"
+examples = [["هَوَاء", "hawaːʔ"]]
+
+[[pass.rule]]
+match = "و"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ww"
+examples = [["قُوَّة", "quwwa"]]
+
+[[pass.rule]]
+match = "و"
+sounds = "w"
+examples = [["وَلَد", "walad"]]
+
+[[pass.rule]]
+match = "ي"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "jj"
+examples = [["عَرَبِيّ", "ʕarabijj"]]
+
+[[pass.rule]]
+match = "ي"
+sounds = "j"
+examples = [["يَد", "jad"]]
+
+[[example]]
+text = "كِتَابٌ"
+out = "kitaːbun."
+
+[[example]]
+text = "ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ."
+out = "ðahaba ʔalwaladu ʔilaː ʔalmadrasati."

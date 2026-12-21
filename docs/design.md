@@ -257,6 +257,33 @@ A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The fir
 - Suffixes cannot be used with `suffix-final` stress. That stress pass and its word lists read the word as written, and a repaired stem spells another word. Alternative, define stress over a repaired stem: not taken until a language needs both.
 - Limit: a repair is a spelling guess, so it can restore an `e` that was never there. An English word list (#44) has to override these words.
 
+### Modern Standard Arabic sound set
+
+Version 1 has 28 consonants and 6 vowels, written in IPA: `a`, `i`, `u` and long `aː`, `iː`, `uː`. Emphatic consonants carry `ˤ`, as in `sˤ`. A consonant with shadda is written twice, as in `kk` (#87).
+
+- Alternative, a length mark for a doubled consonant, as in `kː`: not taken, because a doubled consonant closes one syllable and opens the next, and two symbols show that split to a stress pass.
+- Alternative, the phone symbols of the QCRI lexicon: not taken, because they are ASCII codes of one lexicon, and IPA is what other packs and voice training use.
+
+### Modern Standard Arabic letters
+
+The pack reads text written with all its vowel marks, letter by letter. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin, ta marbuta and the forms of hamza. A few frequent words with a dagger alif, such as `هَٰذَا` and `الله`, have their own rules.
+
+- No stress pass. Neither built-in strategy fits Arabic, which puts stress by syllable weight. A follow-up issue adds that strategy.
+- Limit: a word is read alone. A hamzat al-wasl at the start of a word is always read with `ʔ`, as at the start of a sentence, also after a word that ends in a vowel.
+- Limit: the rules for single words such as `هَٰذَا` hold only at the start of a word, so a prefixed form such as `وَهَٰذَا` is read wrong.
+- Limit: no pausal forms. A final vowel or tanwin is read as written.
+- Limit: a word without its vowel marks is read wrong. Adding the marks needs a model or a word list.
+- Alternative, rules from the paper of El-Imam on Arabic letter-to-sound rules: not used, because its page could not be read.
+
+### Modern Standard Arabic lists
+
+Both lists are in `crates/edeng-arb/tests/`. The QCRI lexicon writes words without vowel marks and gives each reading as phones. A script outside the repository rebuilt the marked spelling of each reading from its phones and the letters of the word: a vowel mark for each short vowel, sukun between consonants, tanwin for a final vowel and `n`, and no mark after the article before a sun letter. It turned the phones into IPA, and dropped readings whose letters and phones did not line up.
+
+- `held_out.tsv` holds the first 1,000 words by the SHA-256 of the marked spelling. Its `reviewer` column is empty, so the accuracy score counts none of them. A test checks that the rules read 999 of them as the lexicon does. The one other word, `وَالْمْنْفْلْت`, is a lexicon reading with no vowels.
+- Limit: the held-out list mostly checks that the rules agree with how the script rebuilt the marks. The lexicon marks no shadda, so the list tests no doubled consonant.
+- `golden_words.tsv` holds 31 words chosen by hand. Most are QCRI words. The words with shadda, a dagger alif or `ٱ` cite the article or paper that shows their reading. No golden word is a held-out word.
+- Alternative, held-out words from a vowelled corpus such as the Tashkeela corpus: not taken, because its sounds would come from our own rules and test nothing.
+
 ## 10. Data format
 
 One TOML file per language, plus compiled lists for large word data.
@@ -353,6 +380,16 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 - British English has no chosen source.
 - Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
 - Alternative, tagger data later: not taken, because tagger design (#48) needs it.
+
+### Modern Standard Arabic data
+
+| Use | Source | Stated licence | Goes into |
+|---|---|---|---|
+| Held-out and golden words | [QCRI MSA lexicon](https://alt.qcri.org/resources/msa-dictionary/), release 2014-03-17 | Apache-2.0 | `crates/edeng-arb/tests/` only |
+| Spelling and sound facts | Wikipedia "Arabic diacritics" and "Arabic phonology", arXiv:2408.02430 | CC BY-SA 4.0 for the articles; no text is copied | The letter rules, written for eDeng |
+
+- The published crate holds no QCRI data, so it ships no Apache-2.0 material.
+- The held-out list is Apache-2.0, not CC0 as the guide for new packs asks, like the English list from CMUdict. Alternative, CC0 words written by volunteers: not taken, because the rules would have no wide check until rows arrive.
 
 ### Provenance log
 

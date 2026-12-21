@@ -23,6 +23,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 | `edeng-eng` | The American English pack. It reads the golden words, but reads many other words wrong. It is not on crates.io. |
 | `edeng-eng-words` | The American English pack with a word list from CMUdict, for about 124,000 words. It is not on crates.io. |
 | `edeng-eng-tagger` | A model that picks the reading of an English homograph, such as `read`, from the words around it. It is not on crates.io. |
+| `edeng-arb` | The Modern Standard Arabic pack. It reads text written with all its vowel marks, and marks no stress. It is not on crates.io. |
 
 Releases are pre-releases, and `cargo add` skips them unless you name the version. Once it is on crates.io, run for example `cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1`.
 

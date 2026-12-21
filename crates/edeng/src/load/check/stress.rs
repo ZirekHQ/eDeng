@@ -2,7 +2,7 @@ use toml::Spanned;
 
 use super::Checker;
 use crate::boundary::VOWEL_CLASS;
-use crate::load::format::{BoundaryName, Manifest, Pass, Strategy};
+use crate::load::format::{BoundaryName, List, Manifest, Pass, Strategy};
 use crate::LoadError;
 
 impl Checker<'_, '_> {
@@ -13,6 +13,7 @@ impl Checker<'_, '_> {
             &pass.unless_final,
             &pass.initial,
             &pass.reduced,
+            &pass.long,
         ];
         let at = [
             pass.strategy.as_ref().map(|v| v.span().start),
@@ -38,15 +39,14 @@ impl Checker<'_, '_> {
         match strategy.get_ref() {
             Strategy::SuffixFinal => self.suffix_final(manifest, pass)?,
             Strategy::FirstFull => self.first_full(manifest, pass)?,
+            Strategy::SyllableWeight => self.syllable_weight(manifest, pass)?,
         }
         self.stress_examples(pass)
     }
 
     fn suffix_final(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
-        if let Some(reduced) = &pass.reduced {
-            let message = "`suffix-final` takes no `reduced`";
-            return Err(self.source.reject(reduced, message));
-        }
+        self.absent(&pass.reduced, "`suffix-final` takes no `reduced`")?;
+        self.absent(&pass.long, "`suffix-final` takes no `long`")?;
         self.stress_boundary(manifest, pass)?;
         self.stress_words(pass)
     }
@@ -56,32 +56,56 @@ impl Checker<'_, '_> {
             let message = "`first-full` takes no `boundary`, `plural` or word list";
             return Err(self.source.error(at, message));
         }
-        self.reduced_vowels(manifest, pass)
+        self.absent(&pass.long, "`first-full` takes no `long`")?;
+        self.vowel_list(manifest, pass, &pass.reduced, "reduced")
     }
 
-    fn reduced_vowels(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
-        let Some(reduced) = &pass.reduced else {
-            let message = "a `first-full` pass needs `reduced`";
+    fn syllable_weight(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
+        if let Some(at) = suffix_final_key(pass) {
+            let message = "`syllable-weight` takes no `boundary`, `plural` or word list";
+            return Err(self.source.error(at, message));
+        }
+        self.absent(&pass.reduced, "`syllable-weight` takes no `reduced`")?;
+        self.vowel_list(manifest, pass, &pass.long, "long")
+    }
+
+    fn absent<T>(&self, key: &Option<Spanned<T>>, message: &str) -> Result<(), LoadError> {
+        key.as_ref()
+            .map_or(Ok(()), |key| Err(self.source.reject(key, message)))
+    }
+
+    /// The list `key` that the pass's strategy needs: present, filled, and
+    /// made of inventory vowels.
+    fn vowel_list(
+        &self,
+        manifest: &Manifest,
+        pass: &Pass,
+        list: &Option<List>,
+        key: &str,
+    ) -> Result<(), LoadError> {
+        let Some(list) = list else {
+            let message = format!("a `{}` pass needs `{key}`", strategy_name(pass));
             return Err(self.source.reject(&pass.kind, message));
         };
-        if reduced.get_ref().is_empty() {
-            return Err(self.source.reject(reduced, "`reduced` is empty"));
+        if list.get_ref().is_empty() {
+            return Err(self.source.reject(list, format!("`{key}` is empty")));
         }
-        let mut listed = reduced.get_ref().iter();
-        listed.try_for_each(|sound| self.inventory_vowel(manifest, sound))
+        let mut listed = list.get_ref().iter();
+        listed.try_for_each(|sound| self.inventory_vowel(manifest, sound, key))
     }
 
     fn inventory_vowel(
         &self,
         manifest: &Manifest,
         sound: &Spanned<String>,
+        key: &str,
     ) -> Result<(), LoadError> {
         let text = sound.get_ref();
         let mut vowels = manifest.inventory.vowels.iter();
         if vowels.any(|vowel| vowel.get_ref() == text) {
             return Ok(());
         }
-        let message = format!("`{text}` in `reduced` is not a vowel of the inventory");
+        let message = format!("`{text}` in `{key}` is not a vowel of the inventory");
         Err(self.source.reject(sound, message))
     }
 
@@ -142,6 +166,15 @@ fn suffix_final_key(pass: &Pass) -> Option<usize> {
         lists.into_iter().flatten().map(|v| v.span().start).next(),
     ];
     at.into_iter().flatten().next()
+}
+
+fn strategy_name(pass: &Pass) -> &'static str {
+    match pass.strategy.as_ref().map(Spanned::get_ref) {
+        Some(Strategy::SuffixFinal) => "suffix-final",
+        Some(Strategy::FirstFull) => "first-full",
+        Some(Strategy::SyllableWeight) => "syllable-weight",
+        None => "stress",
+    }
 }
 
 /// Whether the manifest has the boundary section of `name`, and its name.

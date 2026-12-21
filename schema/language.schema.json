@@ -756,6 +756,16 @@
             "null"
           ]
         },
+        "long": {
+          "description": "Vowels of the inventory that make their syllable heavy. Read by\n`syllable-weight` only.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "plural": {
           "description": "The plural ending.",
           "type": [
@@ -996,7 +1006,8 @@
     "Strategy": {
       "enum": [
         "suffix-final",
-        "first-full"
+        "first-full",
+        "syllable-weight"
       ],
       "type": "string"
     },

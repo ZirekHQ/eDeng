@@ -41,10 +41,13 @@ fn the_rules_read_all_but_one_held_out_word_as_the_lexicon() -> Result<(), Box<d
     Ok(())
 }
 
+/// The reading of `word` without stress marks, which the QCRI lexicon does not
+/// write. The stress examples of the pack check stress.
 fn read(engine: &edeng::Phonemizer, word: &str) -> String {
     let out = engine.phonemize(&Input::text(word));
     let said: Vec<String> = out.sentences.iter().map(Sentence::text).collect();
-    said.join(" ").trim_end_matches('.').to_owned()
+    let said = said.join(" ").replace(['ˈ', 'ˌ'], "");
+    said.trim_end_matches('.').to_owned()
 }
 
 fn rows(list: &str) -> impl Iterator<Item = [&str; 3]> {

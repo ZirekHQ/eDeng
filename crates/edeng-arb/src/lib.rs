@@ -1,5 +1,5 @@
 //! The Modern Standard Arabic language pack for eDeng. It reads text written with all its vowel
-//! marks; it does not add missing marks, and it marks no stress.
+//! marks, and marks stress by syllable weight. It does not add missing marks.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

@@ -271,12 +271,22 @@ Version 1 has 28 consonants and 6 vowels, written in IPA: `a`, `i`, `u` and long
 
 The pack reads text written with all its vowel marks, letter by letter. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin, ta marbuta and the forms of hamza. A few frequent words with a dagger alif, such as `هَٰذَا` and `الله`, have their own rules.
 
-- No stress pass. Neither built-in strategy fits Arabic, which puts stress by syllable weight. A follow-up issue adds that strategy.
 - Limit: a word is read alone. A hamzat al-wasl at the start of a word is always read with `ʔ`, as at the start of a sentence, also after a word that ends in a vowel.
 - Limit: the rules for single words such as `هَٰذَا` hold only at the start of a word, so a prefixed form such as `وَهَٰذَا` is read wrong.
 - Limit: no pausal forms. A final vowel or tanwin is read as written.
 - Limit: a word without its vowel marks is read wrong. Adding the marks needs a model or a word list.
 - Alternative, rules from the paper of El-Imam on Arabic letter-to-sound rules: not used, because its page could not be read.
+
+### Modern Standard Arabic stress
+
+The `syllable-weight` strategy reads the sounds of a word and splits them into syllables. One consonant between two vowels opens the second syllable, and the others close the first. A syllable is heavy when its vowel is in the pass's `long` list or a consonant closes it. A final syllable is superheavy when it has a long vowel and a closing consonant, or two closing consonants. Primary stress goes on a final superheavy syllable, else on the first of two syllables, else on a heavy penult, else on the antepenult (#164).
+
+- Source: the rules of Halpern (2009) in the Wikipedia article "Arabic phonology", section "Word stress". The article leaves the case without a heavy penult open, and the antepenult follows issue #164.
+- A final heavy syllable that is not superheavy takes no stress, as in `ʔˈilaː`, because the source counts only a superheavy final.
+- Alternative, a `long` test on the `ː` mark: not taken, because a pack names its long vowels explicitly and another sound set may write length another way.
+- Alternative, put stress on the last heavy syllable before the end and on the first syllable when there is none: not taken, because the issue and the source stop at the antepenult.
+- Limit: the source skips prefixed prepositions such as `بِـ` before it counts. The pack has no prefix list yet, so `بِالْكِتَاب` counts the prefix.
+- Limit: the QCRI lexicon writes no stress, so the golden and held-out lists compare sounds without stress marks. Only the pack's stress examples check stress.
 
 ### Modern Standard Arabic lists
 

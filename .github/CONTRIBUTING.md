@@ -176,7 +176,7 @@ A repair changes the end of the stem before the `letters` pass reads it. The fir
 
 ## Stress pass
 
-A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels of each word. Its `strategy` is `first-full` or `suffix-final`.
+A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels of each word. Its `strategy` is `first-full`, `syllable-weight` or `suffix-final`.
 
 `first-full` puts primary stress on the first vowel that is not in `reduced`, or on the first vowel when all are. Each sound in `reduced` must be a vowel of the inventory. It takes no `boundary`, `plural` or word list, and each example has `rule = "default"`:
 
@@ -184,6 +184,13 @@ A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels
     type = "stress"
     strategy = "first-full"
     reduced = ["..."]
+
+`syllable-weight` splits a word into syllables. One consonant between two vowels opens the second syllable, and the others close the first. A syllable is heavy when its vowel is in `long` or a consonant closes it. A final syllable is superheavy when it has a long vowel and a closing consonant, or two closing consonants. Primary stress goes on a final superheavy syllable, else on the first of two syllables, else on a heavy penult, else on the antepenult. Each sound in `long` must be a vowel of the inventory. It takes no `reduced`, `boundary`, `plural` or word list, and each example has `rule = "default"`:
+
+    [[pass]]
+    type = "stress"
+    strategy = "syllable-weight"
+    long = ["..."]
 
 `suffix-final` stresses the end of the stem, with word lists for the exceptions:
 

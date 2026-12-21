@@ -3,7 +3,7 @@ min_engine = "0.1.0"
 language = "arb"
 inventory_version = 1
 licence = "MPL-2.0"
-source = "Rules for vowelled Modern Standard Arabic written for eDeng from the Wikipedia articles Arabic diacritics and Arabic phonology (read 2026-12-21) and the letter-to-sound rules described by El Kheir et al., arXiv:2408.02430; no text or data is copied"
+source = "Rules for vowelled Modern Standard Arabic written for eDeng from the Wikipedia articles Arabic diacritics and Arabic phonology (read 2026-12-21; stress from its Word stress section, after Halpern 2009) and the letter-to-sound rules described by El Kheir et al., arXiv:2408.02430; no text or data is copied"
 
 # Marks are written as escapes, in the order that NFC gives them:
 # tanwin (064B-064D), then a short vowel (064E-0650), shadda (0651),
@@ -692,10 +692,59 @@ match = "ي"
 sounds = "j"
 examples = [["يَد", "jad"]]
 
+# Stress by syllable weight, after the rules of Halpern (2009) in the
+# Wikipedia article Arabic phonology, section Word stress. Where those rules
+# end, the antepenult takes the stress.
+
+[[pass]]
+type = "stress"
+strategy = "syllable-weight"
+long = ["aː", "iː", "uː"]
+
+[[pass.example]]
+word = "بِنْت"
+out = "bˈint"
+rule = "default"
+
+[[pass.example]]
+word = "بَاب"
+out = "bˈaːb"
+rule = "default"
+
+[[pass.example]]
+word = "كِتَاب"
+out = "kitˈaːb"
+rule = "default"
+
+[[pass.example]]
+word = "وَلَد"
+out = "wˈalad"
+rule = "default"
+
+[[pass.example]]
+word = "كِتَابٌ"
+out = "kitˈaːbun"
+rule = "default"
+
+[[pass.example]]
+word = "كَتَبَتَا"
+out = "katˈabataː"
+rule = "default"
+
+[[pass.example]]
+word = "مَدْرَسَة"
+out = "mˈadrasa"
+rule = "default"
+
+[[pass.example]]
+word = "مُدَرِّسَة"
+out = "mudˈarrisa"
+rule = "default"
+
 [[example]]
 text = "كِتَابٌ"
-out = "kitaːbun."
+out = "kitˈaːbun."
 
 [[example]]
 text = "ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ."
-out = "ðahaba ʔalwaladu ʔilaː ʔalmadrasati."
+out = "ðˈahaba ʔalwˈaladu ʔˈilaː ʔalmadrˈasati."

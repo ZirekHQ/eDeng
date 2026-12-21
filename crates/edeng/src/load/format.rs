@@ -209,6 +209,10 @@ pub(crate) struct Pass {
     /// the word is reduced. Read by `first-full` only.
     #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
     pub reduced: Option<List>,
+    /// Vowels of the inventory that make their syllable heavy. Read by
+    /// `syllable-weight` only.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
+    pub long: Option<List>,
     /// Examples of a stress pass.
     #[serde(default, rename = "example")]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<StressExample>"))]
@@ -230,6 +234,7 @@ pub(crate) enum PassKind {
 pub(crate) enum Strategy {
     SuffixFinal,
     FirstFull,
+    SyllableWeight,
 }
 
 /// A suffix set of `[boundary]`.

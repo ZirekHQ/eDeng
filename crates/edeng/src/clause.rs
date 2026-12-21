@@ -412,6 +412,10 @@ impl<'e> Builder<'e> {
                 let parts = self.engine.exact(&ipa);
                 parts.map(|parts| Held::Sounds(self.engine.rewritten(parts), note))
             }
+            Reading::Fixed(ipa) => self
+                .engine
+                .exact(&ipa)
+                .map(|parts| Held::Sounds(parts, note)),
             _ => None,
         }
     }

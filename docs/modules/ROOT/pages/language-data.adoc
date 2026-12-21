@@ -33,7 +33,7 @@ examples = [["kart", "kat"]]
 * `!@Name` needs a sound that is not in the set, so it does not hold at the word edge. Write `[["!@V", "$"]]` to also hold at the end.
 * Contexts read the input of the pass. A sound that no rule matches is copied. The next `sounds` pass reads the output of the one before it.
 * The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. A written vowel without a matched vowel has no stress.
-* The passes run on each part of a reading, after stress, with `^` and `$` at the ends of the part. They rewrite readings from the letter rules, the pack word list, a listed stem with its ending, respellings, spelled letters, and the sounds of `[numbers.sounds]` and fixed symbols. Phonemes that the caller wrote, in a lexicon entry or a note, are never rewritten. A caller respelling, or a caller stem with an ending, is rewritten.
+* The passes run on each part of a reading, after stress, with `^` and `$` at the ends of the part. They rewrite readings from the letter rules, the pack word list, a listed stem with its ending, respellings, spelled letters and the sounds of `[numbers.sounds]`. Fixed symbols skip them. Phonemes that the caller wrote, in a lexicon entry or a note, are never rewritten. A caller respelling, or a caller stem with an ending, is rewritten.
 * A rule example is a word and the output of the pass for it. The pass reads the pack's reading of the word after the `sounds` passes before it.
 
 == Examples

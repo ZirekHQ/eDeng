@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, LoadError, Pack, Phonemizer, Sentence};
+use edeng::{Input, LoadError, Note, Pack, Phonemizer, Sentence, Span};
 
 const HEAD: &str = r#"schema = 1
 min_engine = "0.1.0"
@@ -147,17 +147,34 @@ rule = [
     Ok(())
 }
 
-#[test]
-fn the_pass_rewrites_a_number_read_with_pack_sounds() -> Outcome {
+fn with_numbers() -> Result<Phonemizer, LoadError> {
     let units = r#"["a", "kart", "a", "a", "a", "a", "a", "a", "a", "a"]"#;
     let ten = ["\"a\""; 10].join(", ");
     let eight = ["\"a\""; 8].join(", ");
     let numbers = format!(
         "\n[numbers.sounds]\nunits = {units}\nteens = [{ten}]\ntens = [{eight}]\nand = \"a\"\n\
-         hundred = \"a\"\nthousand = \"a\"\nmillion = \"a\"\ndecimal_word = \"a\"\n"
+         hundred = \"a\"\nthousand = \"a\"\nmillion = \"a\"\ndecimal_word = \"a\"\n\
+         [numbers.fixed]\n\"%\" = \"kart\"\n[numbers.words]\nunits = [{twenty}]\n\
+         tens = [{eight}]\nhundred = \"a\"\nthousand = \"a\"\nmillion = \"a\"\nand = \"a\"\n\
+         minus = \"a\"\nvowels = \"ao\"\ndate_linking = [\"a\", \"a\"]\n\
+         [numbers.calendar]\nmonths = [{twelve}]\n[numbers.clock]\nhour = \"a\"\nquarter = \"a\"\n\
+         half = \"a\"\nto = \"a\"\nminute = \"a\"\nsecond = \"a\"\n\
+         [numbers.ordinal]\nplain = [\"a\", \"a\"]\nformal = [\"a\", \"a\"]\n",
+        twenty = ["\"a\""; 20].join(", "),
+        twelve = ["\"a\""; 12].join(", ")
     );
-    let engine = load(&(manifest(SOUNDS) + &numbers))?;
-    assert_eq!(say(&engine, "1"), "kat.");
+    load(&(manifest(SOUNDS) + &numbers))
+}
+
+#[test]
+fn the_pass_rewrites_a_number_read_with_pack_sounds() -> Outcome {
+    assert_eq!(say(&with_numbers()?, "1"), "kat.");
+    Ok(())
+}
+
+#[test]
+fn a_fixed_symbol_skips_the_pass() -> Outcome {
+    assert_eq!(say(&with_numbers()?, "%"), "kart.");
     Ok(())
 }
 
@@ -256,6 +273,94 @@ fn the_loader_rejects_what_a_sounds_rule_cannot_hold() {
         let got = fault(&SOUNDS.replacen(from, to, 1)).map(|(_, _, m)| m);
         assert_eq!(got.as_deref(), Some(message), "{to}");
     }
+}
+
+#[test]
+fn the_loader_rejects_bad_contexts_marks_and_missing_parts() {
+    let cases = [
+        (
+            "left = [\"^\"]",
+            "left = [\"$\"]",
+            "misplaced mark in context item `$`",
+        ),
+        (
+            "left = [\"^\"]",
+            "left = [\"@D\"]",
+            "unknown sound class `@D`",
+        ),
+        (
+            "right = [[\"@C\", \"$\"]]",
+            "right = [\"\"]",
+            "empty context item",
+        ),
+        (
+            "match = \"ka\"",
+            "match = \"kˈa\"",
+            "`kˈa` holds a stress mark",
+        ),
+        (
+            "right = [\"s\"]",
+            "right = [\"ˈa\"]",
+            "`ˈa` holds a stress mark",
+        ),
+        (
+            "examples = [[\"kas\", \"kos\"]]",
+            "examples = []",
+            "rule has no examples",
+        ),
+    ];
+    for (from, to, message) in cases {
+        let got = fault(&SOUNDS.replacen(from, to, 1)).map(|(_, _, m)| m);
+        assert_eq!(got.as_deref(), Some(message), "{to}");
+    }
+    let empty = fault("\n[[pass]]\ntype = \"sounds\"\n").map(|(_, _, m)| m);
+    assert_eq!(empty.as_deref(), Some("a sounds pass has no rules"));
+}
+
+#[test]
+fn contexts_read_symbol_runs_item_lists_and_negated_classes() -> Outcome {
+    let sounds = r#"
+[[pass]]
+type = "sounds"
+rule = [
+  { match = "k", right = ["ta"], sounds = "t", examples = [["kta", "tta"]] },
+  { match = "s", left = ["@C"], right = ["o", "$"], sounds = "t", examples = [["kso", "kto"]] },
+  { match = "o", left = ["!@C"], sounds = "a", examples = [["ao", "aa"]] },
+]
+"#;
+    let engine = load(&manifest(sounds))?;
+    assert_eq!(say(&engine, "kta kso ksoa ao o"), "tta kto ksoa aa o.");
+    Ok(())
+}
+
+#[test]
+fn a_rewritten_vowel_keeps_the_stress_of_the_stress_pass() -> Outcome {
+    let stress = "\n[[pass]]\ntype = \"stress\"\nstrategy = \"first-full\"\nreduced = [\"o\"]\n\
+                  [[pass.example]]\nword = \"kas\"\nout = \"kˈas\"\nrule = \"default\"\n";
+    let engine = load(&format!("{HEAD}{stress}{SOUNDS}{TAIL}"))?;
+    let plain = load(&format!("{HEAD}{stress}{TAIL}"))?;
+    assert_eq!(say(&plain, "kas kart"), "kˈas kˈart.");
+    assert_eq!(say(&engine, "kas kart"), "kˈos kˈat.");
+    Ok(())
+}
+
+#[test]
+fn a_caller_stem_with_a_pack_ending_is_rewritten() -> Outcome {
+    let engine = engine()?;
+    let caller = engine.parse_lexicon("written\tsay\tnote\ntok\t/tar/\t\n");
+    let engine = engine.with_lexicon(caller.map_err(|e| format!("{e:?}"))?)?;
+    assert_eq!(say(&engine, "tok toks"), "tar tas.");
+    Ok(())
+}
+
+#[test]
+fn a_phoneme_note_is_never_rewritten() -> Outcome {
+    let note = Note::Phonemes("kart".to_owned());
+    let input = Input::text("kat").with_note(Span::new(0, 3), note)?;
+    let out = engine()?.phonemize(&input);
+    let text: String = out.sentences.iter().map(Sentence::text).collect();
+    assert_eq!(text, "kart.");
+    Ok(())
 }
 
 #[test]

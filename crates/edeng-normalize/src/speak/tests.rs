@@ -63,6 +63,7 @@ fn short(piece: &Piece) -> String {
         Piece::Word(word) => word.clone(),
         Piece::Written(word) => format!("[{word}]"),
         Piece::Sounds(sounds) => format!("/{sounds}/"),
+        Piece::Fixed(sounds) => format!("={sounds}="),
     }
 }
 

@@ -36,6 +36,7 @@ fn shown(piece: Piece) -> String {
         Piece::Sounds(text) => text,
         Piece::Word(text) => format!("<{text}>"),
         Piece::Written(text) => format!("?{text}"),
+        Piece::Fixed(text) => format!("={text}"),
     }
 }
 

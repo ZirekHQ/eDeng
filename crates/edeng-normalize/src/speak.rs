@@ -20,14 +20,16 @@ pub enum Piece {
     Word(String),
     /// A word that behaves like a word in the text.
     Written(String),
-    /// Phonemes, which skip every pass.
+    /// Phonemes of a number, which skip every pass but the sounds passes.
     Sounds(String),
+    /// Phonemes of a fixed symbol, which skip every pass.
+    Fixed(String),
 }
 
 impl Piece {
     fn text(&self) -> &str {
         match self {
-            Self::Word(text) | Self::Written(text) | Self::Sounds(text) => text,
+            Self::Word(text) | Self::Written(text) | Self::Sounds(text) | Self::Fixed(text) => text,
         }
     }
 }

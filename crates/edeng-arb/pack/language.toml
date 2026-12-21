@@ -68,6 +68,33 @@ left = ["^"]
 sounds = "haːʔ"
 examples = [["هَؤُلَاءِ", "haːʔulaːʔi"]]
 
+# The same words after a clitic: wa, fa, bi, ka or li.
+
+[[pass.rule]]
+match = "هَذ"
+left = ["^", ["و", "ف", "ب", "ك", "ل"], ["\u064E", "\u0650"]]
+sounds = "haːð"
+examples = [["وَهَذَا", "wahaːðaː"], ["بِهَذِهِ", "bihaːðihi"]]
+
+[[pass.rule]]
+match = "ذَلِك"
+left = ["^", ["و", "ف", "ب", "ك", "ل"], ["\u064E", "\u0650"]]
+sounds = "ðaːlik"
+examples = [["كَذَلِكَ", "kaðaːlika"], ["لِذَلِكَ", "liðaːlika"]]
+
+[[pass.rule]]
+match = "لَكِ"
+left = ["^", ["و", "ف"], "\u064E"]
+right = ["ن"]
+sounds = "laːki"
+examples = [["وَلَكِنْ", "walaːkin"]]
+
+[[pass.rule]]
+match = "هَؤ"
+left = ["^", ["و", "ف", "ب", "ك", "ل"], ["\u064E", "\u0650"]]
+sounds = "haːʔ"
+examples = [["لِهَؤُلَاءِ", "lihaːʔulaːʔi"]]
+
 # The name of God, written without the dagger alif.
 
 [[pass.rule]]
@@ -101,7 +128,8 @@ sounds = "llaːh"
 examples = [["لِلَّهِ", "lillaːhi"]]
 
 # Hamzat al-wasl. At the start of a word it is read with a glottal stop. A following vowel mark
-# gives its vowel; without one, it takes a before the article and i before other words.
+# gives its vowel; without one, it takes a before the article and i before other words. After wa,
+# fa or ka, a plain alif before a letter with sukun is hamzat al-wasl and is silent.
 
 [[pass.rule]]
 match = "ا"
@@ -133,6 +161,13 @@ examples = [["ٱلْحَمْد", "ʔalħamd"]]
 [[pass.rule]]
 match = "ٱ"
 left = ["^"]
+right = ["@Mark"]
+sounds = "ʔ"
+examples = [["ٱِسْم", "ʔism"]]
+
+[[pass.rule]]
+match = "ٱ"
+left = ["^"]
 sounds = "ʔi"
 examples = [["ٱسْم", "ʔism"]]
 
@@ -144,9 +179,9 @@ examples = [["بِٱسْمِ", "bismi"]]
 [[pass.rule]]
 match = "\u064Eا"
 left = ["^", ["و", "ف", "ك"]]
-right = ["ل", "\u0652"]
+right = ["!@Mark", "\u0652"]
 sounds = "a"
-examples = [["وَالْكِتَاب", "walkitaːb"]]
+examples = [["وَالْكِتَاب", "walkitaːb"], ["وَاسْمُهُ", "wasmuhu"]]
 
 [[pass.rule]]
 match = "\u064Eا"
@@ -748,3 +783,7 @@ out = "kitˈaːbun."
 [[example]]
 text = "ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ."
 out = "ðˈahaba ʔalwˈaladu ʔˈilaː ʔalmadrˈasati."
+
+[[example]]
+text = "وَهَذَا ٱِسْمُهُ"
+out = "wahˈaːðaː ʔˈismuhu."

@@ -270,7 +270,7 @@ Version 1 has 28 consonants and 6 vowels, written in IPA: `a`, `i`, `u` and long
 
 ### Modern Standard Arabic letters
 
-The pack reads text written with all its vowel marks, letter by letter. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin, ta marbuta and the forms of hamza. A few frequent words with a dagger alif, such as `هَٰذَا` and `الله`, have their own rules.
+The pack reads text written with all its vowel marks, letter by letter. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin, ta marbuta and the forms of hamza. A few frequent words with a dagger alif, such as `هَٰذَا` and `الله`, have their own rules, at the start of a word and after a one-letter clitic such as `وَ`. After `وَ`, `فَ` or `كَ`, a plain alif before a letter with sukun is read as hamzat al-wasl, so `وَاسْمُهُ` is `wasmuhu`. A plain alif before a letter with a vowel stays long, so `وَالِد` is `waːlid`.
 
 - Limit: a word is read alone. A hamzat al-wasl at the start of a word is always read with `ʔ`, as at the start of a sentence, also after a word that ends in a vowel.
 - Limit: the rules for single words such as `هَٰذَا` hold only at the start of a word, so a prefixed form such as `وَهَٰذَا` is read wrong.

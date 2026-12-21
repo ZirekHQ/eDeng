@@ -8,6 +8,7 @@ use std::path::Path;
 use edeng::{Pack, Phonemizer};
 
 use crate::new_pack::TEMPLATE;
+use crate::provenance;
 use crate::schema::{packs, MANIFEST};
 
 const REPLACE: &str = "REPLACE:";
@@ -51,7 +52,16 @@ fn findings(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     if findings.is_empty() {
         load(pack, &text, &present)?;
     }
+    findings.extend(logged(pack)?);
     Ok(findings)
+}
+
+/// The faults of the provenance log of the crate that holds the pack, with
+/// paths from the pack.
+fn logged(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
+    let faults = pack.parent().map(provenance::audit).transpose()?;
+    let faults = faults.into_iter().flatten();
+    Ok(faults.map(|fault| format!("../{fault}")).collect())
 }
 
 /// Lists each file of a pack other than the template that still holds a
@@ -98,7 +108,11 @@ fn listed(text: &str) -> Result<BTreeSet<String>, toml::de::Error> {
     Ok(names.map(str::to_string).collect())
 }
 
-fn add_files(dir: &Path, prefix: &str, files: &mut BTreeSet<String>) -> Result<(), Box<dyn Error>> {
+pub(crate) fn add_files(
+    dir: &Path,
+    prefix: &str,
+    files: &mut BTreeSet<String>,
+) -> Result<(), Box<dyn Error>> {
     fs::read_dir(dir)?.try_for_each(|entry| add_entry(&entry?, prefix, files))
 }
 
@@ -173,6 +187,14 @@ mod tests {
     fn audit_accepts_a_replace_text_in_the_template() {
         let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/edeng-template/pack");
         assert_eq!(audit(template), Vec::<String>::new());
+    }
+
+    #[test]
+    fn audit_reports_a_crate_file_missing_from_the_provenance_log() {
+        assert_eq!(
+            fixture("logged/pack"),
+            ["../src/lib.rs: no entry in provenance.toml"]
+        );
     }
 
     #[test]

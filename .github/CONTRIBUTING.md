@@ -92,8 +92,9 @@ Run the gates CI runs:
 `fuzz/` against the committed `fuzz/Cargo.lock`. The `data` step audits every pack. It fails when the
 pack does not load with its data files, when a file in a pack directory is not listed as a `[[data]]`
 entry in `language.toml`, when an entry names a missing file, or when the directory holds a symbolic
-link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `source`. CI also
-builds the library crates with Rust 1.85.
+link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `source`. When the
+pack's crate holds `provenance.toml`, the step also checks that log, as the page "Provenance log"
+describes. CI also builds the library crates with Rust 1.85.
 
 `xtask/tests/cla.rs` runs the script of the `CLA` workflow against a fake `gh`. It runs on Linux
 only and needs `bash`, `jq` and GNU `base64`.

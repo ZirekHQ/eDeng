@@ -10,6 +10,7 @@ These rules apply to every file of a pack. Read them before you collect data.
 * Name the real source and licence of every data file.
 * Put held-out sentences and words under CC0.
 * If an AI tool produced any part of the pack, say so in the pull request.
+* To record who wrote each file and what they could see, add a xref:provenance-log.adoc[provenance log]. The clean Kurmanji pack must have one.
 
 == Create the pack
 

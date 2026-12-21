@@ -1,0 +1,7 @@
+[[file]]
+path = "pack/language.toml"
+author = "A test"
+model = "test-model-1"
+saw = ["xtask/tests/nested/language.toml"]
+prompts = "provenance/session.md"
+date = "2026-12-21"

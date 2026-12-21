@@ -354,6 +354,14 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 - Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
 - Alternative, tagger data later: not taken, because tagger design (#48) needs it.
 
+### Provenance log
+
+A pack crate may hold `provenance.toml`: one entry per file with the author, the model, what the author could see, the prompt log and the date, plus a final similarity check against eSpeak NG's `ku` files. `cargo xtask data` checks a crate that has the log. The clean Kurmanji pack (#78) must have one, so it can show that its authors never saw eSpeak-derived material. The same fields hold what NLnet's generative AI policy 1.1 asks for, and the general description of use that policy 2.0 asks for (#85).
+
+- Alternative, a Markdown page with no check: not taken, because nothing would stop a file from going in without an entry.
+- Alternative, model and prompts in commit messages, as NLnet's example shows: not taken, because a reader cannot look a file up in history, and a squash merge or rebase can lose the text.
+- Alternative, require the log in every pack: not taken, because only the clean pack needs a clean-room record, and the requirement would add work for each contributor of other packs.
+
 ### User documentation
 
 User documentation is an Antora component in `docs/`, built by the ZirekHQ docs site (`ZirekHQ.github.io`), like the other ZirekHQ repositories. A `notify-docs` workflow tells the site about changes under `docs/`.

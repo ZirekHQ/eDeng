@@ -976,6 +976,7 @@ dependencies = [
  "edeng-kmr",
  "edeng-testkit",
  "jsonschema",
+ "serde",
  "serde_json",
  "toml",
 ]

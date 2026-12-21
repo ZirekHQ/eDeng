@@ -7,6 +7,7 @@ mod compare_file;
 mod eng_tagger;
 mod eng_words;
 mod new_pack;
+mod provenance;
 mod schema;
 #[cfg(all(test, unix))]
 mod temp_dir;

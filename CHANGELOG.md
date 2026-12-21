@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- A pack crate may hold a provenance log, `provenance.toml`, which records who or which model wrote each file, what they could see, the prompts and the date, and a final similarity check against eSpeak NG's `ku` files. `cargo xtask data` fails when a crate with the log has a file without an entry, an entry with an empty or wrong field, or a prompt log in `provenance/` that no entry names. The page "Provenance log" describes the format (#85).
 - The page "Help with your language" guides native speakers, and five `Language:` issue forms take their answers. eDeng keeps copies of the org's issue forms, and the `Issue forms` workflow fails when they drift (#158).
 - The README and the docs home page explain why eDeng replaces eSpeak NG, and the design note records the alternatives (#157).
 - `cargo xtask new-pack <code>` creates a language pack crate from `crates/edeng-template`, which, unlike the template, `cargo publish` releases. The new page "Add a language pack" gives the steps and the provenance rules. `cargo xtask data` fails when a pack other than the template still holds a `REPLACE:` text, and a test fails when a crate is missing from the `msrv` job (#93). The page also shows how to ask native speakers about words the rules cannot settle (#93).

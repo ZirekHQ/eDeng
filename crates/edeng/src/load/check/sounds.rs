@@ -1,11 +1,12 @@
 use toml::Spanned;
 
 use super::{Checker, CONTEXT_MARKS};
-use crate::load::format::{List, PassKind, Rule};
+use crate::load::format::{List, Pass, PassKind, Rule};
 use crate::load::symbol_fault;
 use crate::LoadError;
 
 const STRESS_MARKS: [char; 2] = ['ˈ', 'ˌ'];
+const MAX_GROWTH: usize = 16;
 
 impl Checker<'_, '_> {
     pub(super) fn sound_class_members(&self) -> Result<(), LoadError> {
@@ -36,6 +37,40 @@ impl Checker<'_, '_> {
             return Err(self.source.reject(kind, "a sounds pass has no rules"));
         }
         rules.iter().try_for_each(|rule| self.sound_rule(rule))
+    }
+
+    /// Rejects sounds passes whose rules together can make a reading more
+    /// than [`MAX_GROWTH`] times longer.
+    pub(super) fn sounds_growth(&self, passes: &[Pass]) -> Result<(), LoadError> {
+        let mut sounds = passes
+            .iter()
+            .filter(|pass| matches!(pass.kind.get_ref(), PassKind::Sounds));
+        sounds.try_fold(1usize, |growth, pass| {
+            let Some((most, rule)) = self.largest_growth(&pass.rules)? else {
+                return Ok(growth);
+            };
+            let growth = growth.saturating_mul(most.max(1));
+            if growth <= MAX_GROWTH {
+                return Ok(growth);
+            }
+            let message =
+                format!("the sounds passes can make a reading more than {MAX_GROWTH} times longer");
+            Err(self.source.reject(&rule.get_ref().sounds, message))
+        })?;
+        Ok(())
+    }
+
+    fn largest_growth<'r>(
+        &self,
+        rules: &'r [Spanned<Rule>],
+    ) -> Result<Option<(usize, &'r Spanned<Rule>)>, LoadError> {
+        let growth = |rule: &'r Spanned<Rule>| {
+            let matched = self.phonemes(&rule.get_ref().pattern)?.max(1);
+            let written = self.phonemes(&rule.get_ref().sounds)?;
+            Ok((written.div_ceil(matched), rule))
+        };
+        let grown: Result<Vec<_>, LoadError> = rules.iter().map(growth).collect();
+        Ok(grown?.into_iter().max_by_key(|(most, _)| *most))
     }
 
     fn sound_rule(&self, spanned: &Spanned<Rule>) -> Result<(), LoadError> {

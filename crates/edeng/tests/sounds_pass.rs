@@ -76,9 +76,13 @@ fn manifest(sounds: &str) -> String {
 }
 
 fn load(manifest: &str) -> Result<Phonemizer, LoadError> {
+    load_with(manifest, WORDS)
+}
+
+fn load_with(manifest: &str, words: &str) -> Result<Phonemizer, LoadError> {
     let files = [
         ("language.toml", manifest.as_bytes()),
-        ("words.tsv", WORDS.as_bytes()),
+        ("words.tsv", words.as_bytes()),
     ];
     Phonemizer::from_pack(&Pack::new(&files))
 }
@@ -386,4 +390,88 @@ fn a_second_sounds_pass_reads_the_output_of_the_first() -> Outcome {
     let engine = load(&format!("{HEAD}{SOUNDS}{second}{TAIL}"))?;
     assert_eq!(say(&engine, "kar kart"), "to kat.");
     Ok(())
+}
+
+const CAMEL: &str = r#"
+[tokens]
+joiners = "-'"
+comma = ","
+colon = ":"
+question = "?"
+exclamation = "!"
+full_stop = "."
+ellipsis = []
+dashes = ""
+brackets = ""
+minus = ""
+hyphen_minus = "-"
+minus_after = ""
+lowercase_continues = false
+camel_split = true
+"#;
+
+fn more_words() -> String {
+    format!("{WORDS}kotak\t/kar tar/\t\nkaTak\t/kar/\t\n")
+}
+
+#[test]
+fn a_rule_example_keeps_the_parts_of_a_listed_reading() -> Outcome {
+    let examples = "examples = [[\"kart\", \"kat\"], [\"kar\", \"ka\"]]";
+    let more = "examples = [[\"kart\", \"kat\"], [\"kar\", \"ka\"], [\"kotak\", \"ka ta\"]]";
+    let engine = load_with(
+        &manifest(&SOUNDS.replacen(examples, more, 1)),
+        &more_words(),
+    )?;
+    let run = engine.run_pass(1, "kotak");
+    assert_eq!((run.output.as_str(), run.fired), ("ka ta", vec![0, 0]));
+    assert_eq!(say(&engine, "kotak"), "ka ta.");
+    Ok(())
+}
+
+#[test]
+fn a_rule_example_reads_a_listed_camel_case_word_whole() -> Outcome {
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &more_words())?;
+    let run = engine.run_pass(1, "kaTak");
+    assert_eq!((run.output.as_str(), run.fired), ("ka", vec![0]));
+    assert_eq!(say(&engine, "kaTak"), "ka.");
+    Ok(())
+}
+
+fn lengthening(sounds: &str) -> String {
+    format!(
+        "\n[[pass]]\ntype = \"sounds\"\nrule = [{{ match = \"a\", sounds = \"{sounds}\", examples = [[\"a\", \"{sounds}\"]] }}]\n"
+    )
+}
+
+#[test]
+fn the_sounds_passes_may_lengthen_a_reading_sixteen_times() -> Outcome {
+    load(&format!("{HEAD}{}{TAIL}", lengthening(&"a".repeat(16))))?;
+    let four = lengthening("aaaa");
+    load(&format!("{HEAD}{four}{four}{TAIL}"))?;
+    Ok(())
+}
+
+#[test]
+fn the_loader_rejects_sounds_passes_that_lengthen_a_reading_more() {
+    let text = format!(
+        "{HEAD}{}{}{TAIL}",
+        lengthening("aaaa"),
+        lengthening("aaaaa")
+    );
+    let got = load(&text).err().map(|e| (e.line, e.message));
+    let message = "the sounds passes can make a reading more than 16 times longer";
+    assert_eq!(got, Some((line_of(&text, "aaaaa"), message.to_string())));
+}
+
+#[test]
+fn a_deleting_sounds_pass_does_not_lift_the_length_limit() {
+    let text = format!(
+        "{HEAD}{}{}{}{TAIL}",
+        lengthening(""),
+        lengthening("aaaa"),
+        lengthening("aaaaa")
+    );
+    let got = load(&text).err().map(|e| (e.line, e.message));
+    let message = "the sounds passes can make a reading more than 16 times longer";
+    assert_eq!(got, Some((line_of(&text, "aaaaa"), message.to_string())));
 }

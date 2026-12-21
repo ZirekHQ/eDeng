@@ -5,6 +5,7 @@ use toml::Spanned;
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
 use crate::part::{is_single, parts};
+use crate::sound_pass::SoundPass;
 use crate::when::Around;
 use crate::{Part, Phoneme, Phonemizer};
 
@@ -57,13 +58,7 @@ impl Phonemizer {
         let clause_final = is_single(&spoken, self.format().camel_split);
         let sounds = self.sound_pass(pass);
         let parts = match (pass, sounds) {
-            (_, Some((order, sounds))) => self.by_part(&spoken, |piece| {
-                let read = self.pack_read(piece, clause_final, &Around::default());
-                let read = read
-                    .into_iter()
-                    .map(|part| self.sounds_run(part.phonemes, order));
-                read.map(|phonemes| sounds.run(&phonemes)).collect()
-            }),
+            (_, Some((order, sounds))) => self.sounds_parts(&spoken, clause_final, order, sounds),
             (0, None) => self.by_part(&spoken, |piece| self.letters_run(piece)),
             (1, None) => self.by_part(&spoken, |piece| self.stress_run(piece, clause_final)),
             (_, None) => Vec::new(),
@@ -101,6 +96,32 @@ impl Phonemizer {
         let parts = parts(spoken, self.format().camel_split).into_iter();
         let read = |pieces: Vec<&str>| pieces.into_iter().flat_map(&read).collect();
         parts.map(read).collect()
+    }
+
+    /// The reading of `spoken` after the sounds passes before position
+    /// `order`, then rewritten by `sounds`: whole if the pack lists the token,
+    /// else piece by piece. Each part of the reading stays apart, as in the
+    /// whole chain.
+    fn sounds_parts(
+        &self,
+        spoken: &str,
+        clause_final: bool,
+        order: usize,
+        sounds: &SoundPass,
+    ) -> Vec<Runs> {
+        let around = Around::default();
+        let listed = self.pack_listed_read(spoken, clause_final, &around);
+        let read = listed.unwrap_or_else(|| {
+            let pieces = parts(spoken, self.format().camel_split)
+                .into_iter()
+                .flatten();
+            let read = |piece| self.pack_read(piece, clause_final, &around);
+            pieces.flat_map(read).collect()
+        });
+        let read = read
+            .into_iter()
+            .map(|part| self.sounds_run(part.phonemes, order));
+        read.map(|phonemes| vec![sounds.run(&phonemes)]).collect()
     }
 
     fn letters_run(&self, piece: &str) -> Runs {

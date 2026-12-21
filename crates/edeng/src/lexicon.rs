@@ -495,13 +495,22 @@ impl Phonemizer {
         clause_final: bool,
         around: &Around<'_>,
     ) -> Option<Vec<Part>> {
+        let word = self.pack_listed_read(token, clause_final, around);
+        word.map(|parts| self.rewritten(parts))
+    }
+
+    /// [`Self::pack_listed`] before the sounds passes.
+    pub(crate) fn pack_listed_read(
+        &self,
+        token: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Part>> {
         if token.contains('-') || self.caller_lists_piece(token, around) {
             return None;
         }
         let word = self.pack_entry(token, clause_final, around);
-        let word =
-            word.or_else(|| self.by_stem(token, |stem| self.entry(stem, clause_final, around)));
-        word.map(|parts| self.rewritten(parts))
+        word.or_else(|| self.by_stem(token, |stem| self.entry(stem, clause_final, around)))
     }
 
     fn caller_lists_piece(&self, token: &str, around: &Around<'_>) -> bool {

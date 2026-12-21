@@ -150,7 +150,8 @@ impl Checker<'_, '_> {
     fn passes(&self, manifest: &Manifest) -> Result<(), LoadError> {
         self.pass_order(&manifest.passes)?;
         let mut passes = manifest.passes.iter();
-        passes.try_for_each(|pass| self.pass(manifest, pass))
+        passes.try_for_each(|pass| self.pass(manifest, pass))?;
+        self.sounds_growth(&manifest.passes)
     }
 
     fn pass(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
@@ -256,7 +257,17 @@ impl Checker<'_, '_> {
             let message = "empty example output in a rule that is not silent";
             return Err(self.source.reject(out, message));
         }
-        self.ipa(out)
+        self.example_output(out)
+    }
+
+    /// Checks each space-separated part of a rule example's output: a word
+    /// list reading or a camel-case word has several parts.
+    fn example_output(&self, out: &Spanned<String>) -> Result<(), LoadError> {
+        let text = out.get_ref();
+        text.split(' ').try_for_each(|part| {
+            let segmented = self.sounds.segment(part).map(drop);
+            segmented.map_err(|e| self.source.reject(out, format!("bad sounds `{text}`: {e}")))
+        })
     }
 
     fn context(&self, items: &[Spanned<Item>], anchor: &str) -> Result<(), LoadError> {

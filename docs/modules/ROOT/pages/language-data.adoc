@@ -34,7 +34,8 @@ examples = [["kart", "kat"]]
 * Contexts read the input of the pass. A sound that no rule matches is copied. The next `sounds` pass reads the output of the one before it.
 * The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. A written vowel without a matched vowel has no stress.
 * The passes run on each part of a reading, after stress, with `^` and `$` at the ends of the part. They rewrite readings from the letter rules, the pack word list, a listed stem with its ending, respellings, spelled letters and the sounds of `[numbers.sounds]`. Fixed symbols skip them. Phonemes that the caller wrote, in a lexicon entry or a note, are never rewritten. A caller respelling, or a caller stem with an ending, is rewritten.
-* A rule example is a word and the output of the pass for it. The pass reads the pack's reading of the word after the `sounds` passes before it.
+* A rule example is a word and the output of the pass for it. The pass reads the pack's reading of the word after the `sounds` passes before it: the whole word list entry when the pack lists the word, else each part of the word. A reading with several parts, such as a camel-case word or a word list entry with a space, gives an output with its parts joined by a space.
+* Together the `sounds` passes can make a reading at most 16 times longer. For each pass, take the rule that writes the most sounds per sound it matches, rounded up, and at least 1 because a sound that no rule matches is copied. The product over all passes must be 16 or less. A larger product is a load error at that rule's `sounds`.
 
 == Examples
 

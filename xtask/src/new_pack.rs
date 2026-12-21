@@ -31,7 +31,8 @@ impl fmt::Display for NewPackError {
 impl Error for NewPackError {}
 
 /// Creates `crates/edeng-<code>` for the one code in `args` and adds it to
-/// `Cargo.lock`. On an error, no new crate stays.
+/// `Cargo.lock`. When the copy or the lock fails, no new crate stays, or the
+/// error names the crate that could not be removed.
 pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
     let [code] = args else {
         return Err(USAGE.into());
@@ -49,9 +50,14 @@ fn add(
     lock: impl FnOnce() -> Result<(), Box<dyn Error>>,
 ) -> Result<(), Box<dyn Error>> {
     let pack = create(root, code)?;
-    lock().inspect_err(|_| {
-        let _ = fs::remove_dir_all(&pack);
-    })
+    lock().map_err(|error| undone(&pack, error.to_string()).into())
+}
+
+fn undone(target: &Path, error: String) -> String {
+    match fs::remove_dir_all(target) {
+        Ok(()) => error,
+        Err(cleanup) => format!("{error}\n{} stays: {cleanup}", target.display()),
+    }
 }
 
 fn create(root: &Path, code: &str) -> Result<PathBuf, NewPackError> {
@@ -62,10 +68,10 @@ fn create(root: &Path, code: &str) -> Result<PathBuf, NewPackError> {
         io::ErrorKind::AlreadyExists => NewPackError::Exists(target.clone()),
         _ => NewPackError::Copy(error),
     })?;
-    if let Err(error) = copy(&crates.join(TEMPLATE), &target, code) {
-        let _ = fs::remove_dir_all(&target);
-        return Err(NewPackError::Copy(error));
-    }
+    copy(&crates.join(TEMPLATE), &target, code).map_err(|error| {
+        let message = undone(&target, error.to_string());
+        NewPackError::Copy(io::Error::new(error.kind(), message))
+    })?;
     Ok(target)
 }
 
@@ -106,6 +112,7 @@ fn renamed(text: &str, code: &str) -> String {
     text.replace(TEMPLATE, &format!("edeng-{code}"))
         .replace("edeng_template", &format!("edeng_{code}"))
         .replace(PLACEHOLDER, code)
+        .replace("publish = false\n", "")
 }
 
 #[cfg(unix)]
@@ -172,6 +179,7 @@ mod tests {
         assert_eq!(pack, root.path().join("crates/edeng-tur"));
         let manifest = fs::read_to_string(pack.join("Cargo.toml"))?;
         assert!(manifest.contains("name = \"edeng-tur\""), "{manifest}");
+        assert!(!manifest.contains("publish"), "{manifest}");
         let tests = fs::read_to_string(pack.join("tests/pack.rs"))?;
         assert!(tests.contains("edeng_tur::pack()"), "{tests}");
         let data = fs::read_to_string(pack.join("pack/language.toml"))?;
@@ -231,6 +239,19 @@ mod tests {
         let result = add(root.path(), "tur", || Err("no lock".into()));
         assert!(result.is_err());
         assert!(!root.path().join("crates/edeng-tur").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_crate_that_cannot_be_removed_is_named() -> Result<(), Box<dyn Error>> {
+        let root = TempDir::new("new-pack-cleanup")?;
+        let missing = root.path().join("crates/edeng-tur");
+        let message = undone(&missing, "no lock".to_string());
+        assert!(message.starts_with("no lock\n"), "{message}");
+        assert!(
+            message.contains(&missing.display().to_string()),
+            "{message}"
+        );
         Ok(())
     }
 

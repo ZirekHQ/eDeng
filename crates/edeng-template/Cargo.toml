@@ -1,0 +1,21 @@
+[package]
+name = "edeng-template"
+description = "The `zxx` language pack for eDeng"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+include = ["/src/**", "/pack/**", "/LICENSE", "/NOTICE"]
+
+[dependencies]
+edeng = { workspace = true }
+
+[dev-dependencies]
+edeng-testkit = { path = "../edeng-testkit" }
+
+[lints]
+workspace = true

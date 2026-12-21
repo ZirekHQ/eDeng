@@ -218,6 +218,14 @@ name = "edeng-normalize"
 version = "0.1.0-alpha.1"
 
 [[package]]
+name = "edeng-template"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+ "edeng-testkit",
+]
+
+[[package]]
 name = "edeng-testkit"
 version = "0.1.0-alpha.1"
 dependencies = [

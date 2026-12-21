@@ -3,26 +3,8 @@ eDeng is licensed under the Mozilla Public License 2.0 (MPL-2.0, see LICENSE), e
 `crates/edeng-kmr/COPYING`). The files are not marked "Incompatible With Secondary Licenses", so
 MPL-2.0 code can be combined with code under the GNU GPL, LGPL and AGPL.
 
-`edeng-kmr` stays under GPL-3.0-or-later because its Kurmanji data was written from the recorded
-output of a port of eSpeak NG's Kurmanji rules, and its test tables come from `dengjen`'s
-`kurmanji-phonemizer` crate. A program that includes `edeng-kmr` is distributed under
-GPL-3.0-or-later.
-
-eDeng starts from the work of these projects. Their copyright notices stay with any code or data
-that eDeng copies or converts from them.
-
-- eSpeak NG (https://github.com/espeak-ng/espeak-ng), GPL-3.0-or-later.
-  Copyright the eSpeak NG authors, and Jonathan Duddington for the original eSpeak.
-  Language rules, dictionaries and phoneme data that eDeng converts come from this project. Such
-  material is only in `crates/edeng-kmr/`.
-- espeak-ng-rs (https://github.com/eugenehp/espeak-ng-rs), Rust port of eSpeak NG.
-  Copyright Eugene Hauptmann. The ZirekHQ/espeak-ng-oxide repository derives from it. This
-  repository holds none of the Git history of `espeak-ng-rs` or `espeak-ng-oxide`. Any code or
-  data converted from these projects keeps its notice. `espeak-ng-rs` declares GPL-3.0-or-later
-  in its `Cargo.toml` and README. It has no separate licence file.
-- dengjen (https://github.com/ZirekHQ/dengjen), GPL-3.0-or-later.
-  The parity, golden and divergence tables in `crates/edeng-kmr/tests/` come from its
-  `kurmanji-phonemizer` crate or record what that crate says.
+Material derived from eSpeak NG is only in `crates/edeng-kmr/`. The credits for it, and for the
+other projects that crate takes material from, are in `crates/edeng-kmr/NOTICE`.
 
 The sound set, the symbol table and the word lists in `crates/edeng-eng/`, and the word list in
 `crates/edeng-eng-words/`, come from CMUdict

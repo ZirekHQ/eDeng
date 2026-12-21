@@ -1,0 +1,104 @@
+name: "Language: numbers, dates and times"
+description: Write out how numbers, dates, times and money are read aloud in your language.
+title: "[Language] Numbers: "
+labels: ["volunteer", "area/language-data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the guide first: [Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc).
+        Write each item in words, the way you would say it. A maintainer replies within 7 days.
+
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Turkish
+    validations:
+      required: true
+
+  - type: input
+    id: region
+    attributes:
+      label: Region or dialect you speak
+      placeholder: Istanbul
+    validations:
+      required: true
+
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Numbers
+      value: |
+        | Written | Said |
+        |---|---|
+        | 0 |  |
+        | 1 to 10, one per row |  |
+        | 11 |  |
+        | 21 |  |
+        | 100 |  |
+        | 101 |  |
+        | 1,234 |  |
+        | 1,000,000 |  |
+        | -5 |  |
+        | 3.75 |  |
+        | 1st, 2nd, 3rd |  |
+    validations:
+      required: true
+
+  - type: textarea
+    id: dates
+    attributes:
+      label: Dates, times and money
+      description: Use the way dates and money are written in your region.
+      value: |
+        | Written | Said |
+        |---|---|
+        | 21/03/2026 |  |
+        | 3:45 |  |
+        | 15:00 |  |
+        | 12.50 (in your currency) |  |
+    validations:
+      required: true
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Write "my own speech", or name each book or website you used, with its licence if you know it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: tools
+    attributes:
+      label: Tools
+      description: If an AI tool or other software produced any part of your answer, name it and say which part.
+
+  - type: dropdown
+    id: credit
+    attributes:
+      label: Credit
+      description: How the pack's NOTICE file and the release notes name you.
+      options:
+        - By my GitHub name
+        - By a pseudonym I give below
+        - Not at all
+    validations:
+      required: true
+
+  - type: input
+    id: pseudonym
+    attributes:
+      label: Pseudonym
+      description: Only if you chose a pseudonym above.
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Terms
+      options:
+        - label: I release my answers under CC0 1.0 (public domain).
+          required: true
+        - label: I did not copy from eSpeak NG, a dictionary's pronunciations, Wiktionary, Wikipedia or other speech software.
+          required: true

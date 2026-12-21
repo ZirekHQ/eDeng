@@ -2,6 +2,10 @@
 
 eDeng turns text into phonemes for speech engines. Language rules live in plain TOML files that native speakers can read and edit. Each rule carries example words that run as tests.
 
+== Why eDeng
+
+eDeng replaces eSpeak NG's text-to-phoneme job. Its engine and packs hold nothing derived from eSpeak, and their MPL-2.0 licence lets apps ship in app stores, which eSpeak NG's GPL does not. The one exception is the current Kurmanji pack `edeng-kmr` (see <<_licence>>). Language behavior lives in data files that speakers can edit, not in C code. Every rule carries examples that run as tests, and each language is to publish an accuracy score. The https://github.com/ZirekHQ/eDeng/blob/main/docs/design.md#a-new-library-not-espeak-ng[design note] gives the alternatives and why they were not taken.
+
 == Status
 
 Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals.

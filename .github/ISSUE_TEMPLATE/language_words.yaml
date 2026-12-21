@@ -1,0 +1,80 @@
+name: "Language: hard words"
+description: List words that are not said the way they are spelled, such as loanwords, names and abbreviations.
+title: "[Language] Hard words: "
+labels: ["volunteer", "area/language-data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the guide first: [Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc).
+        Up to 20 words per issue. A maintainer replies within 7 days.
+
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Turkish
+    validations:
+      required: true
+
+  - type: input
+    id: region
+    attributes:
+      label: Region or dialect you speak
+      placeholder: Istanbul
+    validations:
+      required: true
+
+  - type: textarea
+    id: words
+    attributes:
+      label: Words
+      description: Spell "How it is said" the way a reader of your language would sound it out.
+      value: |
+        | Word | How it is said | Why it is hard |
+        |---|---|---|
+        |  |  |  |
+    validations:
+      required: true
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Write "my own speech", or name each book or website you used, with its licence if you know it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: tools
+    attributes:
+      label: Tools
+      description: If an AI tool or other software produced any part of your answer, name it and say which part.
+
+  - type: dropdown
+    id: credit
+    attributes:
+      label: Credit
+      description: How the pack's NOTICE file and the release notes name you.
+      options:
+        - By my GitHub name
+        - By a pseudonym I give below
+        - Not at all
+    validations:
+      required: true
+
+  - type: input
+    id: pseudonym
+    attributes:
+      label: Pseudonym
+      description: Only if you chose a pseudonym above.
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Terms
+      options:
+        - label: I release my answers under CC0 1.0 (public domain).
+          required: true
+        - label: I did not copy from eSpeak NG, a dictionary's pronunciations, Wiktionary, Wikipedia or other speech software.
+          required: true

@@ -1,0 +1,10 @@
+schema = 1
+min_engine = "0.1.0"
+language = "xyz"
+inventory_version = 1
+licence = "MPL-2.0"
+source = "REPLACE: name the public sources"
+
+[inventory]
+vowels = ["a"]
+consonants = ["b"]

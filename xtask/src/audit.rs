@@ -1,12 +1,16 @@
 use std::collections::BTreeSet;
 use std::error::Error;
+use std::ffi::OsStr;
 use std::fs::{self, DirEntry};
 use std::io;
 use std::path::Path;
 
 use edeng::{Pack, Phonemizer};
 
+use crate::new_pack::TEMPLATE;
 use crate::schema::{packs, MANIFEST};
+
+const REPLACE: &str = "REPLACE:";
 
 /// Fails with one line for each finding in any pack.
 pub fn audit_packs() -> Result<(), Box<dyn Error>> {
@@ -42,11 +46,29 @@ fn findings(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     let mut present = BTreeSet::new();
     add_files(pack, "", &mut present)?;
     present.remove(MANIFEST);
-    let findings = differences(&listed, &present);
+    let mut findings = differences(&listed, &present);
+    findings.extend(placeholders(pack)?);
     if findings.is_empty() {
         load(pack, &text, &present)?;
     }
     Ok(findings)
+}
+
+/// Lists each file of a pack other than the template that still holds a
+/// `REPLACE:` text of the template.
+fn placeholders(pack: &Path) -> io::Result<Vec<String>> {
+    let is_template = pack.parent().and_then(Path::file_name) == Some(OsStr::new(TEMPLATE));
+    let mut found = Vec::new();
+    for name in [MANIFEST, "../NOTICE"].iter().filter(|_| !is_template) {
+        match fs::read_to_string(pack.join(name)) {
+            Ok(text) if text.contains(REPLACE) => {
+                found.push(format!("{name}: still holds `{REPLACE}`"));
+            }
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(found)
 }
 
 /// Fails when the manifest and its data files do not load as one pack.
@@ -134,6 +156,23 @@ mod tests {
     #[test]
     fn audit_reaches_into_subdirectories() {
         assert_eq!(fixture("nested"), ["sub/extra.tsv: not listed in [[data]]"]);
+    }
+
+    #[test]
+    fn audit_reports_a_replace_text_outside_the_template() {
+        assert_eq!(
+            fixture("placeholder/crates/edeng-xyz/pack"),
+            [
+                "language.toml: still holds `REPLACE:`",
+                "../NOTICE: still holds `REPLACE:`"
+            ]
+        );
+    }
+
+    #[test]
+    fn audit_accepts_a_replace_text_in_the_template() {
+        let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/edeng-template/pack");
+        assert_eq!(audit(template), Vec::<String>::new());
     }
 
     #[test]

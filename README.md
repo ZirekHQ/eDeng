@@ -4,6 +4,10 @@
 
 eDeng turns text into phonemes for speech engines. Language rules live in plain TOML files that native speakers can read and edit. Each rule carries example words that run as tests.
 
+## Why eDeng
+
+eDeng replaces eSpeak NG's text-to-phoneme job. Its engine and packs hold nothing derived from eSpeak, and their MPL-2.0 licence lets apps ship in app stores, which eSpeak NG's GPL does not. The one exception is the current Kurmanji pack `edeng-kmr` (see [Licence](#licence)). Language behavior lives in data files that speakers can edit, not in C code. Every rule carries examples that run as tests, and each language is to publish an accuracy score. The [design note](https://github.com/ZirekHQ/eDeng/blob/main/docs/design.md#a-new-library-not-espeak-ng) gives the alternatives and why they were not taken.
+
 ## Status
 
 Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals. Callers can put notes on spans of the text, such as exact phonemes or a respelling (a note that cannot be applied is listed in `ignored_notes`), and can add their own word list. A language pack can ship a large word list in compiled form. The American English pack reads numbers, dates, times, money and units. The word list format is in [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#word-lists).
@@ -24,7 +28,7 @@ Releases are pre-releases, and `cargo add` skips them unless you name the versio
 
 ## Development
 
-The workspace holds the library crates under `crates/`. `cargo xtask check` runs every gate. `cargo xtask trace kmr <word>` shows which pass rules read a word. `cargo xtask compare-espeak <corpus.txt>` lists the lines that an installed `espeak-ng` reads differently. `cargo xtask compare-file <corpus.txt> <expected.txt>` lists the lines that are not read as a file of expected output says. See [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md), which also covers [working with AI tools](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#working-with-ai-tools-optional).
+The workspace holds the library crates under `crates/`. `cargo xtask check` runs every gate. `cargo xtask new-pack <code>` starts a [new language pack](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/new-language.adoc). `cargo xtask trace kmr <word>` shows which pass rules read a word. `cargo xtask compare-espeak <corpus.txt>` lists the lines that an installed `espeak-ng` reads differently. `cargo xtask compare-file <corpus.txt> <expected.txt>` lists the lines that are not read as a file of expected output says. Native speakers can help without code: see [Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc). See [`.github/CONTRIBUTING.md`](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md), which also covers [working with AI tools](https://github.com/ZirekHQ/eDeng/blob/main/.github/CONTRIBUTING.md#working-with-ai-tools-optional).
 ## Plan
 
 - First users: `dengjen` and `dengjen-nvda`.

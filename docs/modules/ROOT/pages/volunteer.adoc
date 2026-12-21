@@ -1,0 +1,133 @@
+= Help with your language
+
+eDeng turns written text into speech sounds for free screen readers and voices. For each language it needs rules: how letters are said, where stress falls, how numbers are read, and which words break the rules. Native speakers know these things, so most of this work needs speakers, not programmers.
+
+You need no coding and no phonetics. You answer in English, about your own language. Each task is a form on GitHub.
+
+== Data terms
+
+Read these before you start.
+
+* You release your answers under https://creativecommons.org/publicdomain/zero/1.0/[CC0 1.0]. That puts them in the public domain, so any project can use them, and eDeng can ship them in apps. A release under CC0 cannot be taken back.
+* Answer from your own speech, or from sources you name. We check the licence of every source before we use it.
+* Do not copy from eSpeak NG or its ports, from the pronunciations in a dictionary, Wiktionary or Wikipedia, or from other speech software. Their licences do not allow it.
+* If an AI tool or other software produced any part of your answer, say so in the form and name it.
+
+Each form asks you to release your answers under CC0. Forms that ask for pronunciations also ask you to confirm that you did not copy them.
+
+== Sign up
+
+. Create a free account at https://github.com/signup[github.com]. GitHub records who wrote each answer and your agreement to the terms.
+. Open a sign-up post in https://github.com/ZirekHQ/ZirekHQ.github.io/discussions/new?category=language-volunteers[Language volunteers]. The form asks for your language, your region and the tasks you want.
+. A maintainer replies within 7 days. When your language has questions ready, we mention you by name.
+
+You can also start a task right away, without waiting.
+
+== Tasks
+
+Pick any task. Start each one from the https://github.com/ZirekHQ/eDeng/issues/new/choose[new issue page] of eDeng.
+
+[cols="2,4,1"]
+|===
+|Task |What you write |Time
+
+|Spelling
+|How each letter or letter group is said, with example words and exceptions, and where stress falls.
+|1 to 3 hours
+
+|Sources
+|Grammars, word lists and recordings for your language, with their licences if you know them.
+|30 minutes
+
+|Sounds
+|The vowels and consonants of your language, described in words or as phonetic symbols.
+|1 hour
+
+|Numbers
+|How numbers, dates, times and money are read aloud.
+|1 hour
+
+|Hard words
+|Up to 20 words that are not said the way they are spelled, such as loanwords, names and abbreviations.
+|30 minutes
+
+|Word questions
+|Answers to choices about your own speech, in an issue for your language such as https://github.com/ZirekHQ/eDeng/issues/155[eDeng#155]. They appear once the rules of your language are drafted.
+|10 minutes per 20 words
+|===
+
+The times are rough guides. You can stop part way and send what you have.
+
+== Examples
+
+These rows show the kind of answer each form asks for. They use Kurmanji.
+
+.Spelling
+[cols="1,3,2,2"]
+|===
+|Letter or group |How it is said |Example words |Exceptions
+
+|`c`
+|Like the j in English "jam".
+|cîran, cil
+|None known
+
+|`ç`
+|Like the ch in English "chair".
+|çav, çar
+|None known
+
+|`ş`
+|Like the sh in English "ship".
+|şîr, şêr
+|None known
+
+|`x`
+|Like the ch in Scottish "loch".
+|xanî, xew
+|None known
+|===
+
+.Sounds
+[cols="2,1,2"]
+|===
+|Sound |Written as |Example words
+
+|Long e, as in "café"
+|`ê`
+|şêr
+
+|Long u, as in "moon"
+|`û`
+|dûr
+
+|The ch of "chair"
+|`ç`
+|çav
+|===
+
+.Numbers
+[cols="1,3"]
+|===
+|Written |Said
+
+|4
+|çar
+
+|21
+|bîst û yek
+
+|1,234
+|hezar û du sed û sî û çar
+|===
+
+== What happens next
+
+. A maintainer replies within 7 days and labels your issue `volunteer`.
+. Your rows become rules and word lists in the language's pack. Your example words become tests that run on every change.
+. Questions about your answers come as comments on your issue.
+. You are credited as you chose in the form: by name or pseudonym in the pack's `NOTICE` file and in the release notes, or not at all. Word lists also record who reviewed each word.
+
+A language reaches users when a voice is trained on its sounds. Your answers are part of that work, and they are ready when the voice is.
+
+All ZirekHQ spaces follow the https://github.com/ZirekHQ/.github/blob/main/CODE_OF_CONDUCT.md[code of conduct].

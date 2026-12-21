@@ -8,16 +8,16 @@ eDeng is a pure-Rust text-to-phonemes library for speech engines. The first user
 
 Priorities, in order:
 
-1. Be better than eSpeak and close its shortcomings.
-2. Be easy to contribute to and easy to maintain.
-3. Stay open to new features, with a strong testing pyramid.
-4. Replace eSpeak (secondary).
+1. Replace eSpeak NG: do its text-to-phoneme job with nothing derived from eSpeak, free to ship in App Store apps, so that `dengjen` holds no phoneme code.
+2. Be better than eSpeak and close its shortcomings.
+3. Be easy to contribute to and easy to maintain.
+4. Stay open to new features, with a strong testing pyramid.
 
 Large work is acceptable when it lowers later maintenance.
 
 ### Non-goals
 
-- Audio synthesis. A formant synthesizer is a planned second project (section 14).
+- Audio synthesis, including a formant synthesizer (#91). Alternative, a formant synthesizer after 0.1: not taken, because eSpeak's cannot be reused, so it would start from zero, and the clean packs and retrained neural voices are what end the use of eSpeak.
 - Byte-exact compatibility with C eSpeak NG, or a `speak_lib.h` interface.
 - eSpeak's sound sets for English, Spanish and Arabic.
 - An importer for eSpeak data.
@@ -39,7 +39,15 @@ Large work is acceptable when it lowers later maintenance.
 | Arabic text without vowel marks | Vowel model (section 7) |
 | Partial SSML | Text notes and an SSML package |
 | Uneven language quality | Published accuracy score per language |
-| Audio quality | Outside eDeng: neural voices, later the synthesizer |
+| Audio quality | Outside eDeng: neural voices |
+
+### A new library, not eSpeak NG
+
+eDeng is a new library, written without eSpeak code or data (#157). The one exception is the current Kurmanji pack `edeng-kmr`, whose data comes from the recorded output of a port of eSpeak NG's Kurmanji rules, until the clean pack replaces it.
+
+- Alternative, improve eSpeak NG upstream: not taken, because it stays GPL-3.0, which App Store terms do not allow, and its language behavior lives in C code, so most shortcomings above need a rewrite anyway.
+- Alternative, build on a Rust port such as `espeak-ng-oxide` or `espeak-ng-rs`: not taken, because a port is derived from eSpeak, keeps its licence and design, and the provenance rules forbid reading it.
+- Alternative, keep eSpeak NG with an App Store permission: not taken, for the reasons in section 12.
 
 ## 2. Constraints
 
@@ -68,6 +76,9 @@ One repository, one package per part.
 - A language ships as a **language pack**: TOML data and compiled lists. A pack holds no program code, so an app can download it.
 - A language package such as `edeng-kmr` is a thin Rust crate. It depends on `edeng`, wraps one pack and exports a constructor.
 - A pack states `schema` and `min_engine`. An older engine rejects a newer pack with a clear error.
+- `cargo xtask new-pack <code>` starts a pack by copying `edeng-template`, a real crate that every check builds and tests, so it cannot go stale. The code is three lowercase letters (ISO 639-3).
+  - Alternative: template files under `xtask/templates/`. Rejected: nothing compiles them without a slow test that builds a generated pack.
+  - Alternative: write the files from Rust strings. Rejected: they are harder to read and edit.
 
 ## 4. Processing
 
@@ -185,12 +196,16 @@ This is a sketch. All public data types are `#[non_exhaustive]`. A `Pack` holds 
 
 ### `dengjen` behavior to keep for Kurmanji
 
-The `kurmanji-phonemizer` tests define it. Port the golden files and the inline tests for sentences, tokens, numbers and dates. Run a comparison over a local corpus. Points that are easy to lose:
+The `kurmanji-phonemizer` tests define it. Port the golden files and the inline tests for sentences, tokens, numbers and dates. Run a comparison over a local corpus.
 
-- Each input line is a paragraph. An empty clause adds no text, but its break can still end the sentence.
-- Clause-final stress applies only to a word with a single part.
-- A colon prints `.` without ending the sentence. An ellipsis joins without a space.
-- A skipped Arabic-script word still counts as the last word of a clause.
+Points that are easy to lose are listed below. No issue describes them. Each point names what shows it in `crates/edeng-kmr/tests/`. The `kurmanji-phonemizer` tests show the paragraph, colon and ellipsis behavior. They do not show the other three points, which rest on the output of that crate run as a black box.
+
+- Each input line is a paragraph (`each_line_is_its_own_paragraph` in `sentences.rs`).
+- An empty clause adds no text, but its break can still end the sentence (rows `Erê.! Na` and `Erê?.. Na` of `parity_sentences.tsv`).
+- Clause-final stress applies only to a word with a single part (`a_hyphen_or_camel_word_is_never_clause_final` in `stress.rs`).
+- A colon prints `.` without ending the sentence (`colon_continues_the_sentence_with_a_full_stop_suffix` in `sentences.rs`).
+- An ellipsis joins without a space (`an_ellipsis_joins_the_clauses_without_a_suffix` in `sentences.rs`).
+- A skipped Arabic-script word still counts as the last word of a clause (`unread_text_ends_a_clause_only_behind_a_break` in `stress.rs`).
 
 ## 9. Sound sets and voices
 
@@ -318,6 +333,8 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - eSpeak-derived data stays in a GPL-3.0-or-later pack. Today's Kurmanji data is eSpeak-derived, so `edeng-kmr` keeps that licence until the clean Kurmanji pack (#78) replaces its data and tests.
 - Data in MPL-2.0 packs is CC0, public domain, MIT, BSD or Apache-2.0. Other GPL-compatible data goes only into GPL-only packs.
 - Every word list and model records its source.
+- The root `NOTICE`, which the MPL-2.0 crates ship, says where eSpeak-derived material is. The credits for eSpeak NG, `espeak-ng-rs` and `dengjen` are in `crates/edeng-kmr/NOTICE`.
+  - Alternative, the credits in the root `NOTICE`: not taken, because every MPL-2.0 crate would credit projects it holds nothing from.
 - Alternative, GPL-3.0-or-later with an additional permission (GPL section 7) for App Store distribution: not taken, because other developers' apps would need the same permission, its wording needs a lawyer (#53), and it cannot cover eSpeak-derived material.
 - Alternative, dual MPL-2.0 and GPL-3.0-or-later: not taken, because MPL-2.0 without Exhibit B already allows combining with GPL code, so a second licence adds terms without adding a use.
 - Alternative, MIT or Apache-2.0: not taken, because changes to eDeng's own files would not have to be shared.
@@ -349,10 +366,11 @@ User documentation is an Antora component in `docs/`, built by the ZirekHQ docs 
 
 eDeng holds the main copy of the Kurmanji rules.
 
-- A script exports the Kurmanji rules to eSpeak NG for each new `inventory_version`.
-- Corrected words for other languages are converted to eSpeak symbols and sent too.
-- eSpeak's format cannot hold every eDeng feature. The export sends what fits.
-- Exported material goes under plain GPL.
+eDeng sends nothing to eSpeak NG: no rules and no corrected words. Nobody does this work for the project.
+
+Whoever maintains an export has to read eSpeak's files, and the clean Kurmanji pack (#78) is written by people and tools kept apart from them.
+
+- Alternative, an export held as a separate role that never works on the clean pack: not taken, because the separation would depend on a second person, and a path that does not exist cannot be crossed.
 
 ## 14. Order of work
 
@@ -367,7 +385,7 @@ eDeng holds the main copy of the Kurmanji rules.
 | 7 | Spanish |
 | 8 | Arabic and the vowel model |
 
-The English voice is trained after 0.1. The formant synthesizer is a separate project after 0.1.
+The English voice is trained after 0.1.
 
 ## 15. Risks
 

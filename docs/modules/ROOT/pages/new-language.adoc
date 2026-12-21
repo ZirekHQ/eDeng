@@ -1,0 +1,64 @@
+= Add a language pack
+
+A language pack is a small crate that holds the data of one language. Read xref:language-data.adoc[Language data] for the file format.
+
+== Provenance
+
+These rules apply to every file of a pack. Read them before you collect data.
+
+* Use no material from eSpeak NG, `espeak-ng-rs` or `espeak-ng-oxide`: no code, data files, rules or recorded output.
+* Name the real source and licence of every data file.
+* Put held-out sentences and words under CC0.
+* If an AI tool produced any part of the pack, say so in the pull request.
+
+== Create the pack
+
+Run this command with the ISO 639-3 code of the language, three lowercase letters:
+
+    cargo xtask new-pack tur
+
+It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it while `pack/language.toml` or `NOTICE` still holds a `REPLACE:` text. The check cannot tell whether the new texts name real sources, or whether the rules and tests are still the template's, so finish every step under <<_fill_the_pack>>.
+
+== Crate layout
+
+[cols="1,2"]
+|===
+|File |Content
+
+|`pack/language.toml` |The sound set and the rules.
+|`src/lib.rs` |Embeds the pack files and exports the constructor.
+|`tests/pack.rs` |Runs the examples, the golden words and the held-out list.
+|`tests/golden_words.tsv` |Words with the sounds that the pack must give.
+|`tests/held_out.tsv` |Words that measure accuracy.
+|`NOTICE` |The sources and licences of the pack.
+|===
+
+== Fill the pack
+
+. Replace each text that starts with `REPLACE:`, in `language.toml` and in `NOTICE`.
+. Write the sound set in `[inventory]`, in IPA. A language moves to eDeng only with voices trained on its sound set.
+. Write the letters of the language in `[fold]`.
+. Replace the placeholder rule with letter rules. Each rule needs examples. Add a `stress` pass if the language needs one.
+. To correct words that the rules read wrong, add `pack/words.tsv`. List it as a `[[data]]` entry with `file`, `licence` and `source`, and add it to `FILES` in `src/lib.rs`.
+. To read numbers, add `[numbers.format]` and `[numbers.sounds]`, which gives the IPA of the cardinals. To turn numbers, dates and times into words, `[numbers.words]` also needs `minus`, `vowels` and `date_linking`, with `[numbers.calendar]`, `[numbers.clock]` and `[numbers.ordinal]`. The Kurmanji pack shows these sections.
+. Replace the template's row `a` → `a` in `tests/golden_words.tsv` with golden words of the language.
+. Add held-out words to `tests/held_out.tsv`, with the columns `word`, `sounds`, `reviewer` and `date`, and optionally `source`. Do not write rules from these words. A word counts as reviewed when it has a reviewer.
+. Add a line for the crate to the `msrv` job in `.github/workflows/ci.yml`. A test fails until you do.
+. Add `-p edeng-<code>` to the `cargo-tree-args` of the `org-policy` job in `.github/workflows/org-policy.yaml`, so the licences of its dependencies are checked.
+. Name the crate in the layout line of `AGENTS.md`, in the crate list of `.github/CONTRIBUTING.md`, in `docs/modules/ROOT/pages/architecture.adoc` and under `[Unreleased]` in `CHANGELOG.md`.
+. Run `cargo xtask check`. It fails while `language.toml` or `NOTICE` still holds a `REPLACE:` text.
+
+== Ask native speakers
+
+When the rules cannot settle how a word is said, ask native speakers. https://github.com/ZirekHQ/eDeng/issues/155[eDeng#155] shows the pattern. xref:volunteer.adoc[Help with your language] is the guide that volunteers read, and the tasks there can start before the pack does.
+
+. List the words in doubt.
+. Open an issue titled `[Task] Volunteers: tell us how you say <language> words`, with the labels `help wanted` and `area/language-data`.
+. Ask each question as a choice about the speaker's own speech. For example: does the "a" in "dance" sound like "father" or like "cat"?
+. Post the words in batches of 20.
+. Link the xref:volunteer.adoc#_data_terms[data terms], and ask each volunteer to agree to them in their first answer.
+. Mention the volunteers for the language who signed up in https://github.com/ZirekHQ/ZirekHQ.github.io/discussions/categories/language-volunteers[Language volunteers].
+. Accept a word when two or three answers agree. Leave it open when they disagree.
+. Put the accepted words in `pack/words.tsv`. In its `[[data]]` entry, set `licence = "CC0-1.0"` and name the issue in `source`.
+
+`cargo xtask trace` and `cargo xtask accuracy` read Kurmanji only. To see the accuracy of your pack on its held-out list, run `cargo test -p edeng-<code> -- --nocapture`.

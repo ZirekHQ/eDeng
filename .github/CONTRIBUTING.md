@@ -52,6 +52,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
 - `crates/edeng-eng-tagger`: the American English homograph tagger.
+- `crates/edeng-template`: the placeholder pack that `cargo xtask new-pack <code>` copies. See [Add a language pack](../docs/modules/ROOT/pages/new-language.adoc).
 - `xtask`: repository tasks.
 
 ## English word list
@@ -336,6 +337,34 @@ informs only and never fails the workflow.
 lines that differ from the same line of the expected file. Write the sentences of one line with
 ` | ` between them. Punctuation is compared.
 
+## Language volunteers
+
+Native speakers follow the guide
+[Help with your language](https://github.com/ZirekHQ/eDeng/blob/main/docs/modules/ROOT/pages/volunteer.adoc).
+They sign up in the
+[Language volunteers](https://github.com/ZirekHQ/ZirekHQ.github.io/discussions/categories/language-volunteers)
+discussion category and send work through the `Language:` issue forms. The forms add the labels
+`volunteer` and `area/language-data`.
+
+When a volunteer issue arrives:
+
+1. Reply within 7 days. The guide promises it.
+2. Check that every terms box on the form is ticked. Without them, the answers cannot be used.
+3. Check each named source and its licence. Data in MPL-2.0 packs must be CC0, public domain, MIT,
+   BSD or Apache-2.0.
+4. Ask questions as comments on the issue. Turn the answers into rules with examples,
+   `pack/words.tsv` rows or number sections, and name the issue in the `source` of each entry.
+5. Credit the volunteer as the form says: in the pack's `NOTICE`, in the `reviewer` column of the
+   rows they reviewed, and in the release notes. A volunteer who chose "Not at all" is credited
+   only by the issue number.
+6. Close the issue with the commit that uses it.
+
+`.github/ISSUE_TEMPLATE/` also holds copies of the org's `bug_report.yaml`, `feature_request.yaml`
+and `config.yml`, because a repository's own forms hide the org's. The `Issue forms` workflow fails
+when a copy differs from `ZirekHQ/.github`. Change the org's file first, then copy it. The workflow
+runs weekly and on pull requests that change these files, so an edit to the org's file makes it fail
+there too: copy the changed file in a separate pull request.
+
 ## Keep docs up to date
 
 Update docs in the same PR as the code: `README.md`, `CHANGELOG.md`, `AGENTS.md`, the pages under
@@ -447,6 +476,7 @@ Signed commits are marked Verified on GitHub. See
 ## Licence and attribution
 
 Keep the copyright notices in `NOTICE` and in source headers when you copy or convert code or data.
+Credits for material in `edeng-kmr` go into `crates/edeng-kmr/NOTICE`.
 
 To write engine code, do not read any eSpeak source, including the ports `espeak-ng-rs` and
 `espeak-ng-oxide`. Do not read `dengjen`'s `kurmanji-phonemizer/src/`. The one exception is its

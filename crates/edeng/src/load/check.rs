@@ -2,6 +2,7 @@
 
 mod cost;
 mod english;
+mod sounds;
 mod spelling;
 mod stress;
 mod suffix;
@@ -23,6 +24,7 @@ struct Checker<'a, 's> {
     source: &'a Source<'s>,
     sounds: &'a Sounds<'a>,
     classes: Option<&'a BTreeMap<String, List>>,
+    sound_classes: Option<&'a BTreeMap<String, List>>,
     context_boundary: bool,
 }
 
@@ -36,6 +38,7 @@ pub(super) fn sections(
         source,
         sounds,
         classes: manifest.classes.as_ref(),
+        sound_classes: manifest.sound_classes.as_ref(),
         context_boundary: boundary.is_some_and(|b| b.context.is_some()),
     }
     .manifest(manifest)
@@ -44,6 +47,7 @@ pub(super) fn sections(
 impl Checker<'_, '_> {
     fn manifest(&self, manifest: &Manifest) -> Result<(), LoadError> {
         self.letters(manifest)?;
+        self.sound_class_members()?;
         self.boundaries(manifest)?;
         self.passes(manifest)?;
         self.endings(manifest)?;
@@ -159,21 +163,22 @@ impl Checker<'_, '_> {
                 self.rules(&pass.rules)
             }
             PassKind::Stress => self.stress(manifest, pass),
+            PassKind::Sounds => {
+                self.letters_keys(pass)?;
+                self.sound_rules(&pass.kind, &pass.rules)
+            }
         }
     }
 
-    /// One letters pass, then at most one stress pass.
+    /// One letters pass, then at most one stress pass, then any sounds passes.
     fn pass_order(&self, passes: &[Pass]) -> Result<(), LoadError> {
-        let wanted = [PassKind::Letters, PassKind::Stress];
-        let misplaced = passes
-            .iter()
-            .enumerate()
-            .find(|(at, pass)| wanted.get(*at) != Some(pass.kind.get_ref()));
-        let Some((at, pass)) = misplaced else {
-            return Ok(());
-        };
-        let message = order_fault(at, pass.kind.get_ref());
-        Err(self.source.reject(&pass.kind, message))
+        let kinds = passes.iter().map(|pass| pass.kind.get_ref());
+        let previous = std::iter::once(None).chain(kinds.map(Some));
+        let mut faults = passes.iter().zip(previous).filter_map(|(pass, previous)| {
+            let fault = order_fault(previous, pass.kind.get_ref())?;
+            Some(self.source.reject(&pass.kind, fault))
+        });
+        faults.next().map_or(Ok(()), Err)
     }
 
     fn rules(&self, rules: &[Spanned<Rule>]) -> Result<(), LoadError> {
@@ -255,32 +260,50 @@ impl Checker<'_, '_> {
     }
 
     fn context(&self, items: &[Spanned<Item>], anchor: &str) -> Result<(), LoadError> {
-        if let Some(extra) = items.get(Self::CONTEXT_ITEMS) {
-            let limit = Self::CONTEXT_ITEMS;
-            let message = format!("more than {limit} context items on one side");
-            return Err(self.source.reject(extra, message));
-        }
-        items.iter().try_for_each(|item| self.item(item, anchor))
+        self.items(items, |text, at| self.context_text(text, at, anchor))
     }
 
-    fn item(&self, item: &Spanned<Item>, anchor: &str) -> Result<(), LoadError> {
+    fn items(
+        &self,
+        items: &[Spanned<Item>],
+        text: impl Fn(&str, usize) -> Result<(), LoadError>,
+    ) -> Result<(), LoadError> {
+        self.context_size(items)?;
+        items.iter().try_for_each(|item| self.item(item, &text))
+    }
+
+    fn context_size(&self, items: &[Spanned<Item>]) -> Result<(), LoadError> {
+        items.get(Self::CONTEXT_ITEMS).map_or(Ok(()), |extra| {
+            let limit = Self::CONTEXT_ITEMS;
+            let message = format!("more than {limit} context items on one side");
+            Err(self.source.reject(extra, message))
+        })
+    }
+
+    fn item(
+        &self,
+        item: &Spanned<Item>,
+        text: &impl Fn(&str, usize) -> Result<(), LoadError>,
+    ) -> Result<(), LoadError> {
         match item.get_ref() {
-            Item::One(text) => self.context_text(text, item.span().start, anchor),
+            Item::One(one) => text(one, item.span().start),
             Item::Any(any) if any.is_empty() => {
                 Err(self.source.reject(item, "no alternatives in the list"))
             }
-            Item::Any(any) => self.alternatives(any, anchor),
+            Item::Any(any) => {
+                self.alternatives_size(any)?;
+                any.iter()
+                    .try_for_each(|one| text(one.get_ref(), one.span().start))
+            }
         }
     }
 
-    fn alternatives(&self, any: &[Spanned<String>], anchor: &str) -> Result<(), LoadError> {
-        if let Some(extra) = any.get(Self::ALTERNATIVES) {
+    fn alternatives_size(&self, any: &[Spanned<String>]) -> Result<(), LoadError> {
+        any.get(Self::ALTERNATIVES).map_or(Ok(()), |extra| {
             let limit = Self::ALTERNATIVES;
             let message = format!("more than {limit} alternatives in one item");
-            return Err(self.source.reject(extra, message));
-        }
-        any.iter()
-            .try_for_each(|text| self.context_text(text.get_ref(), text.span().start, anchor))
+            Err(self.source.reject(extra, message))
+        })
     }
 
     fn context_text(&self, text: &str, at: usize, anchor: &str) -> Result<(), LoadError> {
@@ -383,12 +406,19 @@ impl Checker<'_, '_> {
     }
 }
 
-/// Why the pass at index `at` is out of place.
-fn order_fault(at: usize, kind: &PassKind) -> &'static str {
-    match (at, kind) {
-        (0, _) => "a stress pass follows the letters pass",
-        (_, PassKind::Letters) => "a pack has one letters pass",
-        (_, PassKind::Stress) => "a pack has one stress pass",
+/// Why a pass of `kind` cannot follow a pass of `previous`, or start the list
+/// when `previous` is `None`.
+fn order_fault(previous: Option<&PassKind>, kind: &PassKind) -> Option<&'static str> {
+    match (previous, kind) {
+        (None, PassKind::Letters) => None,
+        (None, PassKind::Stress) => Some("a stress pass follows the letters pass"),
+        (None, PassKind::Sounds) => Some("a sounds pass follows the letters pass"),
+        (Some(_), PassKind::Letters) => Some("a pack has one letters pass"),
+        (Some(PassKind::Letters), PassKind::Stress) | (Some(_), PassKind::Sounds) => None,
+        (Some(PassKind::Stress), PassKind::Stress) => Some("a pack has one stress pass"),
+        (Some(PassKind::Sounds), PassKind::Stress) => {
+            Some("a stress pass comes before any sounds pass")
+        }
     }
 }
 

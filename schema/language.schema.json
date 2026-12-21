@@ -822,7 +822,8 @@
     "PassKind": {
       "enum": [
         "letters",
-        "stress"
+        "stress",
+        "sounds"
       ],
       "type": "string"
     },
@@ -874,7 +875,7 @@
     },
     "Rule": {
       "additionalProperties": false,
-      "description": "Turns letters into sounds where its context holds.",
+      "description": "Writes sounds where its context holds: for letters in a letters pass, for\nsounds in a sounds pass. In a sounds pass, its `match`, literal context items and `sounds` are\ninventory symbols without stress marks.",
       "properties": {
         "examples": {
           "description": "Pairs of a word and the output of this pass for it.",
@@ -903,7 +904,7 @@
           "type": "array"
         },
         "match": {
-          "description": "Letters the rule reads, at most 16 characters.",
+          "description": "Letters or sounds the rule reads, at most 16 characters.",
           "maxLength": 16,
           "minLength": 1,
           "type": "string"
@@ -925,10 +926,10 @@
               "type": "null"
             }
           ],
-          "description": "Whether the right context stops at the context boundary."
+          "description": "Whether the right context stops at the context boundary. Letters pass\nonly."
         },
         "sounds": {
-          "description": "IPA the rule writes, at most 16 phonemes. Empty for a silent letter.",
+          "description": "IPA the rule writes, at most 16 phonemes. Empty for a silent letter or\na dropped sound.",
           "type": "string"
         }
       },
@@ -1319,6 +1320,19 @@
       "maximum": 4294967295,
       "minimum": 0,
       "type": "integer"
+    },
+    "sound_classes": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "description": "Named sets of inventory symbols that the contexts of a sounds pass refer\nto as `@Name`.",
+      "type": [
+        "object",
+        "null"
+      ]
     },
     "source": {
       "description": "Where the pack comes from.",

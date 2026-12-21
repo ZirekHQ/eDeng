@@ -1,0 +1,284 @@
+//! A `sounds` pass rewrites the sounds of each reading by the sounds around them.
+
+use std::error::Error;
+
+use edeng::{Input, LoadError, Pack, Phonemizer, Sentence};
+
+const HEAD: &str = r#"schema = 1
+min_engine = "0.1.0"
+language = "xx"
+inventory_version = 1
+licence = "MIT"
+source = "test"
+
+[inventory]
+vowels = ["a", "o"]
+consonants = ["k", "r", "s", "t"]
+
+[sound_classes]
+C = ["k", "r", "s", "t"]
+
+[[pass]]
+type = "letters"
+rule = [
+  { match = "a", sounds = "a", examples = [["a", "a"]] },
+  { match = "o", sounds = "o", examples = [["o", "o"]] },
+  { match = "k", sounds = "k", examples = [["k", "k"]] },
+  { match = "r", sounds = "r", examples = [["r", "r"]] },
+  { match = "s", sounds = "s", examples = [["s", "s"]] },
+  { match = "t", sounds = "t", examples = [["t", "t"]] },
+]
+"#;
+
+const SOUNDS: &str = r#"
+[[pass]]
+type = "sounds"
+
+[[pass.rule]]
+match = "r"
+right = [["@C", "$"]]
+sounds = ""
+examples = [["kart", "kat"], ["kar", "ka"]]
+
+[[pass.rule]]
+match = "ka"
+left = ["^"]
+right = ["s"]
+sounds = "ko"
+examples = [["kas", "kos"]]
+"#;
+
+const TAIL: &str = r#"
+[[suffix]]
+spelling = "s"
+min_stem = 3
+forms = [{ sounds = "s" }]
+examples = [["taks", "tas"]]
+
+[[suffix]]
+spelling = "o"
+min_stem = 3
+forms = [{ sounds = "o" }]
+examples = [["tako", "taro"]]
+
+[[data]]
+file = "words.tsv"
+licence = "MIT"
+source = "test"
+"#;
+
+const WORDS: &str = "written\tsay\tnote\nkok\t/kart/\t\ntak\t/tar/\t\n";
+
+type Outcome = Result<(), Box<dyn Error>>;
+
+fn manifest(sounds: &str) -> String {
+    format!("{HEAD}{sounds}{TAIL}")
+}
+
+fn load(manifest: &str) -> Result<Phonemizer, LoadError> {
+    let files = [
+        ("language.toml", manifest.as_bytes()),
+        ("words.tsv", WORDS.as_bytes()),
+    ];
+    Phonemizer::from_pack(&Pack::new(&files))
+}
+
+fn engine() -> Result<Phonemizer, LoadError> {
+    load(&manifest(SOUNDS))
+}
+
+fn say(engine: &Phonemizer, text: &str) -> String {
+    let out = engine.phonemize(&Input::text(text));
+    out.sentences.iter().map(Sentence::text).collect()
+}
+
+fn fault(sounds: &str) -> Option<(String, usize, String)> {
+    let error = load(&manifest(sounds)).err()?;
+    Some((error.file, error.line, error.message))
+}
+
+fn line_of(text: &str, needle: &str) -> usize {
+    let before = text.find(needle).map_or(text, |at| &text[..at]);
+    before.matches('\n').count() + 1
+}
+
+#[test]
+fn the_pass_rewrites_a_reading_of_the_letter_rules() -> Outcome {
+    assert_eq!(say(&engine()?, "kart kara"), "kat kara.");
+    Ok(())
+}
+
+#[test]
+fn a_context_that_names_the_word_end_holds_there() -> Outcome {
+    assert_eq!(say(&engine()?, "kar kar-ta"), "ka ka ta.");
+    Ok(())
+}
+
+#[test]
+fn the_pass_rewrites_a_reading_of_the_word_list() -> Outcome {
+    assert_eq!(say(&engine()?, "kok"), "kat.");
+    Ok(())
+}
+
+#[test]
+fn the_pass_reads_a_listed_stem_joined_to_its_suffix() -> Outcome {
+    assert_eq!(say(&engine()?, "taks tako tak"), "tas taro ta.");
+    Ok(())
+}
+
+#[test]
+fn the_longest_match_wins_and_each_sound_is_read_once() -> Outcome {
+    assert_eq!(say(&engine()?, "kas karr"), "kos ka.");
+    Ok(())
+}
+
+#[test]
+fn contexts_read_the_pass_input_and_its_output_is_not_read_again() -> Outcome {
+    let sounds = r#"
+[[pass]]
+type = "sounds"
+rule = [
+  { match = "r", right = ["@C"], sounds = "", examples = [["kars", "kas"]] },
+  { match = "t", left = ["r"], sounds = "s", examples = [["kart", "kas"]] },
+  { match = "ka", left = ["^"], right = ["s"], sounds = "ko", examples = [["kas", "kos"]] },
+]
+"#;
+    assert_eq!(say(&load(&manifest(sounds))?, "kart"), "kas.");
+    Ok(())
+}
+
+#[test]
+fn the_pass_rewrites_a_number_read_with_pack_sounds() -> Outcome {
+    let units = r#"["a", "kart", "a", "a", "a", "a", "a", "a", "a", "a"]"#;
+    let ten = ["\"a\""; 10].join(", ");
+    let eight = ["\"a\""; 8].join(", ");
+    let numbers = format!(
+        "\n[numbers.sounds]\nunits = {units}\nteens = [{ten}]\ntens = [{eight}]\nand = \"a\"\n\
+         hundred = \"a\"\nthousand = \"a\"\nmillion = \"a\"\ndecimal_word = \"a\"\n"
+    );
+    let engine = load(&(manifest(SOUNDS) + &numbers))?;
+    assert_eq!(say(&engine, "1"), "kat.");
+    Ok(())
+}
+
+#[test]
+fn a_pack_without_the_pass_reads_as_before() -> Outcome {
+    let engine = load(&manifest(""))?;
+    assert_eq!(say(&engine, "kart kok taks"), "kart kart tars.");
+    Ok(())
+}
+
+#[test]
+fn caller_phonemes_are_never_rewritten() -> Outcome {
+    let engine = engine()?;
+    let caller = engine.parse_lexicon("written\tsay\tnote\nkat\t/kar/\t\nkos\tkar\t\n");
+    let engine = engine.with_lexicon(caller.map_err(|e| format!("{e:?}"))?)?;
+    assert_eq!(say(&engine, "kat kos"), "kar ka.");
+    Ok(())
+}
+
+#[test]
+fn each_rule_example_runs_with_its_pass() -> Outcome {
+    let manifest = manifest(SOUNDS);
+    let files = [
+        ("language.toml", manifest.as_bytes()),
+        ("words.tsv", WORDS.as_bytes()),
+    ];
+    let (engine, examples) = Phonemizer::from_pack_with_examples(&Pack::new(&files))?;
+    let ours = examples
+        .iter()
+        .filter(|e| e.rule.is_some_and(|(pass, _)| pass == 1));
+    let ours: Vec<_> = ours.map(|e| (e.word.as_str(), e.rule)).collect();
+    assert_eq!(
+        ours,
+        [
+            ("kart", Some((1, 0))),
+            ("kar", Some((1, 0))),
+            ("kas", Some((1, 1)))
+        ]
+    );
+    let run = engine.run_pass(1, "kok");
+    assert_eq!((run.output.as_str(), run.fired), ("kat", vec![0]));
+    let run = engine.run_pass(1, "kara");
+    assert_eq!((run.output.as_str(), run.fired), ("kara", vec![]));
+    Ok(())
+}
+
+#[test]
+fn a_symbol_outside_the_inventory_names_the_file_and_line() {
+    let cases = [
+        ("sounds = \"\"", "sounds = \"x\""),
+        ("match = \"r\"", "match = \"x\""),
+        ("right = [[\"@C\", \"$\"]]", "right = [\"x\"]"),
+    ];
+    for (from, bad) in cases {
+        let sounds = SOUNDS.replacen(from, bad, 1);
+        let line = line_of(&manifest(&sounds), bad);
+        let got = fault(&sounds).map(|(file, at, _)| (file, at));
+        assert_eq!(got, Some(("language.toml".to_string(), line)), "{bad}");
+    }
+}
+
+#[test]
+fn a_sound_class_holds_inventory_symbols_only() {
+    let text = manifest(SOUNDS).replace("C = [\"k\", \"r\", \"s\", \"t\"]", "C = [\"k\", \"x\"]");
+    let got = Phonemizer::from_toml_named("language.toml", &text).err();
+    let line = line_of(&text, "\"x\"]");
+    assert_eq!(got.map(|e| e.line), Some(line));
+}
+
+#[test]
+fn the_loader_rejects_what_a_sounds_rule_cannot_hold() {
+    let cases = [
+        (
+            "right = [[\"@C\", \"$\"]]",
+            "right = [\"@D\"]",
+            "unknown sound class `@D`",
+        ),
+        (
+            "right = [[\"@C\", \"$\"]]",
+            "right = [\"^\"]",
+            "misplaced mark in context item `^`",
+        ),
+        (
+            "sounds = \"\"",
+            "sounds = \"ˈa\"",
+            "a sounds rule writes no stress mark",
+        ),
+        ("match = \"r\"", "match = \"\"", "`match` is empty"),
+        (
+            "right = [[\"@C\", \"$\"]]",
+            "right = [\"s\"]\nscope = \"context\"",
+            "`scope` is for a letters rule only",
+        ),
+    ];
+    for (from, to, message) in cases {
+        let got = fault(&SOUNDS.replacen(from, to, 1)).map(|(_, _, m)| m);
+        assert_eq!(got.as_deref(), Some(message), "{to}");
+    }
+}
+
+#[test]
+fn a_sounds_pass_follows_the_letters_pass_and_any_stress_pass() {
+    let first = HEAD.replace("type = \"letters\"", "type = \"sounds\"");
+    let got = load(&format!("{first}{TAIL}")).err().map(|e| e.message);
+    assert_eq!(
+        got.as_deref(),
+        Some("a sounds pass follows the letters pass")
+    );
+    let stress = "\n[[pass]]\ntype = \"stress\"\nstrategy = \"first-full\"\nreduced = [\"o\"]\n";
+    let late = format!("{HEAD}{SOUNDS}{stress}{TAIL}");
+    let got = load(&late).err().map(|e| e.message);
+    assert_eq!(
+        got.as_deref(),
+        Some("a stress pass comes before any sounds pass")
+    );
+}
+
+#[test]
+fn a_second_sounds_pass_reads_the_output_of_the_first() -> Outcome {
+    let second = "\n[[pass]]\ntype = \"sounds\"\nrule = [{ match = \"ka\", right = [\"$\"], sounds = \"to\", examples = [[\"kar\", \"to\"]] }]\n";
+    let engine = load(&format!("{HEAD}{SOUNDS}{second}{TAIL}"))?;
+    assert_eq!(say(&engine, "kar kart"), "to kat.");
+    Ok(())
+}

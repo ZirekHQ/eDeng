@@ -110,8 +110,9 @@ from the loader types. Commit the rewritten file with the format change.
     letters language.toml:108 g -> ɟ
 
 The line gives the pass, the pack file, the line of the rule, the folded letters the rule read and
-the IPA it wrote. `Phonemizer::trace` returns the same steps. The trace covers pass rules and suffixes only, not
-word lists, spelling or stress, so a listed or spelled word can sound different in normal reading.
+the IPA it wrote. `Phonemizer::trace` returns the same steps. The trace covers letters pass rules and suffixes
+only, not word lists, spelling, stress or sounds passes, so a listed or spelled word can sound different in normal
+reading.
 
 ## Examples
 
@@ -198,6 +199,24 @@ A pack may hold one `stress` pass, after its `letters` pass. It marks the vowels
 | `default` | Every other word. | Primary on the last vowel of the stem, secondary on the first, third and so on, before the vowel next to the primary. |
 
 An example passes only if its `rule` placed the stress. A stress pass needs at least one example.
+
+## Sounds passes
+
+A pack may hold any number of `sounds` passes, after its stress pass. Each one rewrites sounds by the sounds around them. `match`, the literal context items and `sounds` are inventory symbols without stress marks, and `@Name` names a set from `[sound_classes]`:
+
+    [sound_classes]
+    C = ["k", "r", "s", "t"]
+
+    [[pass]]
+    type = "sounds"
+
+    [[pass.rule]]
+    match = "r"
+    right = [["@C", "$"]]
+    sounds = ""
+    examples = [["kart", "kat"]]
+
+The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. The page "Language data" gives the full rules.
 
 ## Word lists
 

@@ -410,7 +410,7 @@ impl<'e> Builder<'e> {
             Reading::Written(text) => Some(Held::Written(spoken(&text), note)),
             Reading::Sounds(ipa) => {
                 let parts = self.engine.exact(&ipa);
-                parts.map(|parts| Held::Sounds(parts, note))
+                parts.map(|parts| Held::Sounds(self.engine.rewritten(parts), note))
             }
             _ => None,
         }

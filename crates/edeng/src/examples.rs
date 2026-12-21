@@ -48,16 +48,25 @@ impl Phonemizer {
         Ok((Self::with_data(&manifest, (name, source), pack)?, examples))
     }
 
-    /// Reads `word` with the pass at index `pass` only. An unknown pass writes
-    /// nothing.
+    /// Reads `word` with the pass at index `pass`. A sounds pass reads the
+    /// pack's reading of each piece after the sounds passes before it. An
+    /// unknown pass writes nothing.
     #[doc(hidden)]
     pub fn run_pass(&self, pass: usize, word: &str) -> PassRun {
         let spoken = self.format().spoken(word);
         let clause_final = is_single(&spoken, self.format().camel_split);
-        let parts = match pass {
-            0 => self.by_part(&spoken, |piece| self.letters_run(piece)),
-            1 => self.by_part(&spoken, |piece| self.stress_run(piece, clause_final)),
-            _ => Vec::new(),
+        let sounds = self.sound_pass(pass);
+        let parts = match (pass, sounds) {
+            (_, Some((order, sounds))) => self.by_part(&spoken, |piece| {
+                let read = self.pack_read(piece, clause_final, &Around::default());
+                let read = read
+                    .into_iter()
+                    .map(|part| self.sounds_run(part.phonemes, order));
+                read.map(|phonemes| sounds.run(&phonemes)).collect()
+            }),
+            (0, None) => self.by_part(&spoken, |piece| self.letters_run(piece)),
+            (1, None) => self.by_part(&spoken, |piece| self.stress_run(piece, clause_final)),
+            (_, None) => Vec::new(),
         };
         pass_run(parts)
     }
@@ -96,23 +105,27 @@ impl Phonemizer {
 
     fn letters_run(&self, piece: &str) -> Runs {
         let applied = self.applied(piece).into_iter();
-        applied.map(|one| (one.phonemes, one.rule)).collect()
+        applied.map(|one| (one.phonemes, vec![one.rule])).collect()
     }
 
     /// A word is read alone, so `clause_final` holds if the word is single.
     fn stress_run(&self, piece: &str, clause_final: bool) -> Runs {
         let (phonemes, rule) = self.stressed(piece, clause_final);
-        rule.map(|rule| (phonemes, rule as usize))
+        rule.map(|rule| (phonemes, vec![rule as usize]))
             .into_iter()
             .collect()
     }
 }
 
-/// Sounds, each with the index of the rule or branch that wrote them.
-type Runs = Vec<(Vec<Phoneme>, usize)>;
+/// Sounds, each with the indexes of the rules or the branch that wrote them.
+type Runs = Vec<(Vec<Phoneme>, Vec<usize>)>;
 
 fn pass_run(parts: Vec<Runs>) -> PassRun {
-    let fired = parts.iter().flatten().map(|(_, rule)| *rule).collect();
+    let fired = parts
+        .iter()
+        .flatten()
+        .flat_map(|(_, rules)| rules.iter().copied());
+    let fired = fired.collect();
     let parts = parts.into_iter().map(|runs| Part {
         phonemes: runs
             .into_iter()

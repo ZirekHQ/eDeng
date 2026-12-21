@@ -99,7 +99,10 @@ Steps 3 and 6 match today's `dengjen` order for the caller's list before the acr
 
 A pack lists its passes in order. There are three types: `letters`, `stress`, `sounds`. `sounds` may appear more than once.
 
-- A `sounds` pass may run over a whole clause, with word boundaries marked.
+- A `sounds` pass runs on each part of one reading, after stress, with `^` and `$` at the part ends (#165). Its symbols are inventory symbols, and its own `[sound_classes]` name sets of them, apart from the letter `[classes]`, because one name would otherwise mean letters in one pass and sounds in the next. Contexts that reach into the next word, such as linking `r`, need the whole clause. They are left for a later change, because clause-wide matching changes the reading of every word list and adds a second walk over the clause.
+- A `sounds` rule writes no stress mark. The k-th vowel it writes takes the stress of the k-th vowel it matched. The rejected alternative lets a rule write marks, which would let a sounds pass undo the stress pass and give two places that decide stress.
+- Phonemes that the caller wrote are exact: a caller lexicon entry or a phoneme note skips the `sounds` passes. A caller respelling, or a caller stem with a suffix, is read by the rules and goes through them, because its sounds come from the pack. The pack word list goes through them too, so that its entries can keep the plain form that the source dictionary gives. The sounds of `[numbers.sounds]` and of fixed symbols go through them for the same reason: the pack wrote them. The rejected alternative rewrites caller phonemes too, which takes away the one way to give a word exact sounds.
+- A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass.
 - In a `letters` pass, the longest `match` among rules whose context holds wins. Equal length: the first rule in the file wins.
 - Each pass runs once, in one direction. It never re-reads its own output.
 - Context length is bounded. A respelling in the word list never triggers a second lookup.

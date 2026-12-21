@@ -25,7 +25,8 @@ impl StressPass {
         classes: &Classes,
         tokens: &TokenFormat,
     ) -> Option<Self> {
-        let spec = manifest.passes.get(1)?;
+        let mut passes = manifest.passes.iter();
+        let spec = passes.find(|pass| *pass.kind.get_ref() == format::PassKind::Stress)?;
         match spec.strategy.as_ref()?.get_ref() {
             Strategy::SuffixFinal => {
                 let pass = SuffixFinal::new(manifest, spec, classes, tokens)?;

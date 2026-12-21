@@ -55,6 +55,13 @@ pub(crate) struct Manifest {
         schemars(with = "Option<BTreeMap<String, Vec<String>>>")
     )]
     pub classes: Option<BTreeMap<String, List>>,
+    /// Named sets of inventory symbols that the contexts of a sounds pass refer
+    /// to as `@Name`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "Option<BTreeMap<String, Vec<String>>>")
+    )]
+    pub sound_classes: Option<BTreeMap<String, List>>,
     /// The mark sets of the tokenizer.
     pub tokens: Option<Tokens>,
     /// Suffix sets that mark boundaries.
@@ -214,6 +221,7 @@ pub(crate) struct Pass {
 pub(crate) enum PassKind {
     Letters,
     Stress,
+    Sounds,
 }
 
 #[derive(Deserialize)]
@@ -318,12 +326,14 @@ pub(crate) struct Repair {
     pub examples: Vec<List>,
 }
 
-/// Turns letters into sounds where its context holds.
+/// Writes sounds where its context holds: for letters in a letters pass, for
+/// sounds in a sounds pass. In a sounds pass, its `match`, literal context items and `sounds` are
+/// inventory symbols without stress marks.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rule {
-    /// Letters the rule reads, at most 16 characters.
+    /// Letters or sounds the rule reads, at most 16 characters.
     #[serde(rename = "match")]
     #[cfg_attr(
         feature = "schema",
@@ -338,10 +348,12 @@ pub(crate) struct Rule {
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<Item>", length(max = 8)))]
     pub right: Vec<Spanned<Item>>,
-    /// Whether the right context stops at the context boundary.
+    /// Whether the right context stops at the context boundary. Letters pass
+    /// only.
     #[cfg_attr(feature = "schema", schemars(with = "Option<Scope>"))]
     pub scope: Option<Spanned<Scope>>,
-    /// IPA the rule writes, at most 16 phonemes. Empty for a silent letter.
+    /// IPA the rule writes, at most 16 phonemes. Empty for a silent letter or
+    /// a dropped sound.
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub sounds: Spanned<String>,
     /// Pairs of a word and the output of this pass for it.

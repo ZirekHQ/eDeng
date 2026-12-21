@@ -58,12 +58,13 @@ impl Origin {
 }
 
 impl Phonemizer {
-    /// The pass rules that read the words of `text`, word by word, in the
-    /// order they fire. Words are cut as [`Phonemizer::phonemize`] cuts them.
+    /// The letters pass rules that read the words of `text`, word by word, in
+    /// the order they fire. Words are cut as [`Phonemizer::phonemize`] cuts
+    /// them.
     ///
-    /// It covers pass rules and suffixes only: word lists, spelling, acronyms, notes and
-    /// stress are left out, so a word that one of them reads can sound
-    /// different in [`Phonemizer::phonemize`].
+    /// It covers letters pass rules and suffixes only: word lists, spelling,
+    /// acronyms, notes, stress and sounds passes are left out, so a word that
+    /// one of them reads can sound different in [`Phonemizer::phonemize`].
     pub fn trace(&self, text: &str) -> Vec<TraceStep> {
         let format = self.format();
         let lines = text.split_inclusive('\n');

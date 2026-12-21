@@ -43,7 +43,7 @@ Large work is acceptable when it lowers later maintenance.
 
 ### A new library, not eSpeak NG
 
-eDeng is a new library, written without eSpeak code or data (#157).
+eDeng is a new library, written without eSpeak code or data (#157). The one exception is the current Kurmanji pack `edeng-kmr`, whose data comes from the recorded output of a port of eSpeak NG's Kurmanji rules, until the clean pack replaces it.
 
 - Alternative, improve eSpeak NG upstream: not taken, because it stays GPL-3.0, which App Store terms do not allow, and its language behavior lives in C code, so most shortcomings above need a rewrite anyway.
 - Alternative, build on a Rust port such as `espeak-ng-oxide` or `espeak-ng-rs`: not taken, because a port is derived from eSpeak, keeps its licence and design, and the provenance rules forbid reading it.

@@ -17,7 +17,7 @@ Run this command with the ISO 639-3 code of the language, three lowercase letter
 
     cargo xtask new-pack tur
 
-It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it until you name the sources in `pack/language.toml` and `NOTICE`. The check does not tell whether the rules and tests are still the template's, so finish every step under <<_fill_the_pack>>.
+It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it while `pack/language.toml` or `NOTICE` still holds a `REPLACE:` text. The check cannot tell whether the new texts name real sources, or whether the rules and tests are still the template's, so finish every step under <<_fill_the_pack>>.
 
 == Crate layout
 
@@ -41,7 +41,7 @@ It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it 
 . Replace the placeholder rule with letter rules. Each rule needs examples. Add a `stress` pass if the language needs one.
 . To correct words that the rules read wrong, add `pack/words.tsv`. List it as a `[[data]]` entry with `file`, `licence` and `source`, and add it to `FILES` in `src/lib.rs`.
 . To read numbers, add `[numbers.format]` and `[numbers.sounds]`, which gives the IPA of the cardinals. To turn numbers, dates and times into words, `[numbers.words]` also needs `minus`, `vowels` and `date_linking`, with `[numbers.calendar]`, `[numbers.clock]` and `[numbers.ordinal]`. The Kurmanji pack shows these sections.
-. Add golden words to `tests/golden_words.tsv`.
+. Replace the template's row `a` → `a` in `tests/golden_words.tsv` with golden words of the language.
 . Add held-out words to `tests/held_out.tsv`, with the columns `word`, `sounds`, `reviewer` and `date`, and optionally `source`. Do not write rules from these words. A word counts as reviewed when it has a reviewer.
 . Add a line for the crate to the `msrv` job in `.github/workflows/ci.yml`. A test fails until you do.
 . Add `-p edeng-<code>` to the `cargo-tree-args` of the `org-policy` job in `.github/workflows/org-policy.yaml`, so the licences of its dependencies are checked.

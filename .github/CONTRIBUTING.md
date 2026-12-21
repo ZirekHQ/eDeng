@@ -361,7 +361,9 @@ When a volunteer issue arrives:
 
 `.github/ISSUE_TEMPLATE/` also holds copies of the org's `bug_report.yaml`, `feature_request.yaml`
 and `config.yml`, because a repository's own forms hide the org's. The `Issue forms` workflow fails
-when a copy differs from `ZirekHQ/.github`. Change the org's file first, then copy it.
+when a copy differs from `ZirekHQ/.github`. Change the org's file first, then copy it. An edit to
+the org's file makes the workflow fail in pull requests that did not touch these files: copy the
+changed file in a separate pull request.
 
 ## Keep docs up to date
 

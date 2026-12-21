@@ -186,7 +186,9 @@ mod tests {
         assert!(data.contains("language = \"tur\""), "{data}");
         let mut found = Vec::new();
         texts(&pack, &mut found)?;
-        assert_eq!(found.len(), 7);
+        let mut template = Vec::new();
+        texts(&root.path().join("crates").join(TEMPLATE), &mut template)?;
+        assert_eq!(found.len(), template.len());
         let left = ["edeng-template", "edeng_template", "zxx"];
         assert!(!found.iter().any(|t| left.iter().any(|l| t.contains(l))));
         Ok(())

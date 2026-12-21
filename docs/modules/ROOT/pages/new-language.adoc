@@ -17,7 +17,7 @@ Run this command with the ISO 639-3 code of the language, three lowercase letter
 
     cargo xtask new-pack tur
 
-It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it until you finish the steps under <<_fill_the_pack>>.
+It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it until you name the sources in `pack/language.toml` and `NOTICE`. The check does not tell whether the rules and tests are still the template's, so finish every step under <<_fill_the_pack>>.
 
 == Crate layout
 

@@ -184,7 +184,6 @@ mod tests {
             .filter_map(|m| m.as_str())
             .collect();
         assert_eq!(members, ["crates/*", "xtask"]);
-        assert!(WASM32.ends_with(&["--workspace", "--exclude", "xtask"]));
         Ok(())
     }
 

@@ -499,7 +499,8 @@ impl Phonemizer {
         word.map(|parts| self.rewritten(parts))
     }
 
-    /// [`Self::pack_listed`] before the sounds passes.
+    /// The pack's listed reading of `token`, as [`Self::pack_listed`] gives it
+    /// but before the `sounds` passes rewrite it.
     pub(crate) fn pack_listed_read(
         &self,
         token: &str,

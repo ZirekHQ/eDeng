@@ -4,7 +4,7 @@ use toml::Spanned;
 
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
-use crate::part::{is_single, parts};
+use crate::part::{is_single, join, parts};
 use crate::sound_pass::SoundPass;
 use crate::when::Around;
 use crate::{Part, Phoneme, Phonemizer};
@@ -99,9 +99,10 @@ impl Phonemizer {
     }
 
     /// The reading of `spoken` after the sounds passes before position
-    /// `order`, then rewritten by `sounds`: whole if the pack lists the token,
-    /// else piece by piece. Each part of the reading stays apart, as in the
-    /// whole chain.
+    /// `order`, then rewritten by `sounds`, as the whole chain reads it: the
+    /// whole token if the pack lists it, else each hyphen piece rewritten on
+    /// its own and glued to the piece before it. Each part of the reading
+    /// stays apart.
     fn sounds_parts(
         &self,
         spoken: &str,
@@ -110,18 +111,20 @@ impl Phonemizer {
         sounds: &SoundPass,
     ) -> Vec<Runs> {
         let around = Around::default();
-        let listed = self.pack_listed_read(spoken, clause_final, &around);
-        let read = listed.unwrap_or_else(|| {
-            let pieces = parts(spoken, self.format().camel_split)
-                .into_iter()
-                .flatten();
-            let read = |piece| self.pack_read(piece, clause_final, &around);
-            pieces.flat_map(read).collect()
-        });
-        let read = read
-            .into_iter()
-            .map(|part| self.sounds_run(part.phonemes, order));
-        read.map(|phonemes| vec![sounds.run(&phonemes)]).collect()
+        let rewrite = |read: Vec<Part>| -> Vec<Runs> {
+            let read = read.into_iter();
+            let read = read.map(|part| self.sounds_run(part.phonemes, order));
+            read.map(|phonemes| vec![sounds.run(&phonemes)]).collect()
+        };
+        if let Some(listed) = self.pack_listed_read(spoken, clause_final, &around) {
+            return rewrite(listed);
+        }
+        let piece = |piece| rewrite(self.pack_read(piece, clause_final, &around));
+        let glue = |last: &mut Runs, first: Runs| last.extend(first);
+        let camel = parts(spoken, self.format().camel_split).into_iter();
+        camel
+            .flat_map(|pieces| join(Vec::new(), pieces.into_iter().map(piece), glue))
+            .collect()
     }
 
     fn letters_run(&self, piece: &str) -> Runs {

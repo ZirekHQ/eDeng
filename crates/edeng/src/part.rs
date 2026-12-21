@@ -24,20 +24,27 @@ pub(crate) fn of(span: Span, parts: Vec<Part>) -> Word {
 /// One part per camel part, and more where a piece reads as several parts.
 pub(crate) fn read(text: &str, camel_split: bool, sounds: impl Fn(&str) -> Vec<Part>) -> Vec<Part> {
     let parts = parts(text, camel_split).into_iter();
+    let glue = |last: &mut Part, first: Part| last.phonemes.extend(first.phonemes);
+    let empty = || Part {
+        phonemes: Vec::new(),
+    };
     parts
-        .flat_map(|pieces| join(pieces.into_iter().map(&sounds)))
+        .flat_map(|pieces| join(empty(), pieces.into_iter().map(&sounds), glue))
         .collect()
 }
 
-/// Glues the first part of each piece to the last part before it.
-fn join(pieces: impl Iterator<Item = Vec<Part>>) -> Vec<Part> {
-    let mut joined = vec![Part {
-        phonemes: Vec::new(),
-    }];
+/// Glues the first part of each piece to the last part before it, starting
+/// from `start`.
+pub(crate) fn join<T>(
+    start: T,
+    pieces: impl Iterator<Item = Vec<T>>,
+    glue: impl Fn(&mut T, T),
+) -> Vec<T> {
+    let mut joined = vec![start];
     for piece in pieces {
         let mut piece = piece.into_iter();
         if let (Some(last), Some(first)) = (joined.last_mut(), piece.next()) {
-            last.phonemes.extend(first.phonemes);
+            glue(last, first);
         }
         joined.extend(piece);
     }

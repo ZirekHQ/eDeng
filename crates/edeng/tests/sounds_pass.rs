@@ -437,6 +437,14 @@ fn a_rule_example_reads_a_listed_camel_case_word_whole() -> Outcome {
     Ok(())
 }
 
+#[test]
+fn a_rule_example_rewrites_each_hyphen_piece_then_joins_them() -> Outcome {
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &more_words())?;
+    assert_eq!(say(&engine, "kar-a"), "kaa.");
+    assert_eq!(engine.run_pass(1, "kar-a").output, "kaa");
+    Ok(())
+}
+
 fn lengthening(sounds: &str) -> String {
     format!(
         "\n[[pass]]\ntype = \"sounds\"\nrule = [{{ match = \"a\", sounds = \"{sounds}\", examples = [[\"a\", \"{sounds}\"]] }}]\n"

@@ -349,7 +349,7 @@ discussion category and send work through the `Language:` issue forms. The forms
 When a volunteer issue arrives:
 
 1. Reply within 7 days. The guide promises it.
-2. Check that both terms boxes are ticked. Without them, the answers cannot be used.
+2. Check that every terms box on the form is ticked. Without them, the answers cannot be used.
 3. Check each named source and its licence. Data in MPL-2.0 packs must be CC0, public domain, MIT,
    BSD or Apache-2.0.
 4. Ask questions as comments on the issue. Turn the answers into rules with examples,

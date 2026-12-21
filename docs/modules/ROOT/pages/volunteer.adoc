@@ -13,7 +13,7 @@ Read these before you start.
 * Do not copy from eSpeak NG or its ports, from the pronunciations in a dictionary, Wiktionary or Wikipedia, or from other speech software. Their licences do not allow it.
 * If an AI tool or other software produced any part of your answer, say so in the form and name it.
 
-Each form asks you to agree to these terms with two checkboxes.
+Each form asks you to release your answers under CC0. Forms that ask for pronunciations also ask you to confirm that you did not copy them.
 
 == Sign up
 

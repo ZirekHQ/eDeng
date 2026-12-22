@@ -1,6 +1,6 @@
 = Authors of eSpeak NG's Kurmanji data
 
-`edeng-kmr` stays under GPL-3.0-or-later because its data comes from eSpeak NG's `dictsource/ku_rules` and `dictsource/ku_list`. If every author of those two files licenses their part to Zirek, the pack can change licence (https://github.com/ZirekHQ/eDeng/issues/79[eDeng#79]). This page records who the authors are.
+`edeng-kmr` stays under GPL-3.0-or-later. Its data was written from the recorded output of a port of eSpeak NG's Kurmanji rules, `dictsource/ku_rules` and `dictsource/ku_list`, and its test tables come from `dengjen`'s `kurmanji-phonemizer`. A licence change (https://github.com/ZirekHQ/eDeng/issues/79[eDeng#79]) needs the authors of those two files to license their part to Zirek. It can need more: a lawyer reviews what else it needs (https://github.com/ZirekHQ/.github/issues/44[ZirekHQ/.github#44]). This page records who the authors of the two files are.
 
 The record comes from the commit history of https://github.com/espeak-ng/espeak-ng[espeak-ng/espeak-ng] at commit `fe4ad0aa63a91d1ba3b90bb634e6aead00cd8aba` (2026-12-15). Nobody read or copied the content of either file to make it.
 
@@ -47,7 +47,8 @@ Alexandr Epaneshnikov committed the 2026-08-12 commits and merged the later ones
 == Limits
 
 * `eab1faff` creates both files in eSpeak 1.33. The history does not show whether someone sent Jonathan Duddington the data before that commit.
-* A merge or a squash commit names the person who merged it. The counts above follow the commits that changed each file, so they name the person who wrote the lines.
+* The counts follow the commits that changed each file, so a merge commit adds no lines to the person who merged it.
+* The history names the author of each commit, not the person who wrote its lines. A commit can carry lines that someone else sent, and a squash commit can name the person who merged it. The table lists commit authors. Each one confirms their part when they license it.
 
 == Check the record again
 

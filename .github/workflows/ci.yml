@@ -111,5 +111,6 @@ jobs:
           cargo +1.85 build --locked -p edeng-eng
           cargo +1.85 build --locked -p edeng-eng-words
           cargo +1.85 build --locked -p edeng-eng-tagger
+          cargo +1.85 build --locked -p edeng-eng-gb
           cargo +1.85 build --locked -p edeng-arb
           cargo +1.85 build --locked -p edeng-template

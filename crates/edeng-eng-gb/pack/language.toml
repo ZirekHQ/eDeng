@@ -1,0 +1,777 @@
+schema = 1
+min_engine = "0.1.0"
+language = "eng-GB"
+inventory_version = 1
+licence = "CC0-1.0"
+source = "Standard Southern British sounds in traditional symbols, and letter rules written for eDeng from common English spelling patterns; nothing is copied from a dictionary, Britfone, Wiktionary, Wikipedia or eSpeak NG"
+
+# happY (i) and CURE (ʊə) stay apart from FLEECE (iː) and FORCE (ɔː).
+[inventory]
+vowels = ["iː", "ɪ", "ɛ", "æ", "ɑː", "ɒ", "ɔː", "ʊ", "uː", "ʌ", "ɜː", "ə", "i", "eɪ", "aɪ", "ɔɪ", "əʊ", "aʊ", "ɪə", "eə", "ʊə"]
+consonants = ["p", "b", "t", "d", "k", "ɡ", "tʃ", "dʒ", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ", "h", "m", "n", "ŋ", "l", "ɹ", "w", "j"]
+
+[fold]
+alphabet = "abcdefghijklmnopqrstuvwxyz'"
+map = { "’" = "'" }
+
+[classes]
+V = ["a", "e", "i", "o", "u"]
+C = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", "v", "x", "z"]
+# C without "r": "ar", "er", "ir" or "ur" before one of these is one vowel.
+K = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "s", "t", "v", "x", "z"]
+# The letters that can open a word before its only vowel.
+O = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", "v", "w", "x", "z"]
+
+[sound_classes]
+C = ["p", "b", "t", "d", "k", "ɡ", "tʃ", "dʒ", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ", "h", "m", "n", "ŋ", "l", "ɹ", "w", "j"]
+
+[tokens]
+joiners = "'’"
+comma = ",;"
+colon = ":"
+question = "?"
+exclamation = "!"
+full_stop = "."
+ellipsis = ["…", "..."]
+dashes = "–—⸺⸻︱︲"
+brackets = "()[]{}<>\"'`«»《》—―‖‗‘’‚‛“”„‟"
+minus = "−"
+hyphen_minus = "-"
+minus_after = "([,;:\"“"
+lowercase_continues = true
+camel_split = true
+
+# The letters pass writes every "r" as "ɹ". The sounds pass drops the ones that a vowel does not follow.
+[[pass]]
+type = "letters"
+
+[[pass.rule]]
+match = "'"
+sounds = ""
+examples = [["it's", "ɪts"]]
+
+# The GOAT vowel of "don't" and "won't".
+[[pass.rule]]
+match = "o"
+right = [["n"], ["'"], ["t"]]
+sounds = "əʊ"
+examples = [["don't", "dəʊnt"], ["won't", "wəʊnt"]]
+
+[[pass.rule]]
+match = "wh"
+sounds = "w"
+examples = [["when", "wɛn"]]
+
+[[pass.rule]]
+match = "cc"
+right = [["e", "i", "y"]]
+sounds = "ks"
+examples = [["accent", "æksɛnt"]]
+
+[[pass.rule]]
+match = "cc"
+sounds = "k"
+examples = [["hiccup", "hɪkʌp"]]
+
+[[pass.rule]]
+match = "zz"
+sounds = "z"
+examples = [["fizz", "fɪz"]]
+
+[[pass.rule]]
+match = "aw"
+left = ["^"]
+right = [["a", "i", "o"]]
+sounds = "əw"
+examples = [["away", "əweɪ"]]
+
+[[pass.rule]]
+match = "ue"
+left = [["c", "f", "m"]]
+right = ["$"]
+sounds = "juː"
+examples = [["cue", "kjuː"]]
+
+[[pass.rule]]
+match = "ue"
+right = ["$"]
+sounds = "uː"
+examples = [["blue", "bluː"]]
+
+[[pass.rule]]
+match = "ie"
+left = ["^", "@O"]
+right = ["$"]
+sounds = "aɪ"
+examples = [["tie", "taɪ"]]
+
+[[pass.rule]]
+match = "oe"
+right = ["$"]
+sounds = "əʊ"
+examples = [["toe", "təʊ"]]
+
+[[pass.rule]]
+match = "tion"
+sounds = "ʃən"
+examples = [["action", "ækʃən"]]
+
+[[pass.rule]]
+match = "igh"
+sounds = "aɪ"
+examples = [["night", "naɪt"]]
+
+[[pass.rule]]
+match = "le"
+left = ["@C"]
+right = ["$"]
+sounds = "əl"
+examples = [["table", "teɪbəl"]]
+
+[[pass.rule]]
+match = "dge"
+sounds = "dʒ"
+examples = [["bridge", "bɹɪdʒ"]]
+
+[[pass.rule]]
+match = "kn"
+left = ["^"]
+sounds = "n"
+examples = [["knit", "nɪt"]]
+
+[[pass.rule]]
+match = "wr"
+left = ["^"]
+sounds = "ɹ"
+examples = [["write", "ɹaɪt"]]
+
+[[pass.rule]]
+match = "ph"
+sounds = "f"
+examples = [["phone", "fəʊn"]]
+
+[[pass.rule]]
+match = "ch"
+sounds = "tʃ"
+examples = [["chin", "tʃɪn"]]
+
+[[pass.rule]]
+match = "ck"
+sounds = "k"
+examples = [["back", "bæk"]]
+
+[[pass.rule]]
+match = "ng"
+right = ["l", "e", "$"]
+sounds = "ŋɡ"
+examples = [["jungle", "dʒʌŋɡəl"]]
+
+[[pass.rule]]
+match = "ng"
+right = ["e", "$"]
+sounds = "ndʒ"
+examples = [["fringe", "fɹɪndʒ"]]
+
+[[pass.rule]]
+match = "ng"
+sounds = "ŋ"
+examples = [["sing", "sɪŋ"]]
+
+[[pass.rule]]
+match = "qu"
+sounds = "kw"
+examples = [["queen", "kwiːn"]]
+
+[[pass.rule]]
+match = "sh"
+sounds = "ʃ"
+examples = [["ship", "ʃɪp"]]
+
+[[pass.rule]]
+match = "th"
+sounds = "θ"
+examples = [["thin", "θɪn"]]
+
+[[pass.rule]]
+match = "bb"
+sounds = "b"
+examples = [["ebb", "ɛb"]]
+
+[[pass.rule]]
+match = "dd"
+sounds = "d"
+examples = [["add", "æd"]]
+
+[[pass.rule]]
+match = "ff"
+sounds = "f"
+examples = [["off", "ɒf"]]
+
+[[pass.rule]]
+match = "gg"
+sounds = "ɡ"
+examples = [["egg", "ɛɡ"]]
+
+[[pass.rule]]
+match = "kk"
+sounds = "k"
+examples = [["trekking", "tɹɛkɪŋ"]]
+
+[[pass.rule]]
+match = "ll"
+sounds = "l"
+examples = [["bell", "bɛl"]]
+
+[[pass.rule]]
+match = "mm"
+sounds = "m"
+examples = [["summer", "sʌməɹ"]]
+
+[[pass.rule]]
+match = "nn"
+sounds = "n"
+examples = [["sunny", "sʌni"]]
+
+[[pass.rule]]
+match = "pp"
+sounds = "p"
+examples = [["happy", "hæpi"]]
+
+[[pass.rule]]
+match = "rr"
+sounds = "ɹ"
+examples = [["carry", "kæɹi"]]
+
+[[pass.rule]]
+match = "ss"
+sounds = "s"
+examples = [["kiss", "kɪs"]]
+
+[[pass.rule]]
+match = "tt"
+sounds = "t"
+examples = [["better", "bɛtəɹ"]]
+
+[[pass.rule]]
+match = "air"
+sounds = "eəɹ"
+examples = [["hair", "heəɹ"]]
+
+[[pass.rule]]
+match = "ai"
+sounds = "eɪ"
+examples = [["rain", "ɹeɪn"]]
+
+[[pass.rule]]
+match = "ay"
+sounds = "eɪ"
+examples = [["day", "deɪ"]]
+
+[[pass.rule]]
+match = "aw"
+sounds = "ɔː"
+examples = [["saw", "sɔː"]]
+
+[[pass.rule]]
+match = "all"
+sounds = "ɔːl"
+examples = [["ball", "bɔːl"]]
+
+[[pass.rule]]
+match = "are"
+left = ["^"]
+right = ["$"]
+sounds = "ɑːɹ"
+examples = [["are", "ɑːɹ"]]
+
+[[pass.rule]]
+match = "are"
+right = ["$"]
+sounds = "eəɹ"
+examples = [["care", "keəɹ"]]
+
+[[pass.rule]]
+match = "ar"
+right = [["$", "@K"]]
+sounds = "ɑːɹ"
+examples = [["car", "kɑːɹ"], ["farm", "fɑːɹm"]]
+
+[[pass.rule]]
+match = "a"
+right = ["@C", "e", "$"]
+sounds = "eɪ"
+examples = [["cake", "keɪk"]]
+
+[[pass.rule]]
+match = "a"
+right = ["@C", "y", "$"]
+sounds = "eɪ"
+examples = [["baby", "beɪbi"]]
+
+[[pass.rule]]
+match = "a"
+right = ["t", "i", "o", "n"]
+sounds = "eɪ"
+examples = [["nation", "neɪʃən"]]
+
+[[pass.rule]]
+match = "a"
+right = ["@C", "l", "e", "$"]
+sounds = "eɪ"
+examples = [["table", "teɪbəl"]]
+
+[[pass.rule]]
+match = "a"
+left = ["^"]
+right = ["@C", "o"]
+sounds = "ə"
+examples = [["about", "əbaʊt"]]
+
+[[pass.rule]]
+match = "a"
+sounds = "æ"
+examples = [["cat", "kæt"]]
+
+[[pass.rule]]
+match = "b"
+sounds = "b"
+examples = [["bed", "bɛd"]]
+
+[[pass.rule]]
+match = "c"
+right = [["e", "i", "y"]]
+sounds = "s"
+examples = [["face", "feɪs"]]
+
+[[pass.rule]]
+match = "c"
+sounds = "k"
+examples = [["cup", "kʌp"]]
+
+[[pass.rule]]
+match = "d"
+sounds = "d"
+examples = [["desk", "dɛsk"]]
+
+[[pass.rule]]
+match = "eer"
+sounds = "ɪəɹ"
+examples = [["deer", "dɪəɹ"]]
+
+[[pass.rule]]
+match = "ee"
+sounds = "iː"
+examples = [["tree", "tɹiː"]]
+
+[[pass.rule]]
+match = "ear"
+sounds = "ɪəɹ"
+examples = [["hear", "hɪəɹ"]]
+
+[[pass.rule]]
+match = "ea"
+sounds = "iː"
+examples = [["sea", "siː"]]
+
+[[pass.rule]]
+match = "ew"
+left = [["d", "f", "m", "n", "p"]]
+sounds = "juː"
+examples = [["few", "fjuː"], ["new", "njuː"]]
+
+[[pass.rule]]
+match = "ew"
+sounds = "uː"
+examples = [["chew", "tʃuː"]]
+
+[[pass.rule]]
+match = "er"
+left = ["^", "@O"]
+right = ["$"]
+sounds = "ɜːɹ"
+examples = [["her", "hɜːɹ"]]
+
+[[pass.rule]]
+match = "er"
+right = ["$"]
+sounds = "əɹ"
+examples = [["farmer", "fɑːɹməɹ"]]
+
+[[pass.rule]]
+match = "er"
+right = ["s", "$"]
+sounds = "əɹ"
+examples = [["farmers", "fɑːɹməɹs"]]
+
+[[pass.rule]]
+match = "er"
+right = ["@K"]
+sounds = "ɜːɹ"
+examples = [["fern", "fɜːɹn"]]
+
+[[pass.rule]]
+match = "ere"
+right = ["$"]
+sounds = "ɪəɹ"
+examples = [["here", "hɪəɹ"]]
+
+[[pass.rule]]
+match = "e"
+left = ["^", "@O"]
+right = [["$", "'"]]
+sounds = "iː"
+examples = [["me", "miː"]]
+
+[[pass.rule]]
+match = "e"
+left = ["^", "@O", "@O"]
+right = [["$", "'"]]
+sounds = "iː"
+examples = [["she", "ʃiː"]]
+
+[[pass.rule]]
+match = "e"
+right = ["$"]
+sounds = ""
+examples = [["home", "həʊm"]]
+
+[[pass.rule]]
+match = "e"
+right = ["@C", "e", "$"]
+sounds = "iː"
+examples = [["theme", "θiːm"]]
+
+[[pass.rule]]
+match = "e"
+sounds = "ɛ"
+examples = [["pen", "pɛn"]]
+
+[[pass.rule]]
+match = "f"
+sounds = "f"
+examples = [["fan", "fæn"]]
+
+[[pass.rule]]
+match = "g"
+right = ["e", "$"]
+sounds = "dʒ"
+examples = [["page", "peɪdʒ"]]
+
+[[pass.rule]]
+match = "g"
+sounds = "ɡ"
+examples = [["gift", "ɡɪft"]]
+
+[[pass.rule]]
+match = "h"
+sounds = "h"
+examples = [["hat", "hæt"]]
+
+[[pass.rule]]
+match = "ire"
+right = ["$"]
+sounds = "aɪəɹ"
+examples = [["fire", "faɪəɹ"]]
+
+[[pass.rule]]
+match = "ir"
+right = [["$", "@K"]]
+sounds = "ɜːɹ"
+examples = [["bird", "bɜːɹd"]]
+
+[[pass.rule]]
+match = "i"
+right = ["@C", "e", "$"]
+sounds = "aɪ"
+examples = [["time", "taɪm"]]
+
+[[pass.rule]]
+match = "i"
+right = ["@C", "l", "e", "$"]
+sounds = "aɪ"
+examples = [["title", "taɪtəl"]]
+
+[[pass.rule]]
+match = "i"
+right = ["@C", "y", "$"]
+sounds = "aɪ"
+examples = [["tiny", "taɪni"]]
+
+[[pass.rule]]
+match = "i"
+right = ["$"]
+sounds = "i"
+examples = [["taxi", "tæksi"]]
+
+[[pass.rule]]
+match = "i"
+sounds = "ɪ"
+examples = [["pig", "pɪɡ"]]
+
+[[pass.rule]]
+match = "j"
+sounds = "dʒ"
+examples = [["jam", "dʒæm"]]
+
+[[pass.rule]]
+match = "k"
+sounds = "k"
+examples = [["kick", "kɪk"]]
+
+[[pass.rule]]
+match = "l"
+sounds = "l"
+examples = [["leg", "lɛɡ"]]
+
+[[pass.rule]]
+match = "m"
+sounds = "m"
+examples = [["map", "mæp"]]
+
+[[pass.rule]]
+match = "n"
+sounds = "n"
+examples = [["net", "nɛt"]]
+
+[[pass.rule]]
+match = "oar"
+sounds = "ɔːɹ"
+examples = [["board", "bɔːɹd"]]
+
+[[pass.rule]]
+match = "oa"
+sounds = "əʊ"
+examples = [["boat", "bəʊt"]]
+
+[[pass.rule]]
+match = "oi"
+sounds = "ɔɪ"
+examples = [["coin", "kɔɪn"]]
+
+[[pass.rule]]
+match = "oy"
+sounds = "ɔɪ"
+examples = [["boy", "bɔɪ"]]
+
+[[pass.rule]]
+match = "oor"
+sounds = "ɔːɹ"
+examples = [["door", "dɔːɹ"]]
+
+[[pass.rule]]
+match = "oo"
+right = ["k"]
+sounds = "ʊ"
+examples = [["book", "bʊk"]]
+
+[[pass.rule]]
+match = "oo"
+sounds = "uː"
+examples = [["moon", "muːn"]]
+
+[[pass.rule]]
+match = "our"
+right = ["$"]
+sounds = "aʊəɹ"
+examples = [["sour", "saʊəɹ"]]
+
+[[pass.rule]]
+match = "ou"
+sounds = "aʊ"
+examples = [["out", "aʊt"]]
+
+[[pass.rule]]
+match = "ow"
+sounds = "aʊ"
+examples = [["cow", "kaʊ"]]
+
+[[pass.rule]]
+match = "or"
+right = [["$", "@K", "@V", "y"]]
+sounds = "ɔːɹ"
+examples = [["corn", "kɔːɹn"], ["force", "fɔːɹs"]]
+
+[[pass.rule]]
+match = "o"
+right = ["@C", "e", "$"]
+sounds = "əʊ"
+examples = [["home", "həʊm"]]
+
+[[pass.rule]]
+match = "o"
+right = ["@C", "l", "e", "$"]
+sounds = "əʊ"
+examples = [["noble", "nəʊbəl"]]
+
+[[pass.rule]]
+match = "o"
+right = ["t", "i", "o", "n"]
+sounds = "əʊ"
+examples = [["motion", "məʊʃən"]]
+
+[[pass.rule]]
+match = "o"
+right = ["$"]
+sounds = "əʊ"
+examples = [["ago", "əɡəʊ"]]
+
+[[pass.rule]]
+match = "o"
+sounds = "ɒ"
+examples = [["hot", "hɒt"], ["long", "lɒŋ"]]
+
+[[pass.rule]]
+match = "p"
+sounds = "p"
+examples = [["pen", "pɛn"]]
+
+[[pass.rule]]
+match = "q"
+sounds = "k"
+examples = [["iraq", "ɪɹæk"]]
+
+[[pass.rule]]
+match = "r"
+sounds = "ɹ"
+examples = [["red", "ɹɛd"]]
+
+[[pass.rule]]
+match = "s"
+left = ["o", "u"]
+right = ["e", "$"]
+sounds = "s"
+examples = [["house", "haʊs"]]
+
+[[pass.rule]]
+match = "s"
+left = ["@V"]
+right = ["e", "$"]
+sounds = "z"
+examples = [["nose", "nəʊz"]]
+
+[[pass.rule]]
+match = "s"
+sounds = "s"
+examples = [["sun", "sʌn"]]
+
+[[pass.rule]]
+match = "t"
+sounds = "t"
+examples = [["ten", "tɛn"]]
+
+[[pass.rule]]
+match = "ure"
+left = [["c", "f", "m", "p"]]
+right = ["$"]
+sounds = "jʊəɹ"
+examples = [["cure", "kjʊəɹ"], ["pure", "pjʊəɹ"]]
+
+[[pass.rule]]
+match = "ur"
+right = [["$", "@K"]]
+sounds = "ɜːɹ"
+examples = [["turn", "tɜːɹn"]]
+
+[[pass.rule]]
+match = "u"
+left = [["c", "d", "f", "m", "n", "t"]]
+right = ["@C", "e", "$"]
+sounds = "juː"
+examples = [["cube", "kjuːb"], ["tune", "tjuːn"]]
+
+[[pass.rule]]
+match = "u"
+right = ["@C", "e", "$"]
+sounds = "uː"
+examples = [["rule", "ɹuːl"]]
+
+# The FOOT vowel of "full" and "push".
+[[pass.rule]]
+match = "u"
+left = [["b", "f", "p"]]
+right = ["l", "l"]
+sounds = "ʊ"
+examples = [["full", "fʊl"], ["pull", "pʊl"]]
+
+[[pass.rule]]
+match = "u"
+left = [["b", "p"]]
+right = ["s", "h"]
+sounds = "ʊ"
+examples = [["push", "pʊʃ"], ["bush", "bʊʃ"]]
+
+[[pass.rule]]
+match = "u"
+sounds = "ʌ"
+examples = [["sun", "sʌn"]]
+
+[[pass.rule]]
+match = "v"
+sounds = "v"
+examples = [["vote", "vəʊt"]]
+
+[[pass.rule]]
+match = "w"
+sounds = "w"
+examples = [["wet", "wɛt"]]
+
+[[pass.rule]]
+match = "x"
+sounds = "ks"
+examples = [["six", "sɪks"]]
+
+[[pass.rule]]
+match = "y"
+left = ["^"]
+sounds = "j"
+examples = [["yard", "jɑːɹd"]]
+
+[[pass.rule]]
+match = "y"
+left = ["^", "@O"]
+right = ["$"]
+sounds = "aɪ"
+examples = [["my", "maɪ"]]
+
+[[pass.rule]]
+match = "y"
+left = ["^", "@O", "@O"]
+right = ["$"]
+sounds = "aɪ"
+examples = [["try", "tɹaɪ"]]
+
+[[pass.rule]]
+match = "y"
+right = ["$"]
+sounds = "i"
+examples = [["funny", "fʌni"]]
+
+[[pass.rule]]
+match = "y"
+sounds = "ɪ"
+examples = [["myth", "mɪθ"]]
+
+[[pass.rule]]
+match = "z"
+sounds = "z"
+examples = [["zip", "zɪp"]]
+
+# The happY vowel is never stressed.
+[[pass]]
+type = "stress"
+strategy = "first-full"
+reduced = ["ə", "i"]
+
+[[pass.example]]
+word = "about"
+out = "əbˈaʊt"
+rule = "default"
+
+[[pass]]
+type = "sounds"
+
+[[pass.rule]]
+match = "ɹ"
+right = [["@C", "$"]]
+sounds = ""
+examples = [["car", "kˈɑː"], ["farm", "fˈɑːm"], ["care", "kˈeə"]]

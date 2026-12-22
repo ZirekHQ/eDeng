@@ -261,6 +261,18 @@ A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The fir
 - Suffixes cannot be used with `suffix-final` stress. That stress pass and its word lists read the word as written, and a repaired stem spells another word. Alternative, define stress over a repaired stem: not taken until a language needs both.
 - Limit: a repair is a spelling guess, so it can restore an `e` that was never there. An English word list (#44) has to override these words.
 
+### British English sound set
+
+The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SSB) English. Version 1 has the 24 consonants of the American set and 21 vowels in traditional symbols: `iː ɪ ɛ æ ɑː ɒ ɔː ʊ uː ʌ ɜː ə i eɪ aɪ ɔɪ əʊ aʊ ɪə eə ʊə` (#167). Voices always receive these symbols: the engine maps them to no other set, and the pack may write only symbols of its own set.
+
+- happY `i` stays apart from FLEECE `iː`, and CURE `ʊə` from FORCE `ɔː`. A voice trained on this set can then learn each one, and a list that merges them can still be written with the set.
+- Alternative, the newer symbols of the 2020s dictionaries, such as `e` for DRESS and `ɛː` for SQUARE: not taken, because #167 asks for the traditional symbols.
+- Alternative, the American vowels with British rules: not taken, because they have no `ɒ` and no centring diphthongs.
+- The letters pass writes every `r` as `ɹ`. A `sounds` pass then drops each `ɹ` before a consonant or at the end of a word. One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
+- Limit: `th` is always `θ`, so `the` and `this` are read wrong. Letters cannot tell them apart; the word list of #162 can.
+- Limit: linking and intrusive `r` between words need clause-wide sound contexts, which `sounds` passes lack (see Passes).
+- Limit: the pack has no word list, suffixes or number words, and it reads the BATH set with `æ`. Those come from #162 and the reviewer lists of #90.
+
 ### Modern Standard Arabic sound set
 
 Version 1 has 28 consonants and 6 vowels, written in IPA: `a`, `i`, `u` and long `aː`, `iː`, `uː`. Emphatic consonants carry `ˤ`, as in `sˤ`. A consonant with shadda is written twice, as in `kk` (#87).
@@ -394,7 +406,7 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 | Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | `edeng-eng-tagger` |
 
 - The permissive pack has no tagger. Apps that use it, such as App Store builds, read homographs with rules and hints.
-- British English has no chosen source.
+- British English has no chosen source for word sounds. The letter rules of `edeng-eng-gb` were written for eDeng and are under CC0 1.0, as #90 sets for new rules.
 - Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
 - Alternative, tagger data later: not taken, because tagger design (#48) needs it.
 

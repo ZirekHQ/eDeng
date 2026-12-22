@@ -14,6 +14,7 @@ use toml::Spanned;
 use crate::schema::root;
 
 const SYMBOLS: &str = include_str!("../../crates/edeng-eng/arpabet.tsv");
+const SYMBOLS_PATH: &str = "crates/edeng-eng/arpabet.tsv";
 const SPELLINGS: &str = include_str!("eng_align/spellings.toml");
 const SPELLINGS_PATH: &str = "xtask/src/eng_align/spellings.toml";
 const LISTS: [&str; 2] = [
@@ -74,7 +75,8 @@ struct Aligner {
 impl Aligner {
     fn new(table: &str, symbols: &'static str) -> Result<Self, String> {
         let file: File = toml::from_str(table).map_err(|e| format!("{SPELLINGS_PATH}: {e}"))?;
-        let mut symbols: Vec<_> = symbols.lines().filter_map(ipa).collect();
+        let symbols = symbols.lines().enumerate().map(ipa);
+        let mut symbols = symbols.collect::<Result<Vec<_>, _>>()?;
         symbols.sort_by_key(|symbol| Reverse(symbol.len()));
         let mut spellings: HashMap<char, Vec<Spelling>> = HashMap::new();
         for (letters, sounds, extra) in read(&file.spellings, 0).chain(read(&file.rare, RARE)) {
@@ -238,9 +240,10 @@ impl fmt::Display for Report {
     }
 }
 
-/// The IPA of a line of the symbol table.
-fn ipa(line: &str) -> Option<&str> {
-    line.split_once('\t').map(|(_, ipa)| ipa)
+/// The IPA of line `at`, counted from 0, of the symbol table.
+fn ipa((at, line): (usize, &str)) -> Result<&str, String> {
+    let fault = || format!("{SYMBOLS_PATH}:{}: no tab before the IPA", at + 1);
+    line.split_once('\t').map(|(_, ipa)| ipa).ok_or_else(fault)
 }
 
 fn unstressed(sound: &str) -> &str {
@@ -265,9 +268,20 @@ fn rows(lists: &[String]) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
-fn lists() -> io::Result<Vec<String>> {
-    let read = |list| fs::read_to_string(root().join(list));
+fn lists() -> Result<Vec<String>, Box<dyn Error>> {
+    let read = |path| Ok(checked(path, fs::read_to_string(root().join(path))?)?);
     LISTS.into_iter().map(read).collect()
+}
+
+/// The `list` read from `path`, or an error naming the first row after the
+/// header that has no tab between the word and its sounds.
+fn checked(path: &str, list: String) -> Result<String, String> {
+    let mut rows = list.lines().enumerate().skip(1);
+    let fault = |(at, _)| format!("{path}:{}: a row needs a word and its sounds", at + 1);
+    match rows.find(|(_, row)| !row.contains('\t')) {
+        Some(row) => Err(fault(row)),
+        None => Ok(list),
+    }
 }
 
 /// One line for each row of `word`, with its links.

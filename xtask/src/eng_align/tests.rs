@@ -99,6 +99,25 @@ fn a_table_error_names_the_file_and_the_line() {
 }
 
 #[test]
+fn a_symbol_line_without_ipa_names_the_file_and_the_line() {
+    let error = Aligner::new(SPELLINGS, "AA\tɑ\nBAD\n").err();
+    let error = error.unwrap_or_default();
+    assert!(
+        error.starts_with("crates/edeng-eng/arpabet.tsv:2: "),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_list_row_without_sounds_names_the_list_and_the_line() {
+    let got = checked("words.tsv", "written\tsay\ncat\t/kˈæt/\ndog\n".to_string());
+    let error = got.err().unwrap_or_default();
+    assert!(error.starts_with("words.tsv:3: "), "{error}");
+    let list = "written\tsay\ncat\t/kˈæt/\n".to_string();
+    assert_eq!(checked("words.tsv", list.clone()), Ok(list));
+}
+
+#[test]
 fn a_row_that_the_spellings_cannot_write_is_not_aligned() -> Outcome {
     assert_eq!(links("aaa", "/tɹˌɪpəlˈeɪ/")?, None);
     assert_eq!(links("cat", "/kˈæ/")?, None);

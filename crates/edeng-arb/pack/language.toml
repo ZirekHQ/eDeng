@@ -399,6 +399,12 @@ examples = [["قُرْآن", "qurʔaːn"]]
 
 [[pass.rule]]
 match = "أ"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ʔʔ"
+examples = [["رَأَّسَ", "raʔʔasa"]]
+
+[[pass.rule]]
+match = "أ"
 sounds = "ʔ"
 examples = [["سَأَلَ", "saʔala"]]
 
@@ -415,8 +421,20 @@ examples = [["إسْلَام", "ʔislaːm"]]
 
 [[pass.rule]]
 match = "ؤ"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ʔʔ"
+examples = [["سُؤَّال", "suʔʔaːl"]]
+
+[[pass.rule]]
+match = "ؤ"
 sounds = "ʔ"
 examples = [["مُؤْمِن", "muʔmin"]]
+
+[[pass.rule]]
+match = "ئ"
+right = [["\u0651", "\u064B\u0651", "\u064C\u0651", "\u064D\u0651", "\u064E\u0651", "\u064F\u0651", "\u0650\u0651"]]
+sounds = "ʔʔ"
+examples = [["يُرَئِّسُ", "juraʔʔisu"]]
 
 [[pass.rule]]
 match = "ئ"

@@ -1,23 +1,31 @@
 //! The Standard Southern British English language pack for eDeng.
 //!
-//! The pack writes the British sound set in traditional symbols. Its letter rules read
-//! common spelling patterns and put primary stress on the first vowel that is not reduced.
-//! A sounds pass drops an `r` that no vowel follows. It has no word list, suffixes or
-//! number words yet, so many words are read wrong.
+//! The pack writes the British sound set in traditional symbols. A listed word says the
+//! sound of its row, which rules made from the American word list. Any other word is read
+//! by the letter rules, which put primary stress on the first vowel that is not reduced.
+//! A sounds pass drops an `r` that no vowel follows. The pack has no suffixes or number
+//! words yet, so it reads many unlisted words wrong.
 
 use edeng::{LoadError, Pack, Phonemizer};
 
-/// The `language.toml` of the British English pack. It declares no word list.
+/// The `language.toml` of the British English pack. An engine loaded from it alone reads
+/// every word by the letter rules.
 pub const MANIFEST: &str = include_str!("../pack/language.toml");
 
-const FILES: &[(&str, &[u8])] = &[("language.toml", MANIFEST.as_bytes())];
+const FILES: &[(&str, &[u8])] = &[
+    ("language.toml", MANIFEST.as_bytes()),
+    (
+        "words.bin",
+        include_bytes!(concat!(env!("OUT_DIR"), "/words.bin")),
+    ),
+];
 
-/// The files of the British English pack.
+/// The files of the British English pack with its word list.
 pub fn pack() -> Pack<'static> {
     Pack::new(FILES)
 }
 
-/// The engine with the British English pack loaded.
+/// The engine with the British English pack and its word list loaded.
 pub fn phonemizer() -> Result<Phonemizer, LoadError> {
     Phonemizer::from_pack(&pack())
 }

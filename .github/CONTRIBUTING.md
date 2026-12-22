@@ -52,7 +52,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
 - `crates/edeng-eng-tagger`: the American English homograph tagger.
-- `crates/edeng-eng-gb`: the Standard Southern British English pack: its sound set, letter rules and a sounds pass that drops an `r` that no vowel follows.
+- `crates/edeng-eng-gb`: the Standard Southern British English pack: its sound set, word list, letter rules and a sounds pass that drops an `r` that no vowel follows.
 - `crates/edeng-arb`: the Modern Standard Arabic pack, for text written with its vowel marks. Its word lists come from the QCRI lexicon.
 - `crates/edeng-template`: the placeholder pack that `cargo xtask new-pack <code>` copies. See [Add a language pack](../docs/modules/ROOT/pages/new-language.adoc).
 - `xtask`: repository tasks.
@@ -85,6 +85,19 @@ links of one word:
 word. To add one, put it in `[spellings]`, or in `[rare]` when only a few words have it. A test
 fails when the example word does not use it, and another when more than 1% of the rows are not
 aligned. Do not add a spelling for a row whose sounds are wrong: correct the row instead.
+
+## British word list
+
+`cargo xtask eng-gb-words` writes `crates/edeng-eng-gb/pack/words.tsv` from the American lists. Run it
+after each change to those lists or to the rules; a test fails when the committed list differs.
+
+`xtask/src/eng_british/rules.toml` holds the rules. The first rule that fits a sound converts it. A
+rule can name the sounds around it, the letters that wrote it and the letters that follow. Each rule
+has example words, and a test fails when the rule does not convert its examples. An example row keeps
+each `ɹ`, because the pack drops the silent ones when it reads.
+
+To correct one word, edit its `say` and add a note in the third column. The command keeps every row
+with a note, also for a word that the American lists lack. Correct a wrong American sound in the American list instead.
 
 ## English homograph tagger
 

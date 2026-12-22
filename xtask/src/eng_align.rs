@@ -50,9 +50,9 @@ struct Spelling {
 }
 
 /// Letters of a word and the sounds they wrote, with their stress marks.
-struct Link<'r> {
-    letters: &'r str,
-    sounds: Vec<&'r str>,
+pub(crate) struct Link<'r> {
+    pub(crate) letters: &'r str,
+    pub(crate) sounds: Vec<&'r str>,
 }
 
 /// The first link of the cheapest alignment of the rest of a row.
@@ -66,13 +66,18 @@ struct Step {
 /// The step from each place of a row, counted in bytes and in sounds.
 type Steps = HashMap<(usize, usize), Step>;
 
-struct Aligner {
+pub(crate) struct Aligner {
     spellings: HashMap<char, Vec<Spelling>>,
     /// Longest first.
     symbols: Vec<&'static str>,
 }
 
 impl Aligner {
+    /// The aligner of the American word list.
+    pub(crate) fn american() -> Result<Self, String> {
+        Self::new(SPELLINGS, SYMBOLS)
+    }
+
     fn new(table: &str, symbols: &'static str) -> Result<Self, String> {
         let file: File = toml::from_str(table).map_err(|e| format!("{SPELLINGS_PATH}: {e}"))?;
         let symbols = symbols.lines().enumerate().map(ipa);
@@ -92,7 +97,7 @@ impl Aligner {
     /// `say`, or `None` when the spellings cannot write them or `say` is not
     /// phonemes between slashes. Of two that cost the same, the one whose first
     /// differing link has more letters wins.
-    fn align<'r>(&self, word: &'r str, say: &'r str) -> Option<Vec<Link<'r>>> {
+    pub(crate) fn align<'r>(&self, word: &'r str, say: &'r str) -> Option<Vec<Link<'r>>> {
         let sounds = self.sounds(say)?;
         let steps = self.steps(word, &sounds);
         let (mut at, mut links) = ((0, 0), Vec::new());
@@ -109,7 +114,7 @@ impl Aligner {
     }
 
     /// The sounds of a `say` between slashes, each with its stress mark.
-    fn sounds<'r>(&self, say: &'r str) -> Option<Vec<&'r str>> {
+    pub(crate) fn sounds<'r>(&self, say: &'r str) -> Option<Vec<&'r str>> {
         let mut rest = say.strip_prefix('/')?.strip_suffix('/')?;
         let mut sounds = Vec::new();
         while !rest.is_empty() {
@@ -247,7 +252,7 @@ fn ipa((at, line): (usize, &str)) -> Result<&str, String> {
     line.split_once('\t').map(|(_, ipa)| ipa).ok_or_else(fault)
 }
 
-fn unstressed(sound: &str) -> &str {
+pub(crate) fn unstressed(sound: &str) -> &str {
     sound.trim_start_matches(STRESS)
 }
 
@@ -261,7 +266,7 @@ fn written(links: &[Link<'_>]) -> String {
 }
 
 /// The `written` and `say` of each row of the lists.
-fn rows(lists: &[String]) -> impl Iterator<Item = (&str, &str)> {
+pub(crate) fn rows(lists: &[String]) -> impl Iterator<Item = (&str, &str)> {
     let lines = lists.iter().flat_map(|list| list.lines().skip(1));
     lines.filter_map(|line| {
         let mut cells = line.split('\t');
@@ -269,7 +274,7 @@ fn rows(lists: &[String]) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
-fn lists() -> Result<Vec<String>, Box<dyn Error>> {
+pub(crate) fn lists() -> Result<Vec<String>, Box<dyn Error>> {
     let text = |path| fs::read_to_string(root().join(path)).map_err(|e| format!("{path}: {e}"));
     let read = |path| Ok(checked(path, text(path)?)?);
     LISTS.into_iter().map(read).collect()
@@ -301,7 +306,7 @@ fn word_report(aligner: &Aligner, lists: &[String], word: &str) -> Result<String
 }
 
 pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
-    let (aligner, lists) = (Aligner::new(SPELLINGS, SYMBOLS)?, lists()?);
+    let (aligner, lists) = (Aligner::american()?, lists()?);
     let report = if words.is_empty() {
         Report::new(&aligner, &lists).to_string()
     } else {

@@ -5,6 +5,11 @@ inventory_version = 1
 licence = "CC0-1.0"
 source = "Standard Southern British sounds in traditional symbols, and letter rules written for eDeng from common English spelling patterns; nothing is copied from a dictionary, Britfone, Wiktionary, Wikipedia or eSpeak NG"
 
+[[data]]
+file = "words.tsv"
+licence = "BSD-2-Clause"
+source = "The word lists of edeng-eng-words, from CMUdict commit 7479086 (https://github.com/cmusphinx/cmudict) or written by hand, converted by cargo xtask eng-gb-words"
+
 # happY (i) and CURE (ʊə) stay apart from FLEECE (iː) and FORCE (ɔː).
 [inventory]
 vowels = ["iː", "ɪ", "ɛ", "æ", "ɑː", "ɒ", "ɔː", "ʊ", "uː", "ʌ", "ɜː", "ə", "i", "eɪ", "aɪ", "ɔɪ", "əʊ", "aʊ", "ɪə", "eə", "ʊə"]

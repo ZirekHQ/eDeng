@@ -1,0 +1,84 @@
+//! A listed word without a condition says its British entry.
+
+use std::error::Error;
+
+use edeng::{Input, Phonemizer, Sentence};
+
+const LIST: &str = include_str!("../pack/words.tsv");
+const LIMIT: usize = 10 * 1024 * 1024;
+const MARKS: [char; 2] = ['ˈ', 'ˌ'];
+const VOWEL_STARTS: &str = "iɪɛæɑɒɔʊuʌɜəea";
+
+fn read(engine: &Phonemizer, word: &str) -> String {
+    let out = engine.phonemize(&Input::text(word));
+    let said: Vec<String> = out.sentences.iter().map(Sentence::text).collect();
+    let joined = said.join(" ");
+    joined.strip_suffix('.').unwrap_or(&joined).to_owned()
+}
+
+/// `say` without each `ɹ` that no vowel follows.
+fn dropped(say: &str) -> String {
+    let heard = |(at, sound): (usize, char)| {
+        let mut rest = say.chars().skip(at + 1).skip_while(|c| MARKS.contains(c));
+        let kept = sound != 'ɹ' || rest.next().is_some_and(|c| VOWEL_STARTS.contains(c));
+        kept.then_some(sound)
+    };
+    say.chars().enumerate().filter_map(heard).collect()
+}
+
+/// The word and the sounds of a row that has no condition.
+fn entry(row: &str) -> Option<(&str, &str)> {
+    let cells: Vec<_> = row.split('\t').collect();
+    let (word, say) = (cells.first()?, cells.get(1)?);
+    cells
+        .get(3)
+        .is_none()
+        .then_some((*word, say.trim_matches('/')))
+}
+
+#[test]
+fn every_listed_word_says_its_entry() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let entries: Vec<_> = LIST.lines().skip(1).filter_map(entry).collect();
+    assert!(entries.len() > 100_000, "{}", entries.len());
+    let said = entries
+        .iter()
+        .map(|(word, say)| (word, read(&engine, word), dropped(say)));
+    let differs: Vec<_> = said.filter(|(_, got, want)| got != want).take(20).collect();
+    assert_eq!(differs, []);
+    Ok(())
+}
+
+#[test]
+fn a_word_whose_british_form_follows_by_rule_says_it() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (word, want) in [
+        ("farther", "fˈɑːðə"),
+        ("boat", "bˈəʊt"),
+        ("stop", "stˈɒp"),
+        ("father", "fˈɑːðə"),
+        ("marry", "mˈæɹi"),
+        ("merry", "mˈɛɹi"),
+        ("mary", "mˈeəɹi"),
+        ("hurry", "hˈʌɹi"),
+        ("furry", "fˈɜːɹi"),
+        ("student", "stjˈuːdənt"),
+        ("duke", "djˈuːk"),
+        ("news", "njˈuːz"),
+        ("secretary", "sˈɛkɹətəɹi"),
+        ("territory", "tˈɛɹɪtəɹi"),
+        ("hostile", "hˈɒstaɪl"),
+    ] {
+        assert_eq!(read(&engine, word), want, "{word}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_compiled_list_stays_under_10_mb() -> Result<(), Box<dyn Error>> {
+    let engine = Phonemizer::from_toml_named("language.toml", edeng_eng_gb::MANIFEST)?;
+    let compiled = engine.compile_lexicon(LIST);
+    let bytes = compiled.map_err(|errors| format!("{:?}", errors.first()))?;
+    assert!(bytes.len() < LIMIT, "{}", bytes.len());
+    Ok(())
+}

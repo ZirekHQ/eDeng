@@ -1,0 +1,522 @@
+# How a sound of the American word list becomes a Standard Southern British one.
+# The first rule that fits a sound converts it, and a sound that no rule fits
+# stays. Every condition reads the American sounds. A rule may name:
+#   sound          the sounds it converts
+#   letters        the letters that wrote the sound
+#   after_letters  the letters that wrote the sound before it
+#   after          the sound before it
+#   before         the sounds after it, one list for each; `$` is the word end
+#   stress         the stress marks that the sound may carry; "" is none
+#   begins, rest   how the word begins, and how it goes on after `letters`
+#   stem           true when the word up to `letters`, or without a doubled last
+#                  letter, is a listed word that ends in the sound
+# `say` takes the stress mark. `onset` comes before the mark. Each example is a
+# word and its British row, with every `ɹ` that the pack drops at read time.
+licence = "CC0-1.0"
+source = "Rules and example words written for eDeng from the known differences between American and Standard Southern British English; nothing is copied from a dictionary, Britfone, Wiktionary, Wikipedia or eSpeak NG"
+
+# What a rule says without the stress mark of the sound.
+reduced = ["ə", "əɹ", "i"]
+
+[classes]
+V = ["ɑ", "æ", "ʌ", "ə", "ɔ", "aʊ", "aɪ", "ɛ", "ɝ", "ɚ", "eɪ", "ɪ", "i", "oʊ", "ɔɪ", "ʊ", "u"]
+C = ["p", "b", "t", "d", "k", "ɡ", "tʃ", "dʒ", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ", "h", "m", "n", "ŋ", "l", "ɹ", "w", "j"]
+
+# Words that the -ory and CLOTH rules would read wrong
+
+[[rule]]
+sound = ["ɔ"]
+before = [["ɹ"]]
+begins = ["boric", "multistory", "understory", "warring$"]
+say = "ɔː"
+examples = [["boric", "bˈɔːɹɪk"], ["multistory", "mˈʌltistˌɔːɹi"], ["warring", "wˈɔːɹɪŋ"]]
+
+# -ary, -ery, -ory, -berry and -mony
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["a", "e"]
+before = [["ɹ"], ["i"]]
+stress = ["", "ˌ"]
+rest = ["ry$", "ry's$", "ries$"]
+say = "ə"
+examples = [["secretary", "sˈɛkɹətəɹi"], ["library", "lˈaɪbɹəɹi"], ["cemetery", "sˈɛmətəɹi"]]
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["e"]
+after = ["b"]
+before = [["ɹ"], ["i"]]
+stress = ["", "ˌ"]
+rest = ["rry$", "rry's$", "rries$"]
+say = "ə"
+examples = [["strawberry", "stɹˈɔːbəɹi"]]
+
+[[rule]]
+sound = ["ɔ"]
+letters = ["o"]
+before = [["ɹ"], ["i"]]
+stress = ["", "ˌ"]
+rest = ["ry$", "ry's$", "ries$"]
+say = "ə"
+examples = [["category", "kˈætəɡəɹi"]]
+
+[[rule]]
+sound = ["oʊ"]
+letters = ["o"]
+after = ["m"]
+before = [["n"], ["i"]]
+stress = ["", "ˌ"]
+rest = ["ny$", "ny's$", "nies$"]
+say = "ə"
+examples = [["ceremony", "sˈɛɹəməni"]]
+
+# -ile
+
+[[rule]]
+sound = ["ə"]
+letters = ["i"]
+before = [["l"], ["$", "z"]]
+rest = ["le$", "les$", "le's$"]
+say = "aɪ"
+examples = [["fertile", "fˈɜːɹtaɪl"], ["missiles", "mˈɪsaɪlz"]]
+
+# The aligner gives the `i` of -gile to the consonant.
+[[rule]]
+sound = ["ə"]
+letters = ["le"]
+after_letters = ["gi"]
+before = [["l"], ["$", "z"]]
+say = "aɪ"
+examples = [["agile", "ˈædʒaɪl"], ["fragile", "fɹˈædʒaɪl"]]
+
+# GOAT
+
+[[rule]]
+sound = ["oʊ"]
+before = [["ɹ"], ["$", "@C"]]
+say = "ɔː"
+examples = [["foreskin", "fˈɔːɹskˌɪn"]]
+
+[[rule]]
+sound = ["oʊ"]
+letters = ["ough"]
+after = ["ɝ"]
+stress = ["", "ˌ"]
+say = "ə"
+examples = [["thorough", "θˈʌɹə"]]
+
+[[rule]]
+sound = ["oʊ"]
+say = "əʊ"
+examples = [["go", "ɡˈəʊ"], ["window", "wˈɪndəʊ"]]
+
+# LOT and PALM: the letters tell them apart.
+
+[[rule]]
+sound = ["ɑ", "ɔ"]
+begins = ["wallet", "wallop", "yacht"]
+say = "ɒ"
+examples = [["wallet", "wˈɒlət"], ["yacht", "jˈɒt"]]
+
+[[rule]]
+sound = ["ʌ"]
+letters = ["o"]
+begins = ["of$", "from$", "hereof$", "thereof$", "whereof$"]
+say = "ɒ"
+examples = [["from", "fɹˈɒm"], ["thereof", "ðˌeəɹˈɒv"]]
+
+[[rule]]
+sound = ["ʌ"]
+letters = ["a"]
+after_letters = ["w", "wh"]
+say = "ɒ"
+examples = [["what", "wˈɒt"]]
+
+[[rule]]
+sound = ["ɑ"]
+letters = ["o"]
+before = [["ɹ"], ["@V"]]
+say = "ɒ"
+examples = [["sorry", "sˈɒɹi"], ["tomorrow", "təmˈɒɹˌəʊ"]]
+
+[[rule]]
+sound = ["ɑ"]
+before = [["ɹ"]]
+say = "ɑː"
+examples = [["car", "kˈɑːɹ"], ["quark", "kwˈɑːɹk"]]
+
+[[rule]]
+sound = ["ɑ"]
+letters = ["a"]
+after_letters = ["w", "wh", "qu"]
+say = "ɒ"
+examples = [["want", "wˈɒnt"], ["quality", "kwˈɒləti"]]
+
+[[rule]]
+sound = ["ɑ", "ɔ"]
+letters = ["au"]
+begins = ["austr", "because", "cauliflower", "sausage"]
+say = "ɒ"
+examples = [["because", "bɪkˈɒz"], ["sausage", "sˈɒsədʒ"]]
+
+[[rule]]
+sound = ["ɑ"]
+letters = ["au", "aw"]
+say = "ɔː"
+examples = [["awkward", "ˈɔːkwəɹd"]]
+
+[[rule]]
+sound = ["ɑ"]
+letters = ["o", "oh", "ou", "ow", "e"]
+say = "ɒ"
+examples = [["hot", "hˈɒt"], ["john", "dʒˈɒn"], ["cough", "kˈɒf"], ["knowledge", "nˈɒlədʒ"], ["entree", "ˈɒntɹˌeɪ"]]
+
+[[rule]]
+sound = ["ɑ"]
+say = "ɑː"
+examples = [["father", "fˈɑːðəɹ"]]
+
+# CLOTH joins LOT; THOUGHT, NORTH and FORCE are one vowel.
+
+[[rule]]
+sound = ["ɔ"]
+before = [["ɹ"], ["@V"]]
+begins = [
+    "amoral", "balmoral", "choreogr", "coracle", "coral$", "coral's$", "corals$", "corinth", "coronar", "coronat",
+    "coroner", "coronet", "demoral", "dorothy", "florentine", "florid", "forage", "foraging", "foray", "foreign",
+    "horace$", "horace's$", "horizontal", "horoscop", "immoral", "laurel", "laurence", "lawrence", "moral$", "morali", "morally",
+    "morals$", "moribund", "oracle", "orang", "orator", "oregano", "oregon", "orific", "origam", "origin",
+    "pejorative", "unorigin",
+]
+say = "ɒ"
+examples = [
+    ["moral", "mˈɒɹəl"], ["coral", "kˈɒɹəl"], ["laurel", "lˈɒɹəl"], ["lawrence", "lˈɒɹəns"], ["florida", "flˈɒɹədə"],
+    ["foreign", "fˈɒɹən"], ["orange", "ˈɒɹəndʒ"], ["oracle", "ˈɒɹəkəl"], ["oratory", "ˈɒɹətəɹi"], ["forage", "fˈɒɹɪdʒ"],
+]
+
+[[rule]]
+sound = ["ɔ"]
+letters = ["o"]
+before = [["ɹ"], ["@V"]]
+rest = ["rr", "rence", "rest", "ric", "ris", "ritar", "ritat", "rities", "ritiz", "rity"]
+say = "ɒ"
+examples = [["horror", "hˈɒɹəɹ"], ["forest", "fˈɒɹəst"], ["historic", "hɪstˈɒɹɪk"], ["authority", "əθˈɒɹəti"]]
+
+[[rule]]
+sound = ["ɔ"]
+letters = ["a"]
+after_letters = ["w", "qu"]
+before = [["ɹ"], ["@V"]]
+rest = ["rr", "rant"]
+say = "ɒ"
+examples = [["quarrel", "kwˈɒɹəl"]]
+
+[[rule]]
+sound = ["ɔ"]
+before = [["ɹ"]]
+say = "ɔː"
+examples = [["north", "nˈɔːɹθ"], ["story", "stˈɔːɹi"], ["chloride", "klˈɔːɹaɪd"], ["oral", "ˈɔːɹəl"], ["chorus", "kˈɔːɹəs"]]
+
+[[rule]]
+sound = ["ɔ"]
+letters = ["a"]
+after_letters = ["w", "wh", "qu"]
+before = [["n", "ŋ", "s", "ʃ", "tʃ"]]
+say = "ɒ"
+examples = [["wanted", "wˈɒntɪd"]]
+
+[[rule]]
+sound = ["ɔ"]
+letters = ["o", "ou"]
+say = "ɒ"
+examples = [["dog", "dˈɒɡ"], ["lost", "lˈɒst"]]
+
+[[rule]]
+sound = ["ɔ"]
+say = "ɔː"
+examples = [["thought", "θˈɔːt"], ["ball", "bˈɔːl"]]
+
+# marry, merry and Mary
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["a"]
+before = [["ɹ"], ["@V"]]
+begins = ["appar", "transpar"]
+say = "æ"
+examples = [["apparent", "əpˈæɹənt"]]
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["a"]
+before = [["ɹ"], ["@V"]]
+begins = ["garish", "pharaoh", "rarities", "rarity"]
+say = "eə"
+examples = [["garish", "ɡˈeəɹɪʃ"], ["pharaoh", "fˈeəɹəʊ"], ["rarity", "ɹˈeəɹəti"]]
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["a"]
+before = [["ɹ"], ["@V"]]
+rest = ["re", "rah$", "rea", "ria", "rie", "ring", "rio", "riu", "ry$", "ry's$", "rying$"]
+say = "eə"
+examples = [["parent", "pˈeəɹənt"], ["various", "vˈeəɹiəs"], ["caring", "kˈeəɹɪŋ"], ["vary", "vˈeəɹi"]]
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["a"]
+before = [["ɹ"], ["@V"]]
+say = "æ"
+examples = [["marry", "mˈæɹi"], ["character", "kˈæɹɪktəɹ"], ["parity", "pˈæɹəti"]]
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["e"]
+after_letters = ["th", "wh"]
+before = [["ɹ"], ["@V"]]
+rest = ["re"]
+say = "eə"
+examples = [["wherever", "weəɹˈɛvəɹ"]]
+
+[[rule]]
+sound = ["ɛ"]
+letters = ["e", "u"]
+before = [["ɹ"], ["@V"]]
+say = "ɛ"
+examples = [["merry", "mˈɛɹi"], ["bury", "bˈɛɹi"]]
+
+[[rule]]
+sound = ["ɛ"]
+before = [["ɹ"]]
+say = "eə"
+examples = [["where", "wˈeəɹ"], ["scarce", "skˈeəɹs"], ["fairy", "fˈeəɹi"]]
+
+[[rule]]
+sound = ["eɪ"]
+before = [["ɹ"], ["$", "@C"]]
+say = "eə"
+examples = [["ploughshare", "plˈaʊʃeəɹ"]]
+
+# NEAR and CURE
+
+[[rule]]
+sound = ["ɪ"]
+letters = ["i", "y"]
+before = [["ɹ"], ["@V"]]
+say = "ɪ"
+examples = [["miracle", "mˈɪɹəkəl"], ["lyric", "lˈɪɹɪk"]]
+
+[[rule]]
+sound = ["ɪ"]
+before = [["ɹ"], ["@V"]]
+stress = [""]
+say = "ɪ"
+examples = [["erase", "ɪɹˈeɪs"]]
+
+[[rule]]
+sound = ["ɪ"]
+before = [["ɹ"]]
+say = "ɪə"
+examples = [["near", "nˈɪəɹ"], ["hero", "hˈɪəɹəʊ"]]
+
+# The prefix re- keeps its own vowel.
+[[rule]]
+sound = ["i"]
+before = [["ɹ"]]
+begins = ["prer", "rer"]
+say = "iː"
+examples = [["rerunning", "ɹˈiːɹˈʌnɪŋ"]]
+
+[[rule]]
+sound = ["i"]
+before = [["ɹ"]]
+stress = ["ˈ", "ˌ"]
+say = "ɪə"
+examples = [["here", "hˈɪəɹ"]]
+
+[[rule]]
+sound = ["u", "ʊ"]
+letters = ["u", "eu"]
+after = ["t", "d", "n"]
+before = [["ɹ"]]
+onset = "j"
+say = "ʊə"
+examples = [["during", "djˈʊəɹɪŋ"], ["neurotic", "njʊəɹˈɒtɪk"]]
+
+[[rule]]
+sound = ["u", "ʊ"]
+before = [["ɹ"]]
+say = "ʊə"
+examples = [["cure", "kjˈʊəɹ"], ["poor", "pˈʊəɹ"]]
+
+# FIRE and HOUR before an `ɹ` that no full vowel follows
+
+[[rule]]
+sound = ["aɪ"]
+before = [["ɹ"], ["$", "@C", "ə", "ɚ", "ɪ", "i"]]
+say = "aɪə"
+examples = [["virus", "vˈaɪəɹəs"], ["retired", "ɹɪtˈaɪəɹd"]]
+
+[[rule]]
+sound = ["aʊ"]
+before = [["ɹ"], ["$", "@C", "ə", "ɚ", "ɪ", "i"]]
+say = "aʊə"
+examples = [["hourly", "ˈaʊəɹli"]]
+
+# GOOSE, with a yod after t, d and n
+
+[[rule]]
+sound = ["u"]
+before = [["$"]]
+begins = ["gnu$", "impromptu$"]
+onset = "j"
+say = "uː"
+examples = [["gnu", "njˈuː"], ["impromptu", "ˌɪmpɹˈɒmptjuː"]]
+
+[[rule]]
+sound = ["u"]
+letters = ["u"]
+before = [["$"]]
+say = "uː"
+examples = [["bantu", "bˈæntuː"]]
+
+[[rule]]
+sound = ["u"]
+letters = ["u", "ue", "ui", "eu", "ew"]
+after = ["t", "d", "n"]
+onset = "j"
+say = "uː"
+examples = [["tune", "tjˈuːn"], ["new", "njˈuː"], ["duty", "djˈuːti"], ["avenue", "ˈævənjˌuː"]]
+
+[[rule]]
+sound = ["u"]
+say = "uː"
+examples = [["food", "fˈuːd"], ["true", "tɹˈuː"]]
+
+# FLEECE and happY
+
+[[rule]]
+sound = ["i"]
+letters = ["i"]
+stress = [""]
+rest = ["ce$", "de$", "le$", "ne$", "que$", "se$", "te$", "ve$", "ze$"]
+say = "iː"
+examples = [["chlorine", "klˈɔːɹiːn"]]
+
+[[rule]]
+sound = ["i"]
+letters = ["y", "ey", "ie", "i"]
+stress = [""]
+say = "i"
+examples = [["happy", "hˈæpi"], ["cities", "sˈɪtiz"], ["everybody", "ˈɛvɹibˌɒdi"]]
+
+[[rule]]
+sound = ["i"]
+letters = ["y", "ey", "ie"]
+before = [["$"]]
+stress = ["ˌ"]
+say = "i"
+examples = [["ability", "əbˈɪləti"]]
+
+[[rule]]
+sound = ["i"]
+letters = ["i"]
+before = [["@V"]]
+stress = ["ˌ"]
+say = "i"
+examples = [["idiot", "ˈɪdiət"], ["librarian", "laɪbɹˈeəɹiən"]]
+
+[[rule]]
+sound = ["i"]
+before = [["$", "@V"]]
+stress = [""]
+say = "i"
+examples = [["coffee", "kˈɒfi"], ["create", "kɹiˈeɪt"]]
+
+[[rule]]
+sound = ["i"]
+say = "iː"
+examples = [["see", "sˈiː"], ["automobile", "ˈɔːtəməʊbˌiːl"]]
+
+# hurry, furry and NURSE
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["er"]
+before = [["ɹ"]]
+say = "ɛ"
+examples = [["deterrent", "dɪtˈɛɹənt"]]
+
+[[rule]]
+sound = ["ɝ"]
+before = [["ɹ"]]
+say = "ɜː"
+examples = [["obeirne", "əʊbˈɜːɹn"]]
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["urr", "irr", "err"]
+stem = true
+rest = ["able$", "al$", "als$", "ed$", "er$", "ers$", "ing$", "ings$"]
+say = "ɜːɹ"
+examples = [["occurring", "əkˈɜːɹɪŋ"], ["stirring", "stˈɜːɹɪŋ"], ["referral", "ɹɪfˈɜːɹəl"]]
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["irr", "urr"]
+begins = ["blurr", "furrier", "furry", "whirr"]
+say = "ɜːɹ"
+examples = [["furry", "fˈɜːɹi"], ["blurry", "blˈɜːɹi"], ["whirring", "wˈɜːɹɪŋ"]]
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["urr", "orr", "our", "or"]
+before = [["@V"]]
+say = "ʌɹ"
+examples = [["hurry", "hˈʌɹi"], ["worry", "wˈʌɹi"], ["courage", "kˈʌɹədʒ"], ["occurrence", "əkˈʌɹəns"]]
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["irr", "yr"]
+before = [["@V"]]
+say = "ɪɹ"
+examples = [["squirrel", "skwˈɪɹəl"], ["syrup", "sˈɪɹəp"]]
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["err"]
+before = [["@V"]]
+say = "ɛɹ"
+examples = [["deterrence", "dɪtˈɛɹəns"]]
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["ur", "ure"]
+before = [["@V"]]
+say = "ʊəɹ"
+examples = [["urine", "jˈʊəɹən"]]
+
+[[rule]]
+sound = ["ɝ"]
+letters = ["er"]
+before = [["@V"]]
+stress = ["", "ˌ"]
+say = "əɹ"
+examples = [["liberal", "lˈɪbəɹəl"]]
+
+[[rule]]
+sound = ["ɝ"]
+say = "ɜːɹ"
+examples = [["bird", "bˈɜːɹd"], ["her", "hˈɜːɹ"]]
+
+[[rule]]
+sound = ["ɚ"]
+before = [["ɹ"]]
+say = "ə"
+examples = [["override", "ˈəʊvəɹˌaɪd"]]
+
+[[rule]]
+sound = ["ɚ"]
+say = "əɹ"
+examples = [["letter", "lˈɛtəɹ"], ["surprise", "səɹpɹˈaɪz"]]

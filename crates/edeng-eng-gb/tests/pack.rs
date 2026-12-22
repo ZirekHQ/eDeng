@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, Sentence};
+use edeng::{Input, Phonemizer, Sentence};
 use edeng_testkit::run_examples;
 
 const GOLDEN: &str = include_str!("golden_words.tsv");
@@ -13,9 +13,13 @@ const VOWELS: [&str; 21] = [
 ];
 
 fn read(word: &str) -> Result<String, Box<dyn Error>> {
-    let out = edeng_eng_gb::phonemizer()?.phonemize(&Input::text(word));
+    Ok(read_with(&edeng_eng_gb::phonemizer()?, word))
+}
+
+fn read_with(engine: &Phonemizer, word: &str) -> String {
+    let out = engine.phonemize(&Input::text(word));
     let said: Vec<String> = out.sentences.iter().map(Sentence::text).collect();
-    Ok(said.join(" ").trim_end_matches('.').to_owned())
+    said.join(" ").trim_end_matches('.').to_owned()
 }
 
 #[test]
@@ -79,15 +83,21 @@ fn every_example_of_the_pack_passes() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn every_golden_word_matches() -> Result<(), Box<dyn Error>> {
+fn every_golden_word_matches_with_and_without_the_list() -> Result<(), Box<dyn Error>> {
     let rows: Vec<_> = GOLDEN
         .lines()
         .skip(1)
         .filter_map(|line| line.split_once('\t'))
         .collect();
     assert!(!rows.is_empty() && rows.len() == GOLDEN.lines().count() - 1);
+    let letters = Phonemizer::from_toml_named("language.toml", edeng_eng_gb::MANIFEST)?;
     for (word, want) in rows {
         assert_eq!(read(word)?, want, "{word}");
+        assert_eq!(
+            read_with(&letters, word),
+            want,
+            "{word} by the letter rules"
+        );
     }
     Ok(())
 }

@@ -64,7 +64,7 @@ fn joins(engine: &Phonemizer, homographs: &str, list: &str) -> Result<(), String
 /// Replaces the file at `path`, which keeps its old text if the write fails.
 /// Fails if the staging file beside it already exists, as when another run has
 /// it.
-fn replace(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn replace(path: &Path, text: &str) -> io::Result<()> {
     let new = path.with_extension("tsv.new");
     let mut staged = create(&new)?;
     let written = staged.write_all(text.as_bytes());
@@ -122,7 +122,7 @@ fn text<'r>(rows: impl Iterator<Item = &'r str>) -> String {
 }
 
 /// Each line of `list` that the engine refuses, with its word.
-fn refusals<'l>(engine: &Phonemizer, list: &'l str) -> Vec<(&'l str, LexiconError)> {
+pub(crate) fn refusals<'l>(engine: &Phonemizer, list: &'l str) -> Vec<(&'l str, LexiconError)> {
     let errors = engine.parse_lexicon(list).err().unwrap_or_default();
     let lines: Vec<&str> = list.lines().collect();
     let word = |error: LexiconError| {

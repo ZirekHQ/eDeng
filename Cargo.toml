@@ -17,6 +17,13 @@ edeng-kmr = { version = "=0.1.0-alpha.1", path = "crates/edeng-kmr" }
 edeng-normalize = { version = "=0.1.0-alpha.1", path = "crates/edeng-normalize" }
 edeng-testkit = { version = "=0.1.0-alpha.1", path = "crates/edeng-testkit" }
 
+# Tests and build scripts read word lists of over 100,000 rows.
+[profile.dev.package.edeng]
+opt-level = 1
+
+[profile.dev.package.xtask]
+opt-level = 1
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

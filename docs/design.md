@@ -269,9 +269,9 @@ The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SS
 - Alternative, the newer symbols of the 2020s dictionaries, such as `e` for DRESS and `ɛː` for SQUARE: not taken, because #167 asks for the traditional symbols.
 - Alternative, the American vowels with British rules: not taken, because they have no `ɒ` and no centring diphthongs.
 - The letters pass writes every `r` as `ɹ`. A `sounds` pass then drops each `ɹ` before a consonant or at the end of a word. One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
-- Limit: `th` is always `θ`, so `the` and `this` are read wrong. Letters cannot tell them apart; the word list of #162 can.
+- Limit: `th` is always `θ`, so `the` and `this` are read wrong. Letters cannot tell them apart. The word list does, so only unlisted words are affected.
 - Limit: linking and intrusive `r` between words need clause-wide sound contexts, which `sounds` passes lack (see Passes).
-- Limit: the pack has no word list, suffixes or number words, and it reads the BATH set with `æ`. Those come from #162 and the reviewer lists of #90.
+- Limit: the pack has no suffixes or number words, and it reads the BATH set with `æ`. The BATH words come from the reviewer lists of #90.
 
 ### Modern Standard Arabic sound set
 
@@ -379,6 +379,17 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - Alternative, a statistical aligner trained on the list: not taken, because it links every row, also one whose sounds do not match its letters, and nobody can correct one link by hand.
 - Alternative, the letter rules of `edeng-eng` run backwards: not taken, because they choose one sound for each spelling in its context, and the list holds many words that they read wrong.
 
+### British word list
+
+`cargo xtask eng-gb-words` converts the American lists once into `pack/words.tsv` of `edeng-eng-gb`, and the build script compiles that file (#162). The rules are a data table over the links of the aligner. Each rule names a sound, its context and its letters, and carries example words that run as tests. A test compares the committed list with a new conversion, so the two lists cannot drift apart.
+- The rows keep every `ɹ`, and the `sounds` pass drops the silent ones at read time. A linking `r` (#166) then has the sound it needs.
+- `hurry` and `furry` have the same American vowel. A rule asks whether the word without its ending is listed and ends in that vowel, as `occur` in `occurring`. `fur` is listed, but so are `cur` and `slur`, and `curry` and `slurry` keep the vowel of `hurry`. So the rule covers verb endings, and names the few adjectives such as `furry`.
+- A row that is not aligned converts by the rules that need no letters.
+- Alternative, convert in the build script: not taken, because a reviewer could not see or correct a row, and each build would run the aligner.
+- Alternative, convert at read time with `sounds` passes: not taken, because a pass sees no letters, and `hot` and `father` need them.
+- Alternative, a second crate for the list, as `edeng-eng-words`: not taken, because the letter rules alone read too many words wrong to be used without it.
+- Limit: the rules leave unstressed vowels as CMUdict has them, so `military` can differ from British dictionaries. Names get the rules of common words.
+
 ## 12. Licence and distribution
 
 - eDeng is MPL-2.0, except `edeng-kmr`, which is GPL-3.0-or-later. A program that includes `edeng-kmr` is distributed under GPL-3.0-or-later.
@@ -403,10 +414,11 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 | Use | Source | Stated licence | Goes into |
 |---|---|---|---|
 | Word sounds, American English | [CMUdict](https://github.com/cmusphinx/cmudict) | BSD-2-Clause | The permissive pack |
+| Word sounds, British English | CMUdict, converted by our own rules | BSD-2-Clause | `edeng-eng-gb` |
 | Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | `edeng-eng-tagger` |
 
 - The permissive pack has no tagger. Apps that use it, such as App Store builds, read homographs with rules and hints.
-- British English has no chosen source for word sounds. The letter rules of `edeng-eng-gb` were written for eDeng and are under CC0 1.0, as #90 sets for new rules.
+- British English word sounds are derived from CMUdict, so the list stays under BSD-2-Clause. The conversion rules and the letter rules of `edeng-eng-gb` were written for eDeng and are under CC0 1.0, as #90 sets for new rules.
 - Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
 - Alternative, tagger data later: not taken, because tagger design (#48) needs it.
 
@@ -470,7 +482,6 @@ The English voice is trained after 0.1.
 
 ## 16. Open items
 
-- A source for British English word sounds.
 - Language pack format, versioning and hosting.
 - Whether `edeng-ssml` ships in 0.1.
 - Who retrains English, Spanish and Arabic voices.

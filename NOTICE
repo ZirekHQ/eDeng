@@ -6,8 +6,8 @@ MPL-2.0 code can be combined with code under the GNU GPL, LGPL and AGPL.
 Material derived from eSpeak NG is only in `crates/edeng-kmr/`. The credits for it, and for the
 other projects that crate takes material from, are in `crates/edeng-kmr/NOTICE`.
 
-The sound set, the symbol table and the word lists in `crates/edeng-eng/`, and the word list in
-`crates/edeng-eng-words/`, come from CMUdict
+The sound set, the symbol table and the word lists in `crates/edeng-eng/`, and the word lists in
+`crates/edeng-eng-words/` and `crates/edeng-eng-gb/`, come from CMUdict
 (https://github.com/cmusphinx/cmudict), under the BSD-2-Clause licence:
 
     Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.

@@ -1,6 +1,6 @@
 = Provenance log
 
-A provenance log records, for each file of a pack crate, who wrote it, what they could see while they wrote it, and the date. When an AI tool wrote a file, the log also names the model and keeps the prompts. The clean Kurmanji pack (https://github.com/ZirekHQ/eDeng/issues/78[eDeng#78]) needs this record to show that its authors never saw eSpeak NG or the old pack. The same record covers what https://nlnet.nl/foundation/policies/generativeAI/[NLnet's generative AI policy] asks a funded project to disclose.
+A provenance log records, for each file of a pack crate, who wrote it, what they could see while they wrote it, and the date. When an AI tool wrote a file, the log also names the model and keeps the prompts. The clean Kurmanji pack (https://github.com/ZirekHQ/eDeng/issues/78[eDeng#78]) needs this record to show that its authors never saw eSpeak NG or the old pack. The same record gives the per-contribution disclosure that https://nlnet.nl/foundation/policies/generativeAI/[NLnet's generative AI policy] recommends to a funded project. The policy also requires a project-level summary of the project's stance on generative AI in the README, the man or info pages and the website. The log does not replace that summary.
 
 A pack crate has a log when it holds `provenance.toml` at its root. `cargo xtask data` then checks the log. A crate without the file is not checked.
 

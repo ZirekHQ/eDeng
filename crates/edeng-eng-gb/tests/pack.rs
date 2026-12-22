@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, Phonemizer, Sentence};
+use edeng::{Input, Note, Phonemizer, Sentence, Span};
 use edeng_testkit::run_examples;
 
 const GOLDEN: &str = include_str!("golden_words.tsv");
@@ -108,5 +108,87 @@ fn an_r_links_to_a_vowel_of_the_next_word_only() -> Result<(), Box<dyn Error>> {
     assert_eq!(read("far gone")?, "fˈɑː ɡˈɒn");
     assert_eq!(read("far, away")?, "fˈɑː,əwˈeɪ");
     assert_eq!(read("far")?, "fˈɑː");
+    Ok(())
+}
+
+fn modern(engine: &Phonemizer, text: &str) -> Option<String> {
+    let notation = engine.notation("modern")?;
+    let out = engine.phonemize(&Input::text(text));
+    let said: Vec<String> = out.sentences.iter().map(|s| notation.text(s)).collect();
+    Some(said.join(" ").trim_end_matches('.').to_owned())
+}
+
+#[test]
+fn the_modern_notation_shows_other_symbols_for_the_same_sounds() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let rows = [
+        ("boat", "bˈəʊt", "bˈəwt"),
+        ("care", "kˈeə", "kˈɛː"),
+        ("cat", "kˈæt", "kˈat"),
+        ("hot", "hˈɒt", "hˈɔt"),
+        ("book", "bˈʊk", "bˈɵk"),
+        ("sea", "sˈiː", "sˈɪj"),
+        ("moon", "mˈuːn", "mˈʉwn"),
+        ("day", "dˈeɪ", "dˈɛj"),
+        ("time", "tˈaɪm", "tˈɑjm"),
+        ("boy", "bˈɔɪ", "bˈoj"),
+        ("cow", "kˈaʊ", "kˈaw"),
+        ("saw", "sˈɔː", "sˈoː"),
+        ("bird", "bˈɜːd", "bˈəːd"),
+        ("deer", "dˈɪə", "dˈɪː"),
+        ("cure", "kjˈʊə", "kjˈɵː"),
+        ("happy", "hˈæpi", "hˈapi"),
+        ("far away", "fˈɑːɹ əwˈeɪ", "fˈɑːɹ əwˈɛj"),
+    ];
+    for (word, voice, shown) in rows {
+        assert_eq!(read_with(&engine, word), voice, "{word}");
+        assert_eq!(modern(&engine, word).as_deref(), Some(shown), "{word}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_modern_notation_changes_these_vowels_and_no_other_symbol() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let notation = engine.notation("modern").ok_or("no notation")?;
+    let inventory = engine.inventory();
+    let mut changed = Vec::new();
+    for symbol in inventory.vowels.iter().chain(inventory.consonants) {
+        let note = Note::Phonemes(symbol.clone());
+        let out = engine.phonemize(&Input::text("x").with_note(Span::new(0, 1), note)?);
+        let sentence = out.sentences.first().ok_or("no sentence")?;
+        assert_eq!(sentence.text(), format!("{symbol}."));
+        if notation.text(sentence) != sentence.text() {
+            changed.push(symbol.as_str());
+        }
+    }
+    let want = [
+        "iː", "æ", "ɒ", "ɔː", "ʊ", "uː", "ɜː", "eɪ", "aɪ", "ɔɪ", "əʊ", "aʊ", "ɪə", "eə", "ʊə",
+    ];
+    assert_eq!(changed, want);
+    Ok(())
+}
+
+#[test]
+fn modern_symbols_in_a_caller_list_can_read_as_other_sounds() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let lexicon = engine.parse_lexicon("written\tsay\tnote\nzirek\t/zˈəwk/\t\n");
+    let engine = engine.with_lexicon(lexicon.map_err(|e| format!("{e:?}"))?)?;
+    let out = engine.phonemize(&Input::text("zirek"));
+    let words = out.sentences.iter().flat_map(|s| &s.clauses);
+    let parts = words.flat_map(|c| &c.words).flat_map(|w| &w.parts);
+    let symbols: Vec<_> = parts.flat_map(|p| &p.phonemes).map(|p| &p.symbol).collect();
+    assert_eq!(symbols, ["z", "ə", "w", "k"]);
+    Ok(())
+}
+
+#[test]
+fn a_caller_list_is_written_in_traditional_symbols() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let list = |say: &str| format!("written\tsay\tnote\nzirek\t/{say}/\t\n");
+    assert!(engine.parse_lexicon(&list("zˈɵk")).is_err());
+    let lexicon = engine.parse_lexicon(&list("zˈəʊk"));
+    let engine = engine.with_lexicon(lexicon.map_err(|e| format!("{e:?}"))?)?;
+    assert_eq!(modern(&engine, "zirek").as_deref(), Some("zˈəwk"));
     Ok(())
 }

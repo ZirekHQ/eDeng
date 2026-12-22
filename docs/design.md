@@ -188,6 +188,7 @@ impl Phonemizer {
     pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>>;
     pub fn with_lexicon(self, lexicon: Lexicon) -> Result<Self, ForeignSymbol>;
     pub fn inventory(&self) -> Inventory<'_>;
+    pub fn notation(&self, name: &str) -> Option<Notation<'_>>;
     pub fn phonemize(&self, input: &Input) -> Phonemization;
 }
 ```
@@ -201,6 +202,10 @@ This is a sketch. All public data types are `#[non_exhaustive]`. A `Pack` holds 
 - **`skipped`:** byte ranges of characters the engine could not read. Punctuation that the engine drops on purpose is not listed.
 - **Streaming:** the caller can take one sentence at a time.
 - **Text form:** one string per sentence, as `dengjen` consumes today.
+- **Notations:** a pack may name other symbols to show its sounds in, one form for each symbol of the inventory (#169). `Phonemizer::notation(name)` finds a notation, and `Notation::text` writes a sentence with it. The output tree always holds inventory symbols, so a voice receives a notation only when the caller passes it the text of `Notation::text`.
+  - Alternative, a setting on `Phonemizer` or `Input` that changes the output tree: not taken, because a voice would then receive symbols it was not trained on.
+  - Alternative, a second pack: not taken, because its rules and word list would repeat the first pack's.
+  - Alternative, list only the symbols that differ: not taken, because a symbol added to the inventory later would show in the wrong notation without an error.
 - **IPA segmentation:** longest symbol first. The loader rejects stress before a consonant. Golden tests compare text.
 - **Threads:** `Phonemizer` is `Send + Sync`. A test checks this.
 
@@ -269,10 +274,11 @@ A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The fir
 
 ### British English sound set
 
-The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SSB) English. Version 1 has the 24 consonants of the American set and 21 vowels in traditional symbols: `iː ɪ ɛ æ ɑː ɒ ɔː ʊ uː ʌ ɜː ə i eɪ aɪ ɔɪ əʊ aʊ ɪə eə ʊə` (#167). Voices always receive these symbols: the engine maps them to no other set, and the pack may write only symbols of its own set.
+The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SSB) English. Version 1 has the 24 consonants of the American set and 21 vowels in traditional symbols: `iː ɪ ɛ æ ɑː ɒ ɔː ʊ uː ʌ ɜː ə i eɪ aɪ ɔɪ əʊ aʊ ɪə eə ʊə` (#167). Voices always receive these symbols: its rules and word list may write only symbols of its own set, and a notation changes only the text shown to readers.
 
 - happY `i` stays apart from FLEECE `iː`, and CURE `ʊə` from FORCE `ɔː`. A voice trained on this set can then learn each one, and a list that merges them can still be written with the set.
 - Alternative, the newer symbols of the 2020s dictionaries, such as `e` for DRESS and `ɛː` for SQUARE: not taken, because #167 asks for the traditional symbols.
+- The notation `modern` shows the vowels in the symbols of Geoff Lindsey's article "The British English vowel system" (2012) (#169). The article gives no symbol for happY and no fixed one for STRUT, so `i` and `ʌ` stay. It writes GOOSE `ɵw` or `ʉw`, and the notation uses `ʉw`. CURE is `ɵː`, apart from FORCE `oː`, although many speakers merge them. Consonants stay as they are.
 - Alternative, the American vowels with British rules: not taken, because they have no `ɒ` and no centring diphthongs.
 - The letters pass writes every `r` as `ɹ`. A `sounds` pass over the clause then drops each `ɹ` that no vowel follows, in the word or at the start of the next one. So `far away` keeps its `ɹ` and `far gone` does not (#166). One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
 - Limit: `th` is always `θ`, so `the` and `this` are read wrong. Letters cannot tell them apart. The word list does, so only unlisted words are affected.

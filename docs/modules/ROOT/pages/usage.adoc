@@ -12,6 +12,20 @@ let result = phonemizer.phonemize(&Input::text("..."));
 
 `Phonemizer::sentences` lazily iterates over the sentences of one input. `Phonemizer` is `Send + Sync`.
 
+== Notations
+
+A pack can name other symbols to show its sounds in. Render a sentence with a notation for readers, and give a voice the symbols of the result itself:
+
+[source,rust]
+----
+let phonemizer = edeng_eng_gb::phonemizer()?;
+let result = phonemizer.phonemize(&Input::text("boat"));
+let modern = phonemizer.notation("modern");
+let shown = modern.map(|n| result.sentences.iter().map(|s| n.text(s)).collect::<Vec<_>>().join(" "));
+----
+
+`Sentence::text` gives `bˈəʊt.`, and `modern` gives `bˈəwt.`. See xref:language-data.adoc#notations[Language data].
+
 == Notes
 
 `Input::with_note` puts a note on a span of the text: exact phonemes, a chosen reading, or a respelling. A note that cannot be applied is listed in `ignored_notes`. Characters that the engine cannot read are listed in `skipped`.

@@ -4,6 +4,8 @@ except `pack/language.toml`, which is dedicated to the public domain under CC0 1
 BSD-2-Clause licence below.
 
 The sound set is the Standard Southern British set in traditional symbols that issue #167 lists.
+The vowel symbols of the `modern` notation are those of Geoff Lindsey, "The British English vowel
+system" (2012), https://www.englishspeechservices.com/blog/british-vowels/.
 The letter rules in `pack/language.toml` were written for eDeng from common English spelling
 patterns. The golden words were written for eDeng. No text or data is copied from a dictionary,
 Britfone, Wiktionary or Wikipedia.

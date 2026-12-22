@@ -9,6 +9,7 @@ use crate::letters::{apply_letters, joined, Applied, LettersPass};
 use crate::lexicon::{read_say, Lexicon, Say};
 use crate::load::format::{Manifest, PassKind};
 use crate::load::{self, LoadError, Pack};
+use crate::notation::{Notation, Notations};
 use crate::sound_pass::{SoundClasses, SoundPass};
 use crate::spelling::{spell, spelled_prefix, Spelling};
 use crate::stress::{assign_stress, default_stress, StressPass, StressRule};
@@ -32,6 +33,7 @@ pub struct Phonemizer {
     inventory_version: u32,
     vowels: Vec<String>,
     consonants: Vec<String>,
+    notations: Notations,
     /// The word list of the pack.
     pub(crate) words: WordList,
     /// The word list of the caller.
@@ -258,6 +260,7 @@ impl Phonemizer {
             inventory_version: manifest.inventory_version,
             vowels: load::plain(&manifest.inventory.vowels),
             consonants: load::plain(&manifest.inventory.consonants),
+            notations: Notations::new(&manifest.notations),
             words: WordList::default(),
             caller: Lexicon::default(),
             model: None,
@@ -359,6 +362,12 @@ impl Phonemizer {
         let before = steps::total();
         self.phonemize(input);
         steps::total().wrapping_sub(before)
+    }
+
+    /// The notation that the pack names `name`, to show output in symbols other
+    /// than those of the inventory. `None` when the pack has no such notation.
+    pub fn notation(&self, name: &str) -> Option<Notation<'_>> {
+        self.notations.get(name)
     }
 
     /// The sounds this language can produce.

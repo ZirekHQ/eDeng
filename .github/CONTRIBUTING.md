@@ -252,6 +252,15 @@ A pack may hold any number of `sounds` passes, after its stress pass. Each one r
 
 The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. Add `scope = "clause"` to a pass to let its contexts see the next word: `#` reads the boundary between two words, and `^` and `$` hold at the ends of the clause, and at a phrase break or unread input. The page "Language data" gives the full rules.
 
+## Notations
+
+`[notation.<name>]` shows the sounds of a pack in other symbols, for readers. It has one entry for every symbol of `[inventory]`:
+
+    [notation.modern]
+    "əʊ" = "əw"
+
+Write everything else in the pack in inventory symbols. A change to a notation does not change `inventory_version`. The page "Language data" gives the full rules.
+
 ## Word lists
 
 A word list is a file of tab-separated lines. A pack declares `words.tsv` in a `[[data]]` entry. It is the only data file the engine reads, and a pack that declares another one does not load. A caller passes the same format to `Phonemizer::parse_lexicon`.

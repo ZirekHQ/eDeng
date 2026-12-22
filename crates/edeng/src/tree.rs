@@ -106,7 +106,13 @@ impl Sentence {
     /// The sentence as one IPA string. Words and parts are separated by a
     /// space, clauses are not. A clause without words adds nothing.
     pub fn text(&self) -> String {
-        self.clauses.iter().map(Clause::text).collect()
+        self.text_as(|symbol| symbol)
+    }
+
+    /// [`Sentence::text`] with each symbol written as `form` gives it.
+    pub(crate) fn text_as<'a>(&'a self, form: impl Fn(&'a str) -> &'a str) -> String {
+        let clauses = self.clauses.iter();
+        clauses.map(|clause| clause.text_as(&form)).collect()
     }
 }
 
@@ -124,28 +130,36 @@ pub struct Phonemization {
 }
 
 impl Clause {
-    fn text(&self) -> String {
+    fn text_as<'a>(&'a self, form: &impl Fn(&'a str) -> &'a str) -> String {
         if self.words.is_empty() {
             return String::new();
         }
         let parts = self.words.iter().flat_map(|word| &word.parts);
-        Part::joined(parts) + self.brk.suffix()
+        Part::joined_as(parts, form) + self.brk.suffix()
     }
 }
 
 impl Part {
     /// The parts that have sounds, separated by a space.
     pub(crate) fn joined<'a>(parts: impl Iterator<Item = &'a Part>) -> String {
-        let texts = parts.map(Part::text).filter(|text| !text.is_empty());
+        Self::joined_as(parts, &|symbol| symbol)
+    }
+
+    fn joined_as<'a>(
+        parts: impl Iterator<Item = &'a Part>,
+        form: &impl Fn(&'a str) -> &'a str,
+    ) -> String {
+        let texts = parts.map(|part| part.text_as(form));
+        let texts = texts.filter(|text| !text.is_empty());
         let words: Vec<String> = texts.collect();
         words.join(" ")
     }
 
-    fn text(&self) -> String {
+    fn text_as<'a>(&'a self, form: &impl Fn(&'a str) -> &'a str) -> String {
         let mut text = String::new();
         for phoneme in &self.phonemes {
             text.extend(phoneme.stress.map(Stress::mark));
-            text.push_str(&phoneme.symbol);
+            text.push_str(form(&phoneme.symbol));
         }
         text
     }

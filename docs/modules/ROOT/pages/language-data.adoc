@@ -67,6 +67,23 @@ examples = [["kar ta", "ka ta"]]
 * Between those ends a context sees every sound, also fixed symbols and phonemes that the caller wrote for a whole word. A rule never rewrites those two.
 * A rule example is a text. Punctuation cuts it into clauses as usual, and no clause runs over a line end. The pass reads it after all passes before it, and the output is the parts of all its words, joined by a space, without punctuation.
 
+[#notations]
+== Notations
+
+A notation is another way to show the sounds of a language to readers. Voices train on the symbols of `[inventory]`, and `phonemize` always gives those. A `[notation.<name>]` section gives the written form of each symbol:
+
+[source,toml]
+----
+[notation.modern]
+"əʊ" = "əw"
+"k" = "k"
+----
+
+* Every symbol of the inventory needs an entry, also one that keeps its form. A missing symbol is a load error at the line of the section. An entry for any other symbol is an error too.
+* A form has at most 16 bytes of UTF-8. It is not empty and has no space, no stress mark and none of `,` `.` `?` `!`. Two symbols may share a form, because no one reads a notation back into sounds.
+* A change to a notation leaves `inventory_version` as it is.
+* Word lists, notes, rules and examples are written in inventory symbols, never in a notation. The loader cannot always tell the two apart: in the British pack, `əw` in a word list reads as the two sounds `ə` and `w`, not as `əʊ`.
+
 == Examples
 
 Each rule needs `examples`: pairs of a word and the output of the pass for it. An example passes only if its own rule fired. A pack can also hold whole-chain examples:

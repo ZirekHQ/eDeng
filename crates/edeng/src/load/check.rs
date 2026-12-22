@@ -2,6 +2,7 @@
 
 mod cost;
 mod english;
+mod notation;
 mod sounds;
 mod spelling;
 mod stress;
@@ -46,6 +47,7 @@ pub(super) fn sections(
 
 impl Checker<'_, '_> {
     fn manifest(&self, manifest: &Manifest) -> Result<(), LoadError> {
+        self.notations(manifest)?;
         self.letters(manifest)?;
         self.sound_class_members()?;
         self.boundaries(manifest)?;

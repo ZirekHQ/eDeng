@@ -15,6 +15,9 @@ pub(crate) type List = Spanned<Vec<Spanned<String>>>;
 /// Names and their words.
 pub(crate) type Words = BTreeMap<String, Spanned<String>>;
 
+/// Notations by name.
+pub(crate) type Notations = BTreeMap<String, Spanned<Words>>;
+
 /// The version keys alone and of any type, so that a newer pack reports its
 /// version even when the rest does not parse.
 #[derive(Deserialize)]
@@ -47,6 +50,15 @@ pub(crate) struct Manifest {
     pub source: Spanned<String>,
     /// The sounds of the language.
     pub inventory: Symbols,
+    /// Other ways to show the sounds, by name. Each gives a written form for
+    /// every symbol of the inventory. A form has 1 to 16 bytes of UTF-8, and no
+    /// whitespace, stress mark or clause mark.
+    #[serde(default, rename = "notation")]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "BTreeMap<String, BTreeMap<String, String>>")
+    )]
+    pub notations: Notations,
     /// How letters are folded before the passes run.
     pub fold: Option<Fold>,
     /// Named sets of letters that rule contexts refer to as `@Name`.

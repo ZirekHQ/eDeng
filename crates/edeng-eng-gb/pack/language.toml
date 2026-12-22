@@ -3,7 +3,7 @@ min_engine = "0.1.0"
 language = "eng-GB"
 inventory_version = 1
 licence = "CC0-1.0"
-source = "Standard Southern British sounds in traditional symbols, and letter rules written for eDeng from common English spelling patterns; nothing is copied from a dictionary, Britfone, Wiktionary, Wikipedia or eSpeak NG"
+source = "Standard Southern British sounds in traditional symbols, and letter rules written for eDeng from common English spelling patterns; nothing is copied from a dictionary, Britfone, Wiktionary, Wikipedia or eSpeak NG. The vowel symbols of the modern notation follow Geoff Lindsey, The British English vowel system (2012)"
 
 [[data]]
 file = "words.tsv"
@@ -14,6 +14,56 @@ source = "The word lists of edeng-eng-words, from CMUdict commit 7479086 (https:
 [inventory]
 vowels = ["iː", "ɪ", "ɛ", "æ", "ɑː", "ɒ", "ɔː", "ʊ", "uː", "ʌ", "ɜː", "ə", "i", "eɪ", "aɪ", "ɔɪ", "əʊ", "aʊ", "ɪə", "eə", "ʊə"]
 consonants = ["p", "b", "t", "d", "k", "ɡ", "tʃ", "dʒ", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ", "h", "m", "n", "ŋ", "l", "ɹ", "w", "j"]
+
+# For readers only: voices always receive the symbols of [inventory]. The vowel symbols are
+# those of Geoff Lindsey, "The British English vowel system" (2012),
+# https://www.englishspeechservices.com/blog/british-vowels/. "ʌ" and "i" stay as they are.
+[notation.modern]
+"iː" = "ɪj"
+"ɪ" = "ɪ"
+"ɛ" = "ɛ"
+"æ" = "a"
+"ɑː" = "ɑː"
+"ɒ" = "ɔ"
+"ɔː" = "oː"
+"ʊ" = "ɵ"
+"uː" = "ʉw"
+"ʌ" = "ʌ"
+"ɜː" = "əː"
+"ə" = "ə"
+"i" = "i"
+"eɪ" = "ɛj"
+"aɪ" = "ɑj"
+"ɔɪ" = "oj"
+"əʊ" = "əw"
+"aʊ" = "aw"
+"ɪə" = "ɪː"
+"eə" = "ɛː"
+"ʊə" = "ɵː"
+"p" = "p"
+"b" = "b"
+"t" = "t"
+"d" = "d"
+"k" = "k"
+"ɡ" = "ɡ"
+"tʃ" = "tʃ"
+"dʒ" = "dʒ"
+"f" = "f"
+"v" = "v"
+"θ" = "θ"
+"ð" = "ð"
+"s" = "s"
+"z" = "z"
+"ʃ" = "ʃ"
+"ʒ" = "ʒ"
+"h" = "h"
+"m" = "m"
+"n" = "n"
+"ŋ" = "ŋ"
+"l" = "l"
+"ɹ" = "ɹ"
+"w" = "w"
+"j" = "j"
 
 [fold]
 alphabet = "abcdefghijklmnopqrstuvwxyz'"

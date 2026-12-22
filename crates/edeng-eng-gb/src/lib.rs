@@ -4,8 +4,8 @@
 //! sound of its row, which rules made from the American word list. Any other word is read
 //! by the letter rules, which put primary stress on the first vowel that is not reduced.
 //! A sounds pass drops an `r` that no vowel follows, in the word or at the start of the
-//! next one. The pack has no suffixes or number words yet, so it reads many unlisted words
-//! wrong.
+//! next one. The notation `modern` shows the sounds in newer symbols. The pack has no
+//! suffixes or number words yet, so it reads many unlisted words wrong.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

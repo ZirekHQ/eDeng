@@ -111,6 +111,23 @@ fn an_r_links_to_a_vowel_of_the_next_word_only() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+#[test]
+fn a_hyphenated_compound_reads_as_linked() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let rows = [
+        ("far-away", "fˈɑːɹəwˈeɪ"),
+        ("far-gone", "fˈɑːɡˈɒn"),
+        ("four-door car", "fˈɔːdˈɔː kˈɑː"),
+        ("four-door inn", "fˈɔːdˈɔːɹ ˈɪn"),
+    ];
+    for (text, want) in rows {
+        let out = engine.phonemize(&Input::text(text));
+        assert_eq!(read_with(&engine, text), want, "{text}");
+        assert_eq!(out.skipped, [], "{text}");
+    }
+    Ok(())
+}
+
 fn modern(engine: &Phonemizer, text: &str) -> Option<String> {
     let notation = engine.notation("modern")?;
     let out = engine.phonemize(&Input::text(text));

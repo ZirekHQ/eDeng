@@ -118,47 +118,54 @@ left = ["^", ["و", "ف"], "\u064E", ["ب", "ك", "ل"], ["\u064E", "\u0650"]]
 sounds = "haːʔ"
 examples = [["وَلِهَؤُلَاءِ", "walihaːʔulaːʔi"]]
 
-# The name of God, written without the dagger alif.
+# The name of God, written without the dagger alif. It ends the word, with or without one case vowel, or as اللَّهُمَّ.
 
 [[pass.rule]]
 match = "لله"
 left = ["^", ["ا", "ٱ", "ا\u064E"]]
+right = [["$", "\u064E", "\u064F", "\u0650", "\u064Fم\u064E\u0651"], "$"]
 sounds = "llaːh"
 examples = [["الله", "ʔallaːh"]]
 
 [[pass.rule]]
 match = "للّه"
 left = ["^", ["ا", "ٱ", "ا\u064E"]]
+right = [["$", "\u064E", "\u064F", "\u0650", "\u064Fم\u064E\u0651"], "$"]
 sounds = "llaːh"
 examples = [["اللّه", "ʔallaːh"]]
 
 [[pass.rule]]
 match = "للَّه"
 left = ["^", ["ا", "ٱ", "ا\u064E"]]
+right = [["$", "\u064E", "\u064F", "\u0650", "\u064Fم\u064E\u0651"], "$"]
 sounds = "llaːh"
-examples = [["اللَّهُ", "ʔallaːhu"], ["اَللَّهُ", "ʔallaːhu"]]
+examples = [["اللَّهُ", "ʔallaːhu"], ["اَللَّهُ", "ʔallaːhu"], ["اللَّهُمَّ", "ʔallaːhumma"]]
 
 [[pass.rule]]
 match = "للَّه"
 left = ["^", ["ب", "و", "ف", "ت"], ["\u064E", "\u0650"], ["ا", "ٱ"]]
+right = [["$", "\u064E", "\u064F", "\u0650", "\u064Fم\u064E\u0651"], "$"]
 sounds = "llaːh"
 examples = [["بِاللَّهِ", "billaːhi"], ["وَاللَّهِ", "wallaːhi"]]
 
 [[pass.rule]]
 match = "للَّه"
 left = ["^", ["و", "ف"], "\u064E", "ب", "\u0650", ["ا", "ٱ"]]
+right = [["$", "\u064E", "\u064F", "\u0650", "\u064Fم\u064E\u0651"], "$"]
 sounds = "llaːh"
 examples = [["وَبِاللَّهِ", "wabillaːhi"]]
 
 [[pass.rule]]
 match = "لَّه"
 left = ["^", "ل", "\u0650"]
+right = [["$", "\u064E", "\u064F", "\u0650", "\u064Fم\u064E\u0651"], "$"]
 sounds = "llaːh"
 examples = [["لِلَّهِ", "lillaːhi"]]
 
 [[pass.rule]]
 match = "لَّه"
 left = ["^", ["و", "ف"], "\u064E", "ل", "\u0650"]
+right = [["$", "\u064E", "\u064F", "\u0650", "\u064Fم\u064E\u0651"], "$"]
 sounds = "llaːh"
 examples = [["وَلِلَّهِ", "walillaːhi"]]
 

@@ -50,6 +50,15 @@ fn a_word_that_only_starts_like_hadha_keeps_its_short_vowel() -> Result<(), Box<
     Ok(())
 }
 
+#[test]
+fn a_word_that_only_starts_like_allah_keeps_its_short_vowel() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_arb::phonemizer()?;
+    assert_eq!(read(&engine, "اللَّهَبِ"), "ʔallahabi");
+    assert_eq!(read(&engine, "بِاللَّهَبِ"), "billahabi");
+    assert_eq!(read(&engine, "لِلَّهَبِ"), "lillahabi");
+    Ok(())
+}
+
 /// The reading of `word` without stress marks, which the QCRI lexicon does not
 /// write. The stress examples of the pack check stress.
 fn read(engine: &edeng::Phonemizer, word: &str) -> String {

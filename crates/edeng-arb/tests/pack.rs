@@ -81,8 +81,6 @@ fn every_held_out_row_names_its_source() {
 
 #[test]
 fn the_held_out_list_parses() -> Result<(), Box<dyn Error>> {
-    let engine = edeng_arb::phonemizer()?;
-    let score = accuracy(&engine, HELD_OUT)?;
-    println!("held out: {} wrong of {}", score.errors, score.reviewed);
+    accuracy(&edeng_arb::phonemizer()?, HELD_OUT)?;
     Ok(())
 }

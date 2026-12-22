@@ -101,3 +101,12 @@ fn every_golden_word_matches_with_and_without_the_list() -> Result<(), Box<dyn E
     }
     Ok(())
 }
+
+#[test]
+fn an_r_links_to_a_vowel_of_the_next_word_only() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("far away")?, "fˈɑːɹ əwˈeɪ");
+    assert_eq!(read("far gone")?, "fˈɑː ɡˈɒn");
+    assert_eq!(read("far, away")?, "fˈɑː,əwˈeɪ");
+    assert_eq!(read("far")?, "fˈɑː");
+    Ok(())
+}

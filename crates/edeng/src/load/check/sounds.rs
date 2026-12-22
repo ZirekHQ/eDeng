@@ -3,6 +3,7 @@ use toml::Spanned;
 use super::{Checker, CONTEXT_MARKS};
 use crate::load::format::{List, Pass, PassKind, Rule};
 use crate::load::symbol_fault;
+use crate::sound_pass::BOUNDARY;
 use crate::LoadError;
 
 const STRESS_MARKS: [char; 2] = ['ˈ', 'ˌ'];
@@ -28,15 +29,38 @@ impl Checker<'_, '_> {
         })
     }
 
-    pub(super) fn sound_rules(
-        &self,
-        kind: &Spanned<PassKind>,
-        rules: &[Spanned<Rule>],
-    ) -> Result<(), LoadError> {
-        if rules.is_empty() {
-            return Err(self.source.reject(kind, "a sounds pass has no rules"));
+    /// Only a sounds pass has a `scope`.
+    pub(super) fn pass_scope(&self, pass: &Pass) -> Result<(), LoadError> {
+        match &pass.scope {
+            Some(scope) if *pass.kind.get_ref() != PassKind::Sounds => {
+                let message = "`scope` is for a sounds pass only";
+                Err(self.source.reject(scope, message))
+            }
+            _ => Ok(()),
         }
-        rules.iter().try_for_each(|rule| self.sound_rule(rule))?;
+    }
+
+    /// Rejects a sounds pass over single words after one over the clause.
+    pub(super) fn clause_passes_last(&self, passes: &[Pass]) -> Result<(), LoadError> {
+        let sounds = |pass: &&Pass| *pass.kind.get_ref() == PassKind::Sounds;
+        let after = passes.iter().filter(sounds).skip(1);
+        let mut pairs = passes.iter().filter(sounds).zip(after);
+        let late = pairs.find(|(before, pass)| before.scope.is_some() && pass.scope.is_none());
+        late.map_or(Ok(()), |(_, pass)| {
+            let message = "a sounds pass that reads single words comes before any with \
+                           `scope = \"clause\"`";
+            Err(self.source.reject(&pass.kind, message))
+        })
+    }
+
+    pub(super) fn sound_rules(&self, pass: &Pass) -> Result<(), LoadError> {
+        let (rules, clause) = (&pass.rules, pass.scope.is_some());
+        if rules.is_empty() {
+            let message = "a sounds pass has no rules";
+            return Err(self.source.reject(&pass.kind, message));
+        }
+        let mut each = rules.iter();
+        each.try_for_each(|rule| self.sound_rule(rule, clause))?;
         self.context_budget(rules, "character")
     }
 
@@ -74,12 +98,23 @@ impl Checker<'_, '_> {
         Ok(grown?.into_iter().max_by_key(|(most, _)| *most))
     }
 
-    fn sound_rule(&self, spanned: &Spanned<Rule>) -> Result<(), LoadError> {
+    fn sound_rule(&self, spanned: &Spanned<Rule>, clause: bool) -> Result<(), LoadError> {
         let rule = spanned.get_ref();
         self.filled(&rule.pattern, "match")?;
         self.unstressed(rule.pattern.get_ref(), rule.pattern.span().start)?;
-        self.items(&rule.left, |text, at| self.sound_context(text, at, "^"))?;
-        self.items(&rule.right, |text, at| self.sound_context(text, at, "$"))?;
+        let marks = |edge| {
+            if clause {
+                vec![edge, BOUNDARY]
+            } else {
+                vec![edge]
+            }
+        };
+        self.items(&rule.left, |text, at| {
+            self.sound_context(text, at, &marks("^"))
+        })?;
+        self.items(&rule.right, |text, at| {
+            self.sound_context(text, at, &marks("$"))
+        })?;
         if let Some(scope) = &rule.scope {
             let message = "`scope` is for a letters rule only";
             return Err(self.source.reject(scope, message));
@@ -100,16 +135,22 @@ impl Checker<'_, '_> {
         self.rule_sounds(sounds)
     }
 
-    fn sound_context(&self, text: &str, at: usize, anchor: &str) -> Result<(), LoadError> {
+    /// Checks one context item. `marks` are the items that this context allows
+    /// besides symbols and classes.
+    fn sound_context(&self, text: &str, at: usize, marks: &[&str]) -> Result<(), LoadError> {
         if text.is_empty() {
             return Err(self.source.error(at, "empty context item"));
         }
-        if text == anchor {
+        if marks.contains(&text) {
             return Ok(());
+        }
+        if text == BOUNDARY {
+            let message = "`#` needs `scope = \"clause\"` in its pass";
+            return Err(self.source.error(at, message));
         }
         match text.strip_prefix('!').unwrap_or(text).strip_prefix('@') {
             Some(name) => self.known_sound_class(name, at),
-            None if text.contains(CONTEXT_MARKS) => {
+            None if text.contains(CONTEXT_MARKS) || text.contains(BOUNDARY) => {
                 let message = format!("misplaced mark in context item `{text}`");
                 Err(self.source.error(at, message))
             }

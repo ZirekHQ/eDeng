@@ -1,35 +1,38 @@
 use unicode_normalization::char::is_combining_mark;
 
-use crate::{Part, Span, Word};
+use crate::draft::{Draft, Sound};
+use crate::Span;
 
 /// A word read by `sounds`, which reads each hyphen piece.
 pub(crate) fn word(
     text: &str,
     span: Span,
     camel_split: bool,
-    sounds: impl Fn(&str) -> Vec<Part>,
-) -> Word {
+    sounds: impl Fn(&str) -> Vec<Vec<Sound>>,
+) -> Draft {
     of(span, read(text, camel_split, sounds))
 }
 
-pub(crate) fn of(span: Span, parts: Vec<Part>) -> Word {
-    Word {
+pub(crate) fn of(span: Span, parts: Vec<Vec<Sound>>) -> Draft {
+    Draft {
         span,
         parts,
         phrase_break: false,
         emphasis: false,
+        gap_after: false,
     }
 }
 
 /// One part per camel part, and more where a piece reads as several parts.
-pub(crate) fn read(text: &str, camel_split: bool, sounds: impl Fn(&str) -> Vec<Part>) -> Vec<Part> {
+pub(crate) fn read<S>(
+    text: &str,
+    camel_split: bool,
+    sounds: impl Fn(&str) -> Vec<Vec<S>>,
+) -> Vec<Vec<S>> {
     let parts = parts(text, camel_split).into_iter();
-    let glue = |last: &mut Part, first: Part| last.phonemes.extend(first.phonemes);
-    let empty = || Part {
-        phonemes: Vec::new(),
-    };
+    let glue = |last: &mut Vec<S>, first: Vec<S>| last.extend(first);
     parts
-        .flat_map(|pieces| join(empty(), pieces.into_iter().map(&sounds), glue))
+        .flat_map(|pieces| join(Vec::new(), pieces.into_iter().map(&sounds), glue))
         .collect()
 }
 

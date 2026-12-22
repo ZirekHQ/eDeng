@@ -3,6 +3,7 @@ use unicode_normalization::char::is_combining_mark;
 use crate::acronym::{clause_allows_acronyms, Acronym};
 use crate::boundary::{cut, Boundary};
 use crate::compiled::WordList;
+use crate::draft::{self, Draft, Sound};
 use crate::fold::{fold, Classes};
 use crate::letters::{apply_letters, joined, Applied, LettersPass};
 use crate::lexicon::{read_say, Lexicon, Say};
@@ -119,13 +120,13 @@ impl Phonemizer {
     }
 
     /// The parts of a token that is an acronym, in a clause that allows them.
-    pub(crate) fn acronym(&self, token: &str) -> Option<Vec<Part>> {
+    pub(crate) fn acronym(&self, token: &str) -> Option<Vec<Vec<Sound>>> {
         self.acronym.as_ref().filter(|a| a.matches(token))?;
         self.lettered(token)
     }
 
     /// The letters of a word spelled by name, if the pack names them all.
-    pub(crate) fn lettered(&self, token: &str) -> Option<Vec<Part>> {
+    pub(crate) fn lettered(&self, token: &str) -> Option<Vec<Vec<Sound>>> {
         let letter = |c: &char| c.is_alphabetic() || is_combining_mark(*c);
         let letters: String = token.chars().filter(letter).collect();
         let word = fold(&letters, self.format.fold_table());
@@ -133,12 +134,24 @@ impl Phonemizer {
         Some(self.rewritten(vec![Part { phonemes }]))
     }
 
-    /// `parts` after every sounds pass, each part read alone.
-    pub(crate) fn rewritten(&self, parts: Vec<Part>) -> Vec<Part> {
+    /// `parts` after every sounds pass that reads single words, each part read
+    /// alone. A clause pass may still rewrite them.
+    pub(crate) fn rewritten(&self, parts: Vec<Part>) -> Vec<Vec<Sound>> {
+        let mut passes = self.sound_passes.iter();
+        let clause = passes.position(|(_, pass)| pass.reads_clause());
+        let count = clause.unwrap_or(self.sound_passes.len());
         let part = |part: Part| Part {
-            phonemes: self.sounds_run(part.phonemes, self.sound_passes.len()),
+            phonemes: self.sounds_run(part.phonemes, count),
         };
-        parts.into_iter().map(part).collect()
+        draft::open(parts.into_iter().map(part).collect())
+    }
+
+    /// Rewrites the words of one clause with each clause pass among the first
+    /// `count` sounds passes. Gives the rules that fired in the last of them.
+    pub(crate) fn rewrite_clause(&self, words: &mut [Draft], count: usize) -> Vec<usize> {
+        let passes = self.sound_passes.iter().take(count);
+        let passes = passes.map(|(_, pass)| pass);
+        draft::rewrite(words, passes.filter(|pass| pass.reads_clause()))
     }
 
     /// `phonemes` after the first `count` sounds passes.
@@ -163,7 +176,7 @@ impl Phonemizer {
             _ => return None,
         };
         let parts = self.say(&say, false);
-        let sounds = parts.iter().any(|part| !part.phonemes.is_empty());
+        let sounds = parts.iter().any(|part| !part.is_empty());
         sounds.then_some(say)
     }
 

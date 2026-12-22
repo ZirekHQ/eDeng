@@ -430,7 +430,7 @@
           "type": "array"
         }
       ],
-      "description": "A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. A\nliteral has at most 16 characters, and a list at most 32 alternatives."
+      "description": "A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. In a\nsounds pass over the clause, `#` is the boundary between two words. A\nliteral has at most 16 characters, and a list at most 32 alternatives."
     },
     "NumberFormat": {
       "additionalProperties": false,
@@ -789,6 +789,17 @@
           },
           "type": "array"
         },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a sounds pass reads at once. Without it, one word."
+        },
         "strategy": {
           "anyOf": [
             {
@@ -836,6 +847,15 @@
         "sounds"
       ],
       "type": "string"
+    },
+    "PassScope": {
+      "oneOf": [
+        {
+          "const": "clause",
+          "description": "All words of the clause, with a boundary between two of them. A phrase\nbreak or unread input ends what a context sees, as the clause end does.",
+          "type": "string"
+        }
+      ]
     },
     "Repair": {
       "additionalProperties": false,

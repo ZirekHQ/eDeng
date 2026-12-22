@@ -46,7 +46,7 @@ minus_after = "([,;:\"“"
 lowercase_continues = true
 camel_split = true
 
-# The letters pass writes every "r" as "ɹ". The sounds pass drops the ones that a vowel does not follow.
+# The letters pass writes every "r" as "ɹ". The sounds pass drops the ones that no vowel follows, in the word or at the start of the next one.
 [[pass]]
 type = "letters"
 
@@ -774,9 +774,16 @@ rule = "default"
 
 [[pass]]
 type = "sounds"
+scope = "clause"
 
 [[pass.rule]]
 match = "ɹ"
 right = [["@C", "$"]]
 sounds = ""
 examples = [["car", "kˈɑː"], ["farm", "fˈɑːm"], ["care", "kˈeə"]]
+
+[[pass.rule]]
+match = "ɹ"
+right = ["#", "@C"]
+sounds = ""
+examples = [["far gone", "fˈɑː ɡˈɒn"]]

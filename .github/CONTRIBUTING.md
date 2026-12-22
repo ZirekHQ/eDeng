@@ -52,7 +52,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
 - `crates/edeng-eng-tagger`: the American English homograph tagger.
-- `crates/edeng-eng-gb`: the Standard Southern British English pack: its sound set, word list, letter rules and a sounds pass that drops an `r` that no vowel follows.
+- `crates/edeng-eng-gb`: the Standard Southern British English pack: its sound set, word list, letter rules and a sounds pass that drops an `r` that no vowel follows, in the word or at the start of the next one.
 - `crates/edeng-arb`: the Modern Standard Arabic pack, for text written with its vowel marks. Its word lists come from the QCRI lexicon.
 - `crates/edeng-template`: the placeholder pack that `cargo xtask new-pack <code>` copies. See [Add a language pack](../docs/modules/ROOT/pages/new-language.adoc).
 - `xtask`: repository tasks.
@@ -250,7 +250,7 @@ A pack may hold any number of `sounds` passes, after its stress pass. Each one r
     sounds = ""
     examples = [["kart", "kat"]]
 
-The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. The page "Language data" gives the full rules.
+The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. Add `scope = "clause"` to a pass to let its contexts see the next word: `#` reads the boundary between two words, and `^` and `$` hold at the ends of the clause, and at a phrase break or unread input. The page "Language data" gives the full rules.
 
 ## Word lists
 

@@ -5,6 +5,7 @@ use std::vec::IntoIter;
 
 use edeng_normalize::Piece as Reading;
 
+use crate::draft::{self, Draft, Sound};
 use crate::expand::listen;
 use crate::lexicon::Say;
 use crate::note::Notes;
@@ -46,7 +47,7 @@ enum Held<'n> {
     /// A word of a number, and the note that covers its token.
     Number(String, Option<&'n Note>),
     /// The sounds of a fixed symbol, and the note that covers it.
-    Sounds(Vec<Part>, Option<&'n Note>),
+    Sounds(Vec<Vec<Sound>>, Option<&'n Note>),
     /// What a note says in place of its text.
     Said(Say),
 }
@@ -92,7 +93,7 @@ impl<'t> Written<'t> {
     }
 }
 
-fn flagged(mut word: Word, note: Option<&Note>) -> Word {
+fn flagged(mut word: Draft, note: Option<&Note>) -> Draft {
     flag(&mut word, note);
     word
 }
@@ -114,10 +115,14 @@ struct Builder<'e> {
     gaps: Vec<usize>,
     unused: Unused,
     pieces: Vec<Piece>,
+    /// How many of the sounds passes, from the first, read the line.
+    passes: usize,
+    /// The rules that fired in the last clause pass, clause after clause.
+    fired: Vec<usize>,
 }
 
 /// The word of a token as its note says, else unnoted.
-fn noted(engine: &Phonemizer, token: Written<'_>, note: Option<&Note>) -> Word {
+fn noted(engine: &Phonemizer, token: Written<'_>, note: Option<&Note>) -> Draft {
     let letters = matches!(note, Some(Note::ReadAs(ReadAs::Letters)));
     let mut word = match letters.then(|| engine.lettered(token.text)).flatten() {
         Some(parts) => part::of(token.span, parts),
@@ -128,21 +133,21 @@ fn noted(engine: &Phonemizer, token: Written<'_>, note: Option<&Note>) -> Word {
 }
 
 /// A word of a number, which no caller entry or acronym reading touches.
-fn numbered(engine: &Phonemizer, text: &str, span: Span, ends_clause: bool) -> Word {
+fn numbered(engine: &Phonemizer, text: &str, span: Span, ends_clause: bool) -> Draft {
     let camel_split = engine.format().camel_split;
     let clause_final = ends_clause && part::is_single(text, camel_split);
     let sounds = |piece: &str| engine.pack_sounds(piece, clause_final, &Around::default());
     part::word(text, span, camel_split, sounds)
 }
 
-fn flag(word: &mut Word, note: Option<&Note>) {
+fn flag(word: &mut Draft, note: Option<&Note>) {
     word.emphasis = matches!(note, Some(Note::Emphasis));
     word.phrase_break = matches!(note, Some(Note::PhraseBreak));
 }
 
 /// The word of a token: from the caller's list, else as an acronym if its
 /// clause allows them, else from the pack's list, else part by part.
-fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Word {
+fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Draft {
     let (text, span) = (token.text, token.span);
     let camel_split = engine.format().camel_split;
     let clause_final = token.ends_clause && part::is_single(text, camel_split);
@@ -158,9 +163,24 @@ fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Word {
 
 /// Cuts one line at its breaks. The line end is a break too.
 pub(crate) fn pieces(line: &str, at: usize, engine: &Phonemizer, notes: &Notes) -> Vec<Piece> {
+    read_line(line, Builder::new(at, engine, notes)).pieces
+}
+
+/// The parts of `line` after the first `count` sounds passes, the last of
+/// which reads the clause, and the rules of that pass that fired.
+pub(crate) fn run_passes(line: &str, engine: &Phonemizer, count: usize) -> (Vec<Part>, Vec<usize>) {
+    let notes = Notes::default();
+    let mut builder = Builder::new(0, engine, &notes);
+    builder.passes = count;
+    let Builder { pieces, fired, .. } = read_line(line, builder);
+    let words = pieces.into_iter().flat_map(|piece| piece.words);
+    (words.flat_map(|word| word.parts).collect(), fired)
+}
+
+fn read_line<'e>(line: &str, mut builder: Builder<'e>) -> Builder<'e> {
+    let (at, engine) = (builder.at, builder.engine);
     let format = engine.format();
     let mut tokens = seen(line, listen(line, format), format);
-    let mut builder = Builder::new(at, engine, notes);
     let said = builder.judge(line.len(), &in_order(tokens.iter().filter_map(whole)));
     let replaced: Vec<Span> = said.iter().map(|(span, _)| *span).collect();
     if speaks(&format.numbers) {
@@ -172,7 +192,7 @@ pub(crate) fn pieces(line: &str, at: usize, engine: &Phonemizer, notes: &Notes) 
     builder.read_clause();
     builder.take_unused(usize::MAX);
     builder.close(Break::None);
-    builder.pieces
+    builder
 }
 
 /// Ends each token at its last visible character.
@@ -304,6 +324,8 @@ impl<'e> Builder<'e> {
             gaps: Vec::new(),
             unused: Unused::default(),
             pieces: Vec::new(),
+            passes: usize::MAX,
+            fired: Vec::new(),
         }
     }
 
@@ -415,7 +437,7 @@ impl<'e> Builder<'e> {
             Reading::Fixed(ipa) => self
                 .engine
                 .exact(&ipa)
-                .map(|parts| Held::Sounds(parts, note)),
+                .map(|parts| Held::Sounds(draft::fixed(parts), note)),
             _ => None,
         }
     }
@@ -489,14 +511,37 @@ impl<'e> Builder<'e> {
             at.filter(|_| open)
                 .and_then(|at| folded.get(at)?.as_deref())
         };
+        let mut words = Vec::new();
         for (at, (held, span)) in clause.into_iter().enumerate() {
             let around = Around {
                 prev: neighbor(at.checked_sub(1), at),
                 next: neighbor(at.checked_add(1), at + 1),
                 kind: types.get(at).and_then(Option::as_deref),
             };
-            let word = self.word(held, span, (ends && at == last, acronyms), around);
-            self.words.push(word);
+            let mut word = self.word(held, span, (ends && at == last, acronyms), around);
+            word.gap_after = blocked.get(at + 1).copied().unwrap_or(false);
+            words.push(word);
+        }
+        self.finish(words);
+    }
+
+    /// Adds the words of a clause after its clause passes.
+    fn finish(&mut self, mut words: Vec<Draft>) {
+        self.mark_strays(&mut words);
+        let fired = self.engine.rewrite_clause(&mut words, self.passes);
+        self.fired.extend(fired);
+        self.words.extend(words.into_iter().map(Word::from));
+    }
+
+    /// Marks each word with an unread digit or sign between it and the next.
+    fn mark_strays(&self, words: &mut [Draft]) {
+        let nexts: Vec<usize> = words.iter().skip(1).map(|word| word.span.start).collect();
+        for (word, next) in words.iter_mut().zip(nexts) {
+            let after = self
+                .strays
+                .partition_point(|stray| stray.start < word.span.end);
+            let stray = self.strays.get(after);
+            word.gap_after |= stray.is_some_and(|stray| stray.start < next);
         }
     }
 
@@ -526,7 +571,7 @@ impl<'e> Builder<'e> {
         span: Span,
         (ends_clause, acronyms): (bool, bool),
         around: Around<'_>,
-    ) -> Word {
+    ) -> Draft {
         match held {
             Held::Said(say) => part::of(span, self.engine.say(&say, ends_clause)),
             Held::Sounds(parts, note) => flagged(part::of(span, parts), note),

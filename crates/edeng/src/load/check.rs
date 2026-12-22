@@ -155,6 +155,7 @@ impl Checker<'_, '_> {
     }
 
     fn pass(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
+        self.pass_scope(pass)?;
         match pass.kind.get_ref() {
             PassKind::Letters if pass.rules.is_empty() => Err(self
                 .source
@@ -166,7 +167,7 @@ impl Checker<'_, '_> {
             PassKind::Stress => self.stress(manifest, pass),
             PassKind::Sounds => {
                 self.letters_keys(pass)?;
-                self.sound_rules(&pass.kind, &pass.rules)
+                self.sound_rules(pass)
             }
         }
     }
@@ -179,7 +180,8 @@ impl Checker<'_, '_> {
             let fault = order_fault(previous, pass.kind.get_ref())?;
             Some(self.source.reject(&pass.kind, fault))
         });
-        faults.next().map_or(Ok(()), Err)
+        faults.next().map_or(Ok(()), Err)?;
+        self.clause_passes_last(passes)
     }
 
     fn rules(&self, rules: &[Spanned<Rule>]) -> Result<(), LoadError> {

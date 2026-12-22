@@ -2,6 +2,7 @@
 
 use toml::Spanned;
 
+use crate::clause::run_passes;
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
 use crate::part::{is_single, join, parts};
@@ -50,13 +51,32 @@ impl Phonemizer {
     }
 
     /// Reads `word` with the pass at index `pass`. A sounds pass reads the
-    /// pack's reading of each piece after the sounds passes before it. An
-    /// unknown pass writes nothing.
+    /// pack's reading of each piece after the sounds passes before it. A sounds
+    /// pass over the clause reads `word` as a text, each line on its own,
+    /// and its output has no punctuation. An unknown pass writes nothing.
     #[doc(hidden)]
     pub fn run_pass(&self, pass: usize, word: &str) -> PassRun {
+        match self.sound_pass(pass) {
+            Some((order, sounds)) if sounds.reads_clause() => self.clause_run(word, order),
+            sounds => self.word_run(pass, word, sounds),
+        }
+    }
+
+    /// `text` as the whole chain reads it up to the sounds pass at `order`.
+    fn clause_run(&self, text: &str, order: usize) -> PassRun {
+        let lines = text.split_inclusive('\n');
+        let runs: Vec<_> = lines
+            .map(|line| run_passes(line, self, order + 1))
+            .collect();
+        PassRun {
+            output: Part::joined(runs.iter().flat_map(|(parts, _)| parts)),
+            fired: runs.iter().flat_map(|(_, fired)| fired).copied().collect(),
+        }
+    }
+
+    fn word_run(&self, pass: usize, word: &str, sounds: Option<(usize, &SoundPass)>) -> PassRun {
         let spoken = self.format().spoken(word);
         let clause_final = is_single(&spoken, self.format().camel_split);
-        let sounds = self.sound_pass(pass);
         let parts = match (pass, sounds) {
             (_, Some((order, sounds))) => self.sounds_parts(&spoken, clause_final, order, sounds),
             (0, None) => self.by_part(&spoken, |piece| self.letters_run(piece)),

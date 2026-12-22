@@ -8,6 +8,7 @@ use std::fmt;
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
 
+use crate::draft::{self, Sound};
 use crate::fold::{fold, FoldTable};
 use crate::load::{LoadError, Sounds};
 use crate::part::{self, is_single};
@@ -481,7 +482,7 @@ impl Phonemizer {
         token: &str,
         clause_final: bool,
         around: &Around<'_>,
-    ) -> Option<Vec<Part>> {
+    ) -> Option<Vec<Vec<Sound>>> {
         let say = self.caller.lookup(token, around)?;
         Some(self.say(say, clause_final))
     }
@@ -494,7 +495,7 @@ impl Phonemizer {
         token: &str,
         clause_final: bool,
         around: &Around<'_>,
-    ) -> Option<Vec<Part>> {
+    ) -> Option<Vec<Vec<Sound>>> {
         let word = self.pack_listed_read(token, clause_final, around);
         word.map(|parts| self.rewritten(parts))
     }
@@ -532,10 +533,15 @@ impl Phonemizer {
     }
 
     /// The parts of one hyphen piece of a word: its entry, else the entry of
-    /// its stem with the ending, else those of the rules. A caller phonemes
-    /// entry for the whole piece skips the sounds passes; a caller respelling
-    /// does not.
-    pub(crate) fn sounds(&self, piece: &str, clause_final: bool, around: &Around<'_>) -> Vec<Part> {
+    /// its stem with the ending, else those of the rules. Phonemes that
+    /// the caller wrote for the whole piece are never rewritten. A caller
+    /// respelling, or a caller stem with an ending, is.
+    pub(crate) fn sounds(
+        &self,
+        piece: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Vec<Vec<Sound>> {
         if let Some(parts) = self.listed(piece, clause_final, around) {
             return parts;
         }
@@ -551,7 +557,7 @@ impl Phonemizer {
         piece: &str,
         clause_final: bool,
         around: &Around<'_>,
-    ) -> Vec<Part> {
+    ) -> Vec<Vec<Sound>> {
         self.rewritten(self.pack_read(piece, clause_final, around))
     }
 
@@ -596,11 +602,11 @@ impl Phonemizer {
         Some(parts)
     }
 
-    /// What the caller wrote: phonemes as they are, a respelling after the
-    /// sounds passes.
-    pub(crate) fn say(&self, say: &Say, clause_final: bool) -> Vec<Part> {
+    /// What the caller wrote: phonemes that stay as they are, a respelling
+    /// after the sounds passes that read single words.
+    pub(crate) fn say(&self, say: &Say, clause_final: bool) -> Vec<Vec<Sound>> {
         match say {
-            Say::Phonemes(parts) => parts.clone(),
+            Say::Phonemes(parts) => draft::fixed(parts.clone()),
             Say::Respelling(text) => self.rewritten(self.respelled(text, clause_final)),
         }
     }
@@ -620,8 +626,12 @@ impl Phonemizer {
         let mut parts = Vec::new();
         for spoken in words {
             let last = lone && is_single(&spoken, camel_split);
-            let sounds = |piece: &str| self.respelled_piece(piece, clause_final && last);
-            parts.extend(part::read(&spoken, camel_split, sounds));
+            let sounds = |piece: &str| {
+                let parts = self.respelled_piece(piece, clause_final && last);
+                parts.into_iter().map(|part| part.phonemes).collect()
+            };
+            let read = part::read(&spoken, camel_split, sounds).into_iter();
+            parts.extend(read.map(|phonemes| Part { phonemes }));
         }
         parts
     }

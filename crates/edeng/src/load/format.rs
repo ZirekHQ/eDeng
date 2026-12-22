@@ -187,6 +187,9 @@ pub(crate) struct Pass {
     #[serde(default, rename = "rule")]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<Rule>"))]
     pub rules: Vec<Spanned<Rule>>,
+    /// What a sounds pass reads at once. Without it, one word.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<PassScope>"))]
+    pub scope: Option<Spanned<PassScope>>,
     /// How a stress pass places stress.
     #[cfg_attr(feature = "schema", schemars(with = "Option<Strategy>"))]
     pub strategy: Option<Spanned<Strategy>>,
@@ -226,6 +229,15 @@ pub(crate) enum PassKind {
     Letters,
     Stress,
     Sounds,
+}
+
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum PassScope {
+    /// All words of the clause, with a boundary between two of them. A phrase
+    /// break or unread input ends what a context sees, as the clause end does.
+    Clause,
 }
 
 #[derive(Deserialize)]
@@ -392,7 +404,8 @@ pub(crate) enum Scope {
     Context,
 }
 
-/// A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. A
+/// A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. In a
+/// sounds pass over the clause, `#` is the boundary between two words. A
 /// literal has at most 16 characters, and a list at most 32 alternatives.
 #[derive(PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]

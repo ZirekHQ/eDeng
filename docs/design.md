@@ -99,7 +99,13 @@ Steps 3 and 6 match today's `dengjen` order for the caller's list before the acr
 
 A pack lists its passes in order. There are three types: `letters`, `stress`, `sounds`. `sounds` may appear more than once.
 
-- A `sounds` pass runs on each part of one reading, after stress, with `^` and `$` at the part ends (#165). Its symbols are inventory symbols, and its own `[sound_classes]` name sets of them, apart from the letter `[classes]`, because one name would otherwise mean letters in one pass and sounds in the next. Contexts that reach into the next word, such as linking `r`, need the whole clause. They are left for a later change, because clause-wide matching changes the reading of every word list and adds a second walk over the clause.
+- A `sounds` pass without `scope` runs on each part of one reading, after stress, with `^` and `$` at the part ends (#165). Its symbols are inventory symbols, and its own `[sound_classes]` name sets of them, apart from the letter `[classes]`, because one name would otherwise mean letters in one pass and sounds in the next. Contexts that reach into the next word need `scope = "clause"`.
+- A `sounds` pass with `scope = "clause"` reads the words of a clause as one row of sounds, with a boundary between two parts that `#` reads (#166). The scope belongs to the pass, not to a rule, because every rule of a pass reads the same input. Word passes come first, so a pack without a clause pass reads as before.
+  - No rule matches a boundary, so each word gets its own sounds back and its span stays true.
+  - Caller phonemes and fixed symbols are context but never rewritten, the same promise that word passes make.
+  - Unread input and a phrase break end the context. The engine cannot know what sound stands in the gap, and a speaker who pauses does not link.
+  - Alternative, let `$` hold at each word end and add a mark that looks past it: rejected, because `$` would then mean two things in one context.
+  - Alternative, a `linking` key for the final `r` alone: rejected, because it fits one language.
 - A `sounds` rule writes no stress mark. The k-th vowel it writes takes the stress of the k-th vowel it matched. The rejected alternative lets a rule write marks, which would let a sounds pass undo the stress pass and give two places that decide stress.
 - Phonemes that the caller wrote are exact: a caller lexicon entry or a phoneme note skips the `sounds` passes. A caller respelling, or a caller stem with a suffix, is read by the rules and goes through them, because its sounds come from the pack. The pack word list goes through them too, so that its entries can keep the plain form that the source dictionary gives. The sounds of `[numbers.sounds]` go through them for the same reason: the pack wrote them. Fixed symbols skip them, as they skip every pass, so a symbol keeps the exact sounds that its table gives. The rejected alternative rewrites them too, which makes a fixed symbol the one pack table that a pass can change. The rejected alternative rewrites caller phonemes too, which takes away the one way to give a word exact sounds.
 - A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass. It reads the word as the chain does: the whole word list entry first, else each hyphen piece rewritten on its own and then joined, and it keeps the parts of a reading apart. The rejected alternative joins the parts, which lets a rule match across a part end that the chain never crosses.
@@ -268,9 +274,9 @@ The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SS
 - happY `i` stays apart from FLEECE `iː`, and CURE `ʊə` from FORCE `ɔː`. A voice trained on this set can then learn each one, and a list that merges them can still be written with the set.
 - Alternative, the newer symbols of the 2020s dictionaries, such as `e` for DRESS and `ɛː` for SQUARE: not taken, because #167 asks for the traditional symbols.
 - Alternative, the American vowels with British rules: not taken, because they have no `ɒ` and no centring diphthongs.
-- The letters pass writes every `r` as `ɹ`. A `sounds` pass then drops each `ɹ` before a consonant or at the end of a word. One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
+- The letters pass writes every `r` as `ɹ`. A `sounds` pass over the clause then drops each `ɹ` that no vowel follows, in the word or at the start of the next one. So `far away` keeps its `ɹ` and `far gone` does not (#166). One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
 - Limit: `th` is always `θ`, so `the` and `this` are read wrong. Letters cannot tell them apart. The word list does, so only unlisted words are affected.
-- Limit: linking and intrusive `r` between words need clause-wide sound contexts, which `sounds` passes lack (see Passes).
+- Limit: the pack writes no intrusive `r`, as in `law and order`. Speakers differ on it, and the spelling has none.
 - Limit: the pack has no suffixes or number words, and it reads the BATH set with `æ`. The BATH words come from the reviewer lists of #90.
 
 ### Modern Standard Arabic sound set
@@ -382,7 +388,7 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 ### British word list
 
 `cargo xtask eng-gb-words` converts the American lists once into `pack/words.tsv` of `edeng-eng-gb`, and the build script compiles that file (#162). The rules are a data table over the links of the aligner. Each rule names a sound, its context and its letters, and carries example words that run as tests. A test compares the committed list with a new conversion, so the two lists cannot drift apart.
-- The rows keep every `ɹ`, and the `sounds` pass drops the silent ones at read time. A linking `r` (#166) then has the sound it needs.
+- The rows keep every `ɹ`, and the `sounds` pass drops the silent ones at read time. The linking `r` in `far away` (#166) needs that sound.
 - `hurry` and `furry` have the same American vowel. A rule asks whether the word without its ending is listed and ends in that vowel, as `occur` in `occurring`. `fur` is listed, but so are `cur` and `slur`, and `curry` and `slurry` keep the vowel of `hurry`. So the rule covers verb endings, and names the few adjectives such as `furry`.
 - A row that is not aligned converts by the rules that need no letters.
 - Alternative, convert in the build script: not taken, because a reviewer could not see or correct a row, and each build would run the aligner.

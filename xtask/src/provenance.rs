@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::Deserialize;
 use toml::Spanned;
 
-use crate::audit::add_files;
+use crate::audit::{add_files, Links};
 
 /// The file name of the provenance log, at the root of a pack crate.
 pub const LOG: &str = "provenance.toml";
@@ -45,16 +45,19 @@ struct Similarity {
 }
 
 /// Each fault of the log of the crate at `krate`, with paths from the crate
-/// root. A crate without a log has none. A log that is a symbolic link or
-/// cannot be read, or a crate file that cannot be listed, is an error.
+/// root. A crate without a log has none. A symbolic link to a file outside the
+/// crate needs no entry. These are errors: a log that is a symbolic link or
+/// cannot be read, a crate file that cannot be listed, and a symbolic link
+/// into the crate or to nothing.
 pub fn audit(krate: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     let log = krate.join(LOG);
     if !present(&log)? {
         return Ok(Vec::new());
     }
     let text = fs::read_to_string(log).map_err(|error| format!("{LOG}: {error}"))?;
+    let root = fs::canonicalize(krate).map_err(|error| format!("{}: {error}", krate.display()))?;
     let mut files = BTreeSet::new();
-    add_files(krate, "", &mut files)?;
+    add_files(krate, "", Links::OutOfCrate(&root), &mut files)?;
     Ok(check(&text, &files))
 }
 

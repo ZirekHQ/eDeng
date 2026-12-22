@@ -84,6 +84,28 @@ fn unread_input_between_two_words_separates_them() -> Result<(), Box<dyn Error>>
 }
 
 #[test]
+fn an_unread_digit_or_sign_between_two_words_separates_them() -> Result<(), Box<dyn Error>> {
+    for engine in both(HOMOGRAPH)? {
+        for unread in ["٣", "12", "%", "% 12"] {
+            assert_eq!(say(&engine, &format!("ka {unread} ta")), "ka ae.");
+            assert_eq!(say(&engine, &format!("ta {unread} ka")), "ae ka.");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_unread_digit_or_sign_elsewhere_in_the_clause_separates_nothing() -> Result<(), Box<dyn Error>>
+{
+    for engine in both(HOMOGRAPH)? {
+        assert_eq!(say(&engine, "% ka ta %"), "ka te.");
+        assert_eq!(say(&engine, "ka % ka ta"), "ka ka te.");
+        assert_eq!(say(&engine, "ka %, ka ta"), "ka,ka te.");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_neighbor_is_a_word_of_the_same_clause() -> Result<(), Box<dyn Error>> {
     for engine in both(HOMOGRAPH)? {
         assert_eq!(say(&engine, "ka, ta"), say(&engine, "ka, ae"));

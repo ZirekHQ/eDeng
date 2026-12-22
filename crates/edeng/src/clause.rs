@@ -502,13 +502,7 @@ impl<'e> Builder<'e> {
         let last = clause.len().saturating_sub(1);
         let folded = Self::spoken_words(&clause);
         let types = self.engine.word_types(&folded);
-        let gaps = mem::take(&mut self.gaps);
-        let mut blocked = vec![false; clause.len() + 1];
-        for gap in gaps {
-            if let Some(slot) = blocked.get_mut(gap) {
-                *slot = true;
-            }
-        }
+        let blocked = self.take_blocked(&clause);
         let neighbor = |at: Option<usize>, gap: usize| {
             let open = !blocked.get(gap).copied().unwrap_or(false);
             at.filter(|_| open)
@@ -530,22 +524,27 @@ impl<'e> Builder<'e> {
 
     /// Adds the words of a clause after its clause passes.
     fn finish(&mut self, mut words: Vec<Draft>) {
-        self.mark_strays(&mut words);
         let fired = self.engine.rewrite_clause(&mut words, self.passes);
         self.fired.extend(fired);
         self.words.extend(words.into_iter().map(Word::from));
     }
 
-    /// Marks each word with an unread digit or sign between it and the next.
-    fn mark_strays(&self, words: &mut [Draft]) {
-        let nexts: Vec<usize> = words.iter().skip(1).map(|word| word.span.start).collect();
-        for (word, next) in words.iter_mut().zip(nexts) {
-            let after = self
-                .strays
-                .partition_point(|stray| stray.start < word.span.end);
-            let stray = self.strays.get(after);
-            word.gap_after |= stray.is_some_and(|stray| stray.start < next);
-        }
+    /// Whether unread input stands before each word of the clause, then after
+    /// the last one. A digit or sign counts only between two words.
+    fn take_blocked(&mut self, clause: &[(Held<'_>, Span)]) -> Vec<bool> {
+        let gaps = mem::take(&mut self.gaps);
+        let pairs = clause.iter().zip(clause.iter().skip(1));
+        let strays = pairs.map(|((_, word), (_, next))| self.stray_between(*word, *next));
+        let strays = once(false).chain(strays).chain(once(false));
+        let blocked = |(at, stray)| stray || gaps.binary_search(&at).is_ok();
+        strays.enumerate().map(blocked).collect()
+    }
+
+    /// Whether an unread digit or sign stands between `word` and `next`.
+    fn stray_between(&self, word: Span, next: Span) -> bool {
+        let after = self.strays.partition_point(|stray| stray.start < word.end);
+        let stray = self.strays.get(after);
+        stray.is_some_and(|stray| stray.start < next.start)
     }
 
     /// The spoken written word of each held word, if it is one, not folded.

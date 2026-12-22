@@ -53,6 +53,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A `prev` or `next` condition of a word list does not see past an unread digit or sign, such as the `%` in `has % read`. Before, only an unread letter run separated two words (#174).
 - A `sounds` pass reads each hyphen piece of a respelling on its own, as in ordinary text, and joins the pieces after it. This holds for word list entries, caller respellings, notes and rule examples. Before, a context could see across the hyphen (#171).
 - `edeng-eng` cuts `'s` as a suffix, so `Kate's` has the vowel of `Kate`, and reads `skied` and `taxied` with the vowel of `ski` and `taxi`. An `i` at the end of a word reads as in `taxi`, unless an earlier rule reads it (#49).
 - A year range that ends in `00` of the next century, such as `1999-00`, is read as years. `$1/2 million` reads as "one half million dollars", and `01/2 km` keeps its unit singular (#49).

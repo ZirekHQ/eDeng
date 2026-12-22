@@ -240,7 +240,8 @@ impl fmt::Display for Report {
     }
 }
 
-/// The IPA of line `at`, counted from 0, of the symbol table.
+/// The IPA of line `at`, counted from 0, of the symbol table, or an error
+/// naming the file and the line when the line has no tab.
 fn ipa((at, line): (usize, &str)) -> Result<&str, String> {
     let fault = || format!("{SYMBOLS_PATH}:{}: no tab before the IPA", at + 1);
     line.split_once('\t').map(|(_, ipa)| ipa).ok_or_else(fault)
@@ -269,7 +270,8 @@ fn rows(lists: &[String]) -> impl Iterator<Item = (&str, &str)> {
 }
 
 fn lists() -> Result<Vec<String>, Box<dyn Error>> {
-    let read = |path| Ok(checked(path, fs::read_to_string(root().join(path))?)?);
+    let text = |path| fs::read_to_string(root().join(path)).map_err(|e| format!("{path}: {e}"));
+    let read = |path| Ok(checked(path, text(path)?)?);
     LISTS.into_iter().map(read).collect()
 }
 

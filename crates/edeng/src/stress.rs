@@ -16,6 +16,7 @@ use crate::{Phoneme, Stress};
 pub(crate) enum StressPass {
     SuffixFinal(Box<SuffixFinal>),
     FirstFull(FirstFull),
+    SyllableWeight(SyllableWeight),
 }
 
 impl StressPass {
@@ -25,13 +26,17 @@ impl StressPass {
         classes: &Classes,
         tokens: &TokenFormat,
     ) -> Option<Self> {
-        let spec = manifest.passes.get(1)?;
+        let mut passes = manifest.passes.iter();
+        let spec = passes.find(|pass| *pass.kind.get_ref() == format::PassKind::Stress)?;
         match spec.strategy.as_ref()?.get_ref() {
             Strategy::SuffixFinal => {
                 let pass = SuffixFinal::new(manifest, spec, classes, tokens)?;
                 Some(Self::SuffixFinal(Box::new(pass)))
             }
             Strategy::FirstFull => Some(Self::FirstFull(FirstFull::new(manifest, spec))),
+            Strategy::SyllableWeight => {
+                Some(Self::SyllableWeight(SyllableWeight::new(manifest, spec)))
+            }
         }
     }
 }
@@ -55,9 +60,6 @@ impl FirstFull {
     /// Primary on the first vowel that is not reduced, or on the first vowel
     /// when all are. No other sound keeps a primary mark.
     fn mark(&self, phonemes: &mut [Phoneme]) {
-        for phoneme in phonemes.iter_mut() {
-            phoneme.stress = phoneme.stress.filter(|stress| *stress != Stress::Primary);
-        }
         let full =
             |p: &Phoneme| self.vowels.contains(&p.symbol) && !self.reduced.contains(&p.symbol);
         let at = phonemes.iter().position(full).or_else(|| {
@@ -65,9 +67,97 @@ impl FirstFull {
                 .iter()
                 .position(|p| self.vowels.contains(&p.symbol))
         });
-        if let Some(vowel) = at.and_then(|at| phonemes.get_mut(at)) {
-            vowel.stress = Some(Stress::Primary);
+        primary_at(phonemes, at);
+    }
+}
+
+/// The `syllable-weight` stress pass, compiled.
+#[derive(Debug)]
+pub(crate) struct SyllableWeight {
+    vowels: HashSet<String>,
+    long: HashSet<String>,
+}
+
+/// The weight of one syllable: whether its vowel is long, and how many
+/// consonants close it.
+#[derive(Clone, Copy)]
+struct Syllable {
+    long: bool,
+    coda: usize,
+}
+
+impl Syllable {
+    fn heavy(self) -> bool {
+        self.long || self.coda > 0
+    }
+
+    fn superheavy(self) -> bool {
+        (self.long && self.coda > 0) || self.coda > 1
+    }
+}
+
+impl SyllableWeight {
+    fn new(manifest: &Manifest, spec: &format::Pass) -> Self {
+        let long = spec.long.iter().flat_map(|list| list.get_ref());
+        Self {
+            vowels: inventory_vowels(manifest),
+            long: long.map(|v| v.get_ref().clone()).collect(),
         }
+    }
+
+    /// Primary on the only syllable or a final superheavy one, else on the
+    /// first of two syllables, else on a heavy penult, else on the antepenult.
+    /// No other sound keeps a primary mark.
+    fn mark(&self, phonemes: &mut [Phoneme]) {
+        let nuclei: Vec<usize> = phonemes
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| self.vowels.contains(&p.symbol))
+            .map(|(at, _)| at)
+            .collect();
+        let syllables = self.syllables(phonemes, &nuclei);
+        let at = stressed(&syllables).and_then(|index| nuclei.get(index).copied());
+        primary_at(phonemes, at);
+    }
+
+    /// One consonant between two vowels opens the second syllable; the
+    /// others close the first. Consonants after the last vowel close it.
+    fn syllables(&self, phonemes: &[Phoneme], nuclei: &[usize]) -> Vec<Syllable> {
+        let ends = nuclei.iter().skip(1).map(|next| next.saturating_sub(1));
+        let ends = ends.chain(std::iter::once(phonemes.len()));
+        nuclei
+            .iter()
+            .zip(ends)
+            .map(|(&at, end)| Syllable {
+                long: phonemes
+                    .get(at)
+                    .is_some_and(|p| self.long.contains(&p.symbol)),
+                coda: end.saturating_sub(at + 1),
+            })
+            .collect()
+    }
+}
+
+/// The index of the syllable that takes primary stress.
+fn stressed(syllables: &[Syllable]) -> Option<usize> {
+    let last = syllables.len().checked_sub(1)?;
+    let heavy = |index: usize| syllables.get(index).is_some_and(|s| s.heavy());
+    if last == 0 || syllables.get(last).is_some_and(|s| s.superheavy()) {
+        Some(last)
+    } else if last == 1 || heavy(last - 1) {
+        Some(last - 1)
+    } else {
+        Some(last - 2)
+    }
+}
+
+/// Primary on the phoneme at `at` and on no other.
+fn primary_at(phonemes: &mut [Phoneme], at: Option<usize>) {
+    for phoneme in phonemes.iter_mut() {
+        phoneme.stress = phoneme.stress.filter(|stress| *stress != Stress::Primary);
+    }
+    if let Some(vowel) = at.and_then(|at| phonemes.get_mut(at)) {
+        vowel.stress = Some(Stress::Primary);
     }
 }
 
@@ -247,7 +337,10 @@ pub(crate) fn assign_stress(
             let rule = pass.rule(word, cut, clause_final);
             (marked(applied, pass, cut, rule), rule)
         }
-        StressPass::FirstFull(pass) => (first_full(applied, pass), StressRule::Default),
+        StressPass::FirstFull(pass) => (marked_by(applied, |p| pass.mark(p)), StressRule::Default),
+        StressPass::SyllableWeight(pass) => {
+            (marked_by(applied, |p| pass.mark(p)), StressRule::Default)
+        }
     }
 }
 
@@ -258,13 +351,14 @@ pub(crate) fn default_stress(word: &str, applied: Vec<Applied>, pass: &StressPas
             let cut = cut_keeping_vowel(word, &pass.boundary);
             marked(applied, pass, cut, StressRule::Default)
         }
-        StressPass::FirstFull(pass) => first_full(applied, pass),
+        StressPass::FirstFull(pass) => marked_by(applied, |p| pass.mark(p)),
+        StressPass::SyllableWeight(pass) => marked_by(applied, |p| pass.mark(p)),
     }
 }
 
-fn first_full(applied: Vec<Applied>, pass: &FirstFull) -> Vec<Phoneme> {
+fn marked_by(applied: Vec<Applied>, mark: impl Fn(&mut [Phoneme])) -> Vec<Phoneme> {
     let mut phonemes = joined(applied);
-    pass.mark(&mut phonemes);
+    mark(&mut phonemes);
     phonemes
 }
 

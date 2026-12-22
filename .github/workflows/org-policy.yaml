@@ -18,7 +18,7 @@ jobs:
       # Published MPL-2.0 packages: not the GPL edeng-kmr (ZirekHQ/.github docs/decisions/0003),
       # nor the unpublished xtask.
       cargo-tree-args: >-
-        -p edeng -p edeng-normalize -p edeng-eng -p edeng-eng-tagger -p edeng-eng-words -p edeng-testkit
+        -p edeng -p edeng-normalize -p edeng-eng -p edeng-eng-tagger -p edeng-eng-words -p edeng-arb -p edeng-testkit
         --all-features --target all
 
   # The eSpeak crate rule also covers the two packages the job above leaves out.

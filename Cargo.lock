@@ -180,6 +180,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "edeng-arb"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+ "edeng-testkit",
+]
+
+[[package]]
 name = "edeng-eng"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -976,6 +984,7 @@ dependencies = [
  "edeng-kmr",
  "edeng-testkit",
  "jsonschema",
+ "serde",
  "serde_json",
  "toml",
 ]

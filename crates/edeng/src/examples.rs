@@ -4,7 +4,8 @@ use toml::Spanned;
 
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
-use crate::part::{is_single, parts};
+use crate::part::{is_single, join, parts};
+use crate::sound_pass::SoundPass;
 use crate::when::Around;
 use crate::{Part, Phoneme, Phonemizer};
 
@@ -48,16 +49,19 @@ impl Phonemizer {
         Ok((Self::with_data(&manifest, (name, source), pack)?, examples))
     }
 
-    /// Reads `word` with the pass at index `pass` only. An unknown pass writes
-    /// nothing.
+    /// Reads `word` with the pass at index `pass`. A sounds pass reads the
+    /// pack's reading of each piece after the sounds passes before it. An
+    /// unknown pass writes nothing.
     #[doc(hidden)]
     pub fn run_pass(&self, pass: usize, word: &str) -> PassRun {
         let spoken = self.format().spoken(word);
         let clause_final = is_single(&spoken, self.format().camel_split);
-        let parts = match pass {
-            0 => self.by_part(&spoken, |piece| self.letters_run(piece)),
-            1 => self.by_part(&spoken, |piece| self.stress_run(piece, clause_final)),
-            _ => Vec::new(),
+        let sounds = self.sound_pass(pass);
+        let parts = match (pass, sounds) {
+            (_, Some((order, sounds))) => self.sounds_parts(&spoken, clause_final, order, sounds),
+            (0, None) => self.by_part(&spoken, |piece| self.letters_run(piece)),
+            (1, None) => self.by_part(&spoken, |piece| self.stress_run(piece, clause_final)),
+            (_, None) => Vec::new(),
         };
         pass_run(parts)
     }
@@ -94,25 +98,58 @@ impl Phonemizer {
         parts.map(read).collect()
     }
 
+    /// The reading of `spoken` after the sounds passes before position
+    /// `order`, then rewritten by `sounds`, as the whole chain reads it: the
+    /// whole token if the pack lists it, else each hyphen piece rewritten on
+    /// its own and glued to the piece before it. Each part of the reading
+    /// stays apart.
+    fn sounds_parts(
+        &self,
+        spoken: &str,
+        clause_final: bool,
+        order: usize,
+        sounds: &SoundPass,
+    ) -> Vec<Runs> {
+        let around = Around::default();
+        let rewrite = |read: Vec<Part>| -> Vec<Runs> {
+            let read = read.into_iter();
+            let read = read.map(|part| self.sounds_run(part.phonemes, order));
+            read.map(|phonemes| vec![sounds.run(&phonemes)]).collect()
+        };
+        if let Some(listed) = self.pack_listed_read(spoken, clause_final, &around) {
+            return rewrite(listed);
+        }
+        let piece = |piece| rewrite(self.pack_read(piece, clause_final, &around));
+        let glue = |last: &mut Runs, first: Runs| last.extend(first);
+        let camel = parts(spoken, self.format().camel_split).into_iter();
+        camel
+            .flat_map(|pieces| join(Vec::new(), pieces.into_iter().map(piece), glue))
+            .collect()
+    }
+
     fn letters_run(&self, piece: &str) -> Runs {
         let applied = self.applied(piece).into_iter();
-        applied.map(|one| (one.phonemes, one.rule)).collect()
+        applied.map(|one| (one.phonemes, vec![one.rule])).collect()
     }
 
     /// A word is read alone, so `clause_final` holds if the word is single.
     fn stress_run(&self, piece: &str, clause_final: bool) -> Runs {
         let (phonemes, rule) = self.stressed(piece, clause_final);
-        rule.map(|rule| (phonemes, rule as usize))
+        rule.map(|rule| (phonemes, vec![rule as usize]))
             .into_iter()
             .collect()
     }
 }
 
-/// Sounds, each with the index of the rule or branch that wrote them.
-type Runs = Vec<(Vec<Phoneme>, usize)>;
+/// Sounds, each with the indexes of the rules or the branch that wrote them.
+type Runs = Vec<(Vec<Phoneme>, Vec<usize>)>;
 
 fn pass_run(parts: Vec<Runs>) -> PassRun {
-    let fired = parts.iter().flatten().map(|(_, rule)| *rule).collect();
+    let fired = parts
+        .iter()
+        .flatten()
+        .flat_map(|(_, rules)| rules.iter().copied());
+    let fired = fired.collect();
     let parts = parts.into_iter().map(|runs| Part {
         phonemes: runs
             .into_iter()

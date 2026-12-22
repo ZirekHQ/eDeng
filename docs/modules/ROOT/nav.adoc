@@ -3,6 +3,8 @@
 * xref:usage.adoc[Usage]
 * xref:language-data.adoc[Language data]
 * xref:new-language.adoc[Add a language pack]
+* xref:provenance-log.adoc[Provenance log]
+* xref:kurmanji-data-authors.adoc[Authors of eSpeak NG's Kurmanji data]
 * xref:volunteer.adoc[Help with your language]
 * xref:architecture.adoc[Architecture]
 * xref:contributing.adoc[Contributing]

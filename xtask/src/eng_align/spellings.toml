@@ -1,0 +1,230 @@
+# The ways American spellings write sounds. Each key is letters, and each
+# reading gives the sounds, split by spaces, and a word whose row uses it.
+# An empty reading is silent.
+licence = "CC0-1.0"
+source = "Spellings and example words written for eDeng. The sounds of the example words are the rows of edeng-eng-words, from CMUdict"
+
+[spellings]
+# Vowel letters
+a = { "æ" = "cat", "ɑ" = "father", "eɪ" = "table", "ɔ" = "ball", "ə" = "about", "ɛ" = "marry", "ɪ" = "scrimmage", "ʌ" = "what", "i" = "karaoke" }
+e = { "ɛ" = "bed", "i" = "be", "ə" = "open", "ɪ" = "pretty", "eɪ" = "cafe", "" = "make" }
+i = { "ɪ" = "sit", "aɪ" = "time", "i" = "machine", "ə" = "pencil", "j" = "onion" }
+o = { "ɑ" = "hot", "oʊ" = "go", "ɔ" = "dog", "ə" = "nation", "ʌ" = "son", "u" = "do", "ʊ" = "wolf" }
+u = { "ʌ" = "cut", "u" = "flu", "ʊ" = "put", "ə" = "circus", "j u" = "music", "j ə" = "popular", "j ʊ" = "secure", "w" = "language" }
+y = { "i" = "happy", "aɪ" = "my", "ɪ" = "gym", "j" = "yes", "ə" = "analysis" }
+
+# Vowels of two or more letters
+aa = { "ɑ" = "bazaar" }
+ae = { "i" = "algae", "eɪ" = "reggae", "ɛ" = "aerial", "ə" = "michael" }
+ai = { "eɪ" = "rain", "ɛ" = "said", "aɪ" = "aisle", "ə" = "mountain", "æ" = "plaid" }
+ao = { "aʊ" = "tao" }
+au = { "ɔ" = "haul", "ɑ" = "august", "æ" = "laugh", "aʊ" = "sauerkraut", "oʊ" = "chauffeur" }
+augh = { "ɔ" = "daughter" }
+aw = { "ɔ" = "saw", "ɑ" = "awkward" }
+ay = { "eɪ" = "day", "ɛ" = "says", "aɪ" = "bayou", "i" = "monday" }
+aye = { "eɪ" = "faye" }
+ea = { "i" = "eat", "ɛ" = "bread", "eɪ" = "great", "ɑ" = "heart", "ə" = "sergeant", "ɪ" = "fear" }
+eau = { "oʊ" = "bureau", "j u" = "beauty" }
+ee = { "i" = "see", "ɪ" = "beer", "eɪ" = "matinee" }
+ei = { "i" = "receive", "aɪ" = "heist", "eɪ" = "vein", "ɛ" = "their", "ə" = "foreign", "ɪ" = "weird" }
+eigh = { "eɪ" = "eight", "aɪ" = "height" }
+eo = { "i" = "people", "ɛ" = "leopard", "ə" = "pigeon", "ɔ" = "george" }
+eu = { "u" = "neutral", "j u" = "feud", "j ʊ" = "europe", "ɔɪ" = "freud", "ʊ" = "neurotic" }
+ew = { "u" = "new", "j u" = "few", "oʊ" = "sew" }
+ey = { "i" = "key", "eɪ" = "they", "aɪ" = "geyser" }
+eye = { "aɪ" = "eye" }
+ie = { "i" = "piece", "aɪ" = "tie", "ɛ" = "friend", "ɪ" = "pierce" }
+ieu = { "u" = "lieu" }
+iew = { "j u" = "view" }
+igh = { "aɪ" = "night" }
+oa = { "oʊ" = "boat", "ɔ" = "board" }
+oe = { "oʊ" = "toe", "u" = "shoe", "i" = "phoebe", "ʌ" = "does", "ɔ" = "boer" }
+oh = { "oʊ" = "oh", "ɑ" = "john" }
+oi = { "ɔɪ" = "coin", "w ɑ" = "repertoire", "ə" = "porpoise" }
+oo = { "u" = "food", "ʊ" = "book", "ɔ" = "floor", "ʌ" = "blood" }
+ou = { "aʊ" = "out", "ə" = "famous", "u" = "soup", "ʌ" = "young", "ɔ" = "four", "oʊ" = "soul", "ʊ" = "tour" }
+ough = { "ɔ" = "thought", "oʊ" = "though", "u" = "through", "aʊ" = "bough" }
+oul = { "ʊ" = "could" }
+ow = { "oʊ" = "snow", "aʊ" = "cow", "ɑ" = "knowledge" }
+oy = { "ɔɪ" = "boy" }
+ue = { "u" = "blue", "j u" = "value" }
+ui = { "u" = "fruit", "ɪ" = "build" }
+uy = { "aɪ" = "buy" }
+
+# Vowels with r
+ar = { "ɚ" = "dollar" }
+arr = { "ɚ" = "arrest" }
+ear = { "ɝ" = "earth" }
+er = { "ɚ" = "letter", "ɝ" = "her" }
+err = { "ɚ" = "terranova", "ɝ" = "deterred" }
+eur = { "ɝ" = "entrepreneur" }
+ir = { "ɝ" = "bird", "ɚ" = "elixir" }
+irr = { "ɝ" = "stirring" }
+or = { "ɚ" = "doctor", "ɝ" = "word" }
+orr = { "ɝ" = "worry", "ɚ" = "correct" }
+our = { "ɚ" = "courageous", "ɝ" = "journey" }
+r = { "ɹ" = "red" }
+re = { "ɚ" = "theatre" }
+ur = { "ɝ" = "turn", "ɚ" = "surprise", "j ɚ" = "accurate" }
+ure = { "ɚ" = "nature", "j ɚ" = "figure" }
+urr = { "ɝ" = "hurry", "ɚ" = "surround" }
+yr = { "ɚ" = "martyr", "ɝ" = "myrtle" }
+
+# Consonants
+b = { "b" = "bed" }
+bb = { "b" = "rabbit" }
+bt = { "t" = "debt" }
+c = { "k" = "cat", "s" = "city", "tʃ" = "cello" }
+cc = { "k" = "account", "tʃ" = "cappuccino" }
+ce = { "ʃ" = "crustacean" }
+ch = { "tʃ" = "chin", "k" = "school", "ʃ" = "machine" }
+ci = { "ʃ" = "special" }
+ck = { "k" = "back" }
+cqu = { "k w" = "acquire" }
+d = { "d" = "dog", "t" = "hopped", "dʒ" = "graduation" }
+dd = { "d" = "ladder" }
+dg = { "dʒ" = "bridge" }
+dj = { "dʒ" = "adjust" }
+f = { "f" = "fan", "v" = "of" }
+ff = { "f" = "off" }
+ft = { "f" = "often" }
+g = { "ɡ" = "go", "dʒ" = "gem", "ʒ" = "genre" }
+gg = { "ɡ" = "egg", "dʒ" = "suggest" }
+gh = { "ɡ" = "ghost", "f" = "laugh" }
+gn = { "n" = "sign", "n j" = "bologna" }
+gu = { "ɡ" = "guess" }
+gue = { "ɡ" = "league" }
+h = { "h" = "hat", "" = "hour" }
+j = { "dʒ" = "jam", "j" = "hallelujah", "h" = "jose", "ʒ" = "beijing" }
+k = { "k" = "kit" }
+kk = { "k" = "trekking" }
+kn = { "n" = "knee" }
+l = { "l" = "leg", "ə l" = "gobbling", "" = "walk" }
+le = { "ə l" = "table" }
+ll = { "l" = "hill" }
+m = { "m" = "man", "ə m" = "rhythm" }
+mb = { "m" = "lamb" }
+mc = { "m ə k" = "mcadams", "m ə" = "mccall", "m æ k" = "mcenroe" }
+mm = { "m" = "summer" }
+mn = { "m" = "autumn" }
+n = { "n" = "net", "ŋ" = "think" }
+nd = { "n" = "handsome" }
+ng = { "ŋ" = "sing" }
+ngue = { "ŋ" = "tongue" }
+nn = { "n" = "dinner" }
+p = { "p" = "pen" }
+pb = { "b" = "cupboard" }
+ph = { "f" = "phone", "v" = "stephen" }
+pn = { "n" = "pneumonia" }
+pp = { "p" = "happy" }
+ps = { "s" = "psychology" }
+pt = { "t" = "receipt" }
+qu = { "k w" = "queen", "k" = "liquor" }
+rh = { "ɹ" = "rhythm" }
+rr = { "ɹ" = "marry" }
+s = { "s" = "sun", "z" = "rose", "ʒ" = "measure", "ʃ" = "sugar" }
+sc = { "s" = "science" }
+sch = { "ʃ" = "schmidt" }
+sci = { "ʃ" = "conscious" }
+sh = { "ʃ" = "ship" }
+si = { "ʒ" = "vision", "ʃ" = "tension" }
+ss = { "s" = "miss", "z" = "scissors", "ʃ" = "pressure" }
+ssi = { "ʃ" = "mission" }
+st = { "s" = "listen" }
+sth = { "s" = "isthmus" }
+sw = { "s" = "sword" }
+t = { "t" = "top", "tʃ" = "nature", "ʃ" = "negotiate" }
+tch = { "tʃ" = "catch" }
+th = { "θ" = "thin", "ð" = "this", "t" = "thomas" }
+ti = { "ʃ" = "nation", "tʃ" = "question", "ʒ" = "equation" }
+tsh = { "tʃ" = "courtship" }
+tt = { "t" = "letter" }
+tw = { "t" = "two" }
+v = { "v" = "van" }
+vv = { "v" = "savvy" }
+w = { "w" = "wet" }
+wh = { "w" = "when", "h" = "who" }
+wr = { "ɹ" = "write" }
+x = { "k s" = "box", "ɡ z" = "exam", "z" = "xerox" }
+xc = { "k s" = "exceed" }
+xh = { "ɡ z" = "exhaust" }
+xi = { "k ʃ" = "anxious" }
+z = { "z" = "zoo", "s" = "waltz", "t s" = "nazi" }
+zz = { "z" = "jazz", "t s" = "pizza" }
+
+# Apostrophes
+"'" = { "" = "don't" }
+"'s" = { "s" = "cat's", "z" = "dog's", "ɪ z" = "boss's", "ə z" = "beach's" }
+
+# Readings that only a few words have, or that would hide a common one. They
+# cost more, so an alignment takes one only when the readings above do not fit
+# or cost more still.
+[rare]
+"'" = { "ə" = "would've" }
+a = { "" = "basically" }
+aa = { "ɔ" = "aalborg", "æ" = "aalen" }
+ai = { "ɪ" = "bargainer" }
+aj = { "aɪ" = "majewski" }
+arrh = { "ɚ" = "diarrhea" }
+at = { "ɑ" = "baccarat" }
+au = { "ə" = "authoritatively" }
+ault = { "oʊ" = "arsenault" }
+aux = { "oʊ" = "margaux" }
+awi = { "ɔɪ" = "drawing" }
+b = { "" = "subpoena" }
+c = { "ʃ" = "depreciate", "" = "indict", "t s" = "jarecki" }
+cci = { "tʃ" = "deluccia" }
+ch = { "" = "yacht" }
+ci = { "tʃ" = "ancient" }
+cqu = { "k" = "racquet" }
+cz = { "tʃ" = "bednarczyk", "z" = "czar" }
+d = { "" = "wednesday" }
+dz = { "dʒ" = "dziekan" }
+e = { "ɑ" = "entree", "ʌ" = "kilometre" }
+eault = { "oʊ" = "archambeault" }
+et = { "eɪ" = "ballet" }
+ey = { "ɛ" = "they're" }
+g = { "" = "diaphragm" }
+ge = { "ʒ" = "garage" }
+gh = { "" = "pugh" }
+gi = { "dʒ" = "religion" }
+i = { "" = "business" }
+ia = { "ɪ" = "marriage", "ə" = "parliament" }
+ie = { "ə" = "mischief" }
+ll = { "j" = "caballero" }
+n = { "ə n" = "didn't", "n j" = "espana" }
+ng = { "ŋ k" = "strengths" }
+nm = { "m" = "government" }
+nt = { "n" = "identifiers" }
+o = { "ɪ" = "women", "w ʌ" = "one", "" = "chocolate" }
+oar = { "ɚ" = "cupboard" }
+oeu = { "u" = "oeuvre" }
+oi = { "w aɪ" = "choir" }
+oo = { "oʊ" = "roosevelt" }
+orrh = { "ɚ" = "hemorrhage" }
+ot = { "oʊ" = "depot" }
+ou = { "ɪ" = "sacrilegious" }
+p = { "" = "coup" }
+q = { "k" = "iraq" }
+r = { "ɚ" = "hour", "" = "irregardless" }
+s = { "" = "island" }
+sc = { "ʃ" = "fascist" }
+sth = { "z" = "asthma" }
+sz = { "ʃ" = "nusz" }
+tc = { "s" = "bankruptcy" }
+tg = { "ɡ" = "mortgage" }
+th = { "t θ" = "eighth" }
+tsch = { "tʃ" = "deutsche" }
+tsh = { "ʃ" = "hotshot" }
+tth = { "θ" = "matthew" }
+u = { "ɪ" = "busy", "ɛ" = "bury", "ə w" = "graduate", "j ə w" = "genuine", "" = "coughing" }
+ui = { "ə" = "circuit" }
+ur = { "j ɝ" = "urinate" }
+ure = { "ɝ" = "cynosure" }
+ut = { "j u" = "debut" }
+uu = { "j u" = "vacuum" }
+v = { "f" = "mazeltov" }
+w = { "v" = "edelweiss", "" = "untoward", "f" = "kosowski" }
+x = { "k ʃ" = "sexual", "ɡ ʒ" = "luxurious", "ʃ" = "xing", "" = "beaux" }
+yrrh = { "ɝ" = "myrrh" }
+z = { "ʒ" = "seizure", "" = "rendezvous" }

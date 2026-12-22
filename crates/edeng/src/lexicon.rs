@@ -495,6 +495,18 @@ impl Phonemizer {
         clause_final: bool,
         around: &Around<'_>,
     ) -> Option<Vec<Part>> {
+        let word = self.pack_listed_read(token, clause_final, around);
+        word.map(|parts| self.rewritten(parts))
+    }
+
+    /// The pack's listed reading of `token`, as [`Self::pack_listed`] gives it
+    /// but before the `sounds` passes rewrite it.
+    pub(crate) fn pack_listed_read(
+        &self,
+        token: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Part>> {
         if token.contains('-') || self.caller_lists_piece(token, around) {
             return None;
         }
@@ -520,16 +532,31 @@ impl Phonemizer {
     }
 
     /// The parts of one hyphen piece of a word: its entry, else the entry of
-    /// its stem with the ending, else those of the rules.
+    /// its stem with the ending, else those of the rules. A caller phonemes
+    /// entry for the whole piece skips the sounds passes; a caller respelling
+    /// does not.
     pub(crate) fn sounds(&self, piece: &str, clause_final: bool, around: &Around<'_>) -> Vec<Part> {
+        if let Some(parts) = self.listed(piece, clause_final, around) {
+            return parts;
+        }
         let stem = |stem: &str| self.entry(stem, clause_final, around);
-        let word = self.entry(piece, clause_final, around);
+        let word = self.pack_entry(piece, clause_final, around);
         let word = word.or_else(|| self.by_stem(piece, stem));
-        word.unwrap_or_else(|| self.by_rules(piece, clause_final))
+        self.rewritten(word.unwrap_or_else(|| self.by_rules(piece, clause_final)))
     }
 
     /// [`Self::sounds`] without the caller list.
     pub(crate) fn pack_sounds(
+        &self,
+        piece: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Vec<Part> {
+        self.rewritten(self.pack_read(piece, clause_final, around))
+    }
+
+    /// [`Self::pack_sounds`] before the sounds passes.
+    pub(crate) fn pack_read(
         &self,
         piece: &str,
         clause_final: bool,
@@ -541,20 +568,22 @@ impl Phonemizer {
         word.unwrap_or_else(|| self.by_rules(piece, clause_final))
     }
 
-    /// The entry of the caller list, else that of the pack list.
+    /// The entry of the caller list, else that of the pack list, before the
+    /// sounds passes.
     pub(crate) fn entry(
         &self,
         word: &str,
         clause_final: bool,
         around: &Around<'_>,
     ) -> Option<Vec<Part>> {
-        let caller = self.listed(word, clause_final, around);
+        let caller = self.caller.lookup(word, around);
+        let caller = caller.map(|say| self.read_say(say, clause_final));
         caller.or_else(|| self.pack_entry(word, clause_final, around))
     }
 
     fn pack_entry(&self, word: &str, clause_final: bool, around: &Around<'_>) -> Option<Vec<Part>> {
         let say = self.words.lookup(word, around)?;
-        Some(self.say(&say, clause_final))
+        Some(self.read_say(&say, clause_final))
     }
 
     /// `word` as `find` reads its stem, with the ending of its suffix.
@@ -567,7 +596,16 @@ impl Phonemizer {
         Some(parts)
     }
 
+    /// What the caller wrote: phonemes as they are, a respelling after the
+    /// sounds passes.
     pub(crate) fn say(&self, say: &Say, clause_final: bool) -> Vec<Part> {
+        match say {
+            Say::Phonemes(parts) => parts.clone(),
+            Say::Respelling(text) => self.rewritten(self.respelled(text, clause_final)),
+        }
+    }
+
+    fn read_say(&self, say: &Say, clause_final: bool) -> Vec<Part> {
         match say {
             Say::Phonemes(parts) => parts.clone(),
             Say::Respelling(text) => self.respelled(text, clause_final),

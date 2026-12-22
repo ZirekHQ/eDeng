@@ -8,6 +8,7 @@ use std::path::Path;
 use edeng::{Pack, Phonemizer};
 
 use crate::new_pack::TEMPLATE;
+use crate::provenance;
 use crate::schema::{packs, MANIFEST};
 
 const REPLACE: &str = "REPLACE:";
@@ -44,14 +45,24 @@ fn findings(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     Phonemizer::from_toml_named(MANIFEST, &text)?;
     let listed = listed(&text)?;
     let mut present = BTreeSet::new();
-    add_files(pack, "", &mut present)?;
+    add_files(pack, "", Links::Refuse, &mut present)?;
     present.remove(MANIFEST);
     let mut findings = differences(&listed, &present);
     findings.extend(placeholders(pack)?);
     if findings.is_empty() {
         load(pack, &text, &present)?;
     }
+    findings.extend(logged(pack)?);
     Ok(findings)
+}
+
+/// The faults of the provenance log of the crate that holds the pack, with
+/// paths from the pack.
+fn logged(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
+    let faults = pack.parent().map(provenance::audit).transpose();
+    let faults = faults.map_err(|error| format!("../{error}"))?;
+    let faults = faults.into_iter().flatten();
+    Ok(faults.map(|fault| format!("../{fault}")).collect())
 }
 
 /// Lists each file of a pack other than the template that still holds a
@@ -98,24 +109,55 @@ fn listed(text: &str) -> Result<BTreeSet<String>, toml::de::Error> {
     Ok(names.map(str::to_string).collect())
 }
 
-fn add_files(dir: &Path, prefix: &str, files: &mut BTreeSet<String>) -> Result<(), Box<dyn Error>> {
-    fs::read_dir(dir)?.try_for_each(|entry| add_entry(&entry?, prefix, files))
+/// What a walk does with a symbolic link.
+#[derive(Clone, Copy)]
+pub(crate) enum Links<'a> {
+    /// Every link is an error.
+    Refuse,
+    /// A link to a file outside this canonical crate root is left out. A link
+    /// into the crate, to a folder, or without a target is an error.
+    OutOfCrate(&'a Path),
+}
+
+pub(crate) fn add_files(
+    dir: &Path,
+    prefix: &str,
+    links: Links<'_>,
+    files: &mut BTreeSet<String>,
+) -> Result<(), Box<dyn Error>> {
+    fs::read_dir(dir)?.try_for_each(|entry| add_entry(&entry?, prefix, links, files))
 }
 
 fn add_entry(
     entry: &DirEntry,
     prefix: &str,
+    links: Links<'_>,
     files: &mut BTreeSet<String>,
 ) -> Result<(), Box<dyn Error>> {
     let name = entry_name(entry, prefix)?;
     let kind = entry.file_type()?;
     if kind.is_symlink() {
-        return Err(format!("{name}: a symbolic link").into());
+        return Ok(linked(&entry.path(), &name, links)?);
     }
     if kind.is_dir() {
-        return add_files(&entry.path(), &format!("{name}/"), files);
+        return add_files(&entry.path(), &format!("{name}/"), links, files);
     }
     files.insert(name);
+    Ok(())
+}
+
+fn linked(path: &Path, name: &str, links: Links<'_>) -> Result<(), String> {
+    let Links::OutOfCrate(krate) = links else {
+        return Err(format!("{name}: a symbolic link"));
+    };
+    let target = fs::canonicalize(path).map_err(|error| format!("{name}: {error}"))?;
+    if target.starts_with(krate) {
+        return Err(format!("{name}: a symbolic link into the crate"));
+    }
+    let kind = fs::metadata(&target).map_err(|error| format!("{name}: {error}"))?;
+    if !kind.is_file() {
+        return Err(format!("{name}: a symbolic link to a folder"));
+    }
     Ok(())
 }
 
@@ -176,6 +218,14 @@ mod tests {
     }
 
     #[test]
+    fn audit_reports_a_crate_file_missing_from_the_provenance_log() {
+        assert_eq!(
+            fixture("logged/pack"),
+            ["../src/lib.rs: no entry in provenance.toml"]
+        );
+    }
+
+    #[test]
     fn audit_reports_a_pack_that_does_not_load() {
         assert_eq!(
             fixture("unloadable"),
@@ -218,6 +268,73 @@ mod tests {
         let pack = pack_without_data("audit-symlink")?;
         std::os::unix::fs::symlink("nowhere", pack.path().join("words.tsv"))?;
         assert_eq!(audit(pack.path()), ["words.tsv: a symbolic link"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_names_a_dangling_log_link_from_the_pack() -> io::Result<()> {
+        let krate = TempDir::new("audit-log-link")?;
+        let pack = krate.path().join("pack");
+        fs::create_dir(&pack)?;
+        let manifest = include_str!("../tests/nested/language.toml");
+        fs::write(pack.join(MANIFEST), manifest)?;
+        std::os::unix::fs::symlink("nowhere", krate.path().join(provenance::LOG))?;
+        assert_eq!(audit(&pack), ["../provenance.toml: a symbolic link"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    fn logged_crate(test: &str) -> io::Result<TempDir> {
+        let krate = TempDir::new(test)?;
+        fs::create_dir(krate.path().join("pack"))?;
+        let manifest = include_str!("../tests/nested/language.toml");
+        fs::write(krate.path().join("pack").join(MANIFEST), manifest)?;
+        let log = "[[file]]\npath = \"pack/language.toml\"\nauthor = \"A test\"\nsaw = [\"docs/kurmanji.md\"]\ndate = \"2026-12-21\"\n";
+        fs::write(krate.path().join(provenance::LOG), log)?;
+        Ok(krate)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_skips_a_crate_link_to_a_file_outside_the_crate() -> io::Result<()> {
+        let krate = logged_crate("audit-licence-link")?;
+        let shared = TempDir::new("audit-licence-target")?;
+        fs::write(shared.path().join("LICENSE"), "licence")?;
+        let link = krate.path().join("LICENSE");
+        std::os::unix::fs::symlink(shared.path().join("LICENSE"), link)?;
+        assert_eq!(audit(krate.path().join("pack")), Vec::<String>::new());
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_rejects_a_crate_link_into_the_crate() -> io::Result<()> {
+        let krate = logged_crate("audit-inner-link")?;
+        std::os::unix::fs::symlink("pack/language.toml", krate.path().join("ALIAS"))?;
+        let findings = audit(krate.path().join("pack"));
+        assert_eq!(findings, ["../ALIAS: a symbolic link into the crate"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_rejects_a_crate_link_to_a_folder_outside_the_crate() -> io::Result<()> {
+        let krate = logged_crate("audit-folder-link")?;
+        let shared = TempDir::new("audit-folder-target")?;
+        std::os::unix::fs::symlink(shared.path(), krate.path().join("SHARED"))?;
+        let findings = audit(krate.path().join("pack"));
+        assert_eq!(findings, ["../SHARED: a symbolic link to a folder"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_rejects_a_crate_link_to_nothing() -> io::Result<()> {
+        let krate = logged_crate("audit-dangling-link")?;
+        std::os::unix::fs::symlink("missing", krate.path().join("GONE"))?;
+        let findings = audit(krate.path().join("pack"));
+        assert!(matches!(findings.as_slice(), [only] if only.starts_with("../GONE: ")));
         Ok(())
     }
 

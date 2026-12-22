@@ -6,8 +6,9 @@ use crate::compiled::WordList;
 use crate::fold::{fold, Classes};
 use crate::letters::{apply_letters, joined, Applied, LettersPass};
 use crate::lexicon::{read_say, Lexicon, Say};
-use crate::load::format::Manifest;
+use crate::load::format::{Manifest, PassKind};
 use crate::load::{self, LoadError, Pack};
+use crate::sound_pass::{SoundClasses, SoundPass};
 use crate::spelling::{spell, spelled_prefix, Spelling};
 use crate::stress::{assign_stress, default_stress, StressPass, StressRule};
 use crate::suffix::{Suffix, Suffixes};
@@ -22,6 +23,8 @@ pub struct Phonemizer {
     context: Option<Boundary>,
     letters: Option<LettersPass>,
     stress: Option<StressPass>,
+    /// Each sounds pass in file order, with its index among all passes.
+    sound_passes: Vec<(usize, SoundPass)>,
     suffixes: Option<Suffixes>,
     spelling: Option<Spelling>,
     acronym: Option<Acronym>,
@@ -61,6 +64,7 @@ impl Phonemizer {
         engine.context = context_boundary(manifest, &classes);
         engine.letters = letters_pass(manifest, &classes, &engine.inventory(), (name, source));
         engine.stress = StressPass::new(manifest, &classes, &engine.format);
+        engine.sound_passes = sound_passes(manifest, &engine.inventory());
         engine.suffixes = suffixes(manifest, &classes, &engine.inventory(), (name, source));
         engine.spelling = engine.compile_spelling(manifest);
         engine.acronym = manifest.acronym.as_ref().map(Acronym::new);
@@ -126,7 +130,28 @@ impl Phonemizer {
         let letters: String = token.chars().filter(letter).collect();
         let word = fold(&letters, self.format.fold_table());
         let phonemes = spell(&word, self.spelling.as_ref()?, true)?;
-        Some(vec![Part { phonemes }])
+        Some(self.rewritten(vec![Part { phonemes }]))
+    }
+
+    /// `parts` after every sounds pass, each part read alone.
+    pub(crate) fn rewritten(&self, parts: Vec<Part>) -> Vec<Part> {
+        let part = |part: Part| Part {
+            phonemes: self.sounds_run(part.phonemes, self.sound_passes.len()),
+        };
+        parts.into_iter().map(part).collect()
+    }
+
+    /// `phonemes` after the first `count` sounds passes.
+    pub(crate) fn sounds_run(&self, phonemes: Vec<Phoneme>, count: usize) -> Vec<Phoneme> {
+        let passes = self.sound_passes.iter().take(count);
+        passes.fold(phonemes, |phonemes, (_, pass)| pass.run(&phonemes).0)
+    }
+
+    /// The position among the sounds passes of the pass at index `pass` of
+    /// the manifest, and that pass. `None` unless it is a sounds pass.
+    pub(crate) fn sound_pass(&self, pass: usize) -> Option<(usize, &SoundPass)> {
+        let mut passes = self.sound_passes.iter().enumerate();
+        passes.find_map(|(order, (index, sounds))| (*index == pass).then_some((order, sounds)))
     }
 
     /// What a note says in place of its text, unless it has no sound or
@@ -213,6 +238,7 @@ impl Phonemizer {
             context: None,
             letters: None,
             stress: None,
+            sound_passes: Vec::new(),
             suffixes: None,
             spelling: None,
             acronym: None,
@@ -367,4 +393,13 @@ fn letters_pass(
     let pass = manifest.passes.first()?;
     let origin = Origin::new(name, source, manifest);
     Some(LettersPass::new(pass, classes, &sounds, origin))
+}
+
+fn sound_passes(manifest: &Manifest, inventory: &Inventory<'_>) -> Vec<(usize, SoundPass)> {
+    let sounds = load::Sounds::new(inventory);
+    let classes = SoundClasses::new(manifest.sound_classes.as_ref());
+    let passes = manifest.passes.iter().enumerate();
+    let passes = passes.filter(|(_, pass)| *pass.kind.get_ref() == PassKind::Sounds);
+    let compiled = passes.map(|(index, pass)| (index, SoundPass::new(pass, &classes, &sounds)));
+    compiled.collect()
 }

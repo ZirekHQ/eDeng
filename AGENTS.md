@@ -13,7 +13,7 @@ Rust library that turns text into phonemes for speech engines. Language rules li
 - Errors name the file and the line.
 
 # Layout
-- `crates/edeng` (engine), `crates/edeng-normalize`, `crates/edeng-testkit`, `crates/edeng-kmr`, `crates/edeng-eng`, `crates/edeng-eng-words`, `crates/edeng-eng-tagger`, `crates/edeng-template` (the pack that `cargo xtask new-pack` copies); repository tasks in `xtask`.
+- `crates/edeng` (engine), `crates/edeng-normalize`, `crates/edeng-testkit`, `crates/edeng-kmr`, `crates/edeng-eng`, `crates/edeng-eng-words`, `crates/edeng-eng-tagger`, `crates/edeng-arb`, `crates/edeng-template` (the pack that `cargo xtask new-pack` copies); repository tasks in `xtask`.
 - MSRV is Rust 1.85.
 - Architecture: [`architecture.adoc`](docs/modules/ROOT/pages/architecture.adoc) for this repository, and the org-wide [architecture page](https://github.com/ZirekHQ/.github/blob/main/docs/architecture.md). Read both before you add a crate or move a feature. Update `architecture.adoc` in the same change, and the org page in a linked pull request in `ZirekHQ/.github`.
 

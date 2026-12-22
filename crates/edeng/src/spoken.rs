@@ -45,7 +45,9 @@ fn text(piece: Piece) -> Option<String> {
 
 fn filled(piece: &Piece) -> bool {
     match piece {
-        Piece::Word(text) | Piece::Written(text) | Piece::Sounds(text) => !text.is_empty(),
+        Piece::Word(text) | Piece::Written(text) | Piece::Sounds(text) | Piece::Fixed(text) => {
+            !text.is_empty()
+        }
         _ => false,
     }
 }
@@ -89,7 +91,7 @@ fn fixed(symbol: &str, format: &TokenFormat) -> Vec<Piece> {
     let english = format.numbers.english.as_ref();
     let word = english.and_then(|english| english.symbols.get(symbol));
     let word = word.cloned().map(Piece::Word);
-    let sounds = || format.fixed.get(symbol).cloned().map(Piece::Sounds);
+    let sounds = || format.fixed.get(symbol).cloned().map(Piece::Fixed);
     word.or_else(sounds).into_iter().collect()
 }
 

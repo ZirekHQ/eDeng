@@ -99,7 +99,11 @@ Steps 3 and 6 match today's `dengjen` order for the caller's list before the acr
 
 A pack lists its passes in order. There are three types: `letters`, `stress`, `sounds`. `sounds` may appear more than once.
 
-- A `sounds` pass may run over a whole clause, with word boundaries marked.
+- A `sounds` pass runs on each part of one reading, after stress, with `^` and `$` at the part ends (#165). Its symbols are inventory symbols, and its own `[sound_classes]` name sets of them, apart from the letter `[classes]`, because one name would otherwise mean letters in one pass and sounds in the next. Contexts that reach into the next word, such as linking `r`, need the whole clause. They are left for a later change, because clause-wide matching changes the reading of every word list and adds a second walk over the clause.
+- A `sounds` rule writes no stress mark. The k-th vowel it writes takes the stress of the k-th vowel it matched. The rejected alternative lets a rule write marks, which would let a sounds pass undo the stress pass and give two places that decide stress.
+- Phonemes that the caller wrote are exact: a caller lexicon entry or a phoneme note skips the `sounds` passes. A caller respelling, or a caller stem with a suffix, is read by the rules and goes through them, because its sounds come from the pack. The pack word list goes through them too, so that its entries can keep the plain form that the source dictionary gives. The sounds of `[numbers.sounds]` go through them for the same reason: the pack wrote them. Fixed symbols skip them, as they skip every pass, so a symbol keeps the exact sounds that its table gives. The rejected alternative rewrites them too, which makes a fixed symbol the one pack table that a pass can change. The rejected alternative rewrites caller phonemes too, which takes away the one way to give a word exact sounds.
+- A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass. It reads the word as the chain does: the whole word list entry first, else each hyphen piece rewritten on its own and then joined, and it keeps the parts of a reading apart. The rejected alternative joins the parts, which lets a rule match across a part end that the chain never crosses.
+- The `sounds` passes together may make a reading at most 16 times longer, the same bound as the 16 sounds of one rule. The loader multiplies, over the passes, the largest ratio of written to matched sounds. Without the bound, four passes that each write 16 sounds for one turn one sound into 65,536, and a short word can exhaust memory.
 - In a `letters` pass, the longest `match` among rules whose context holds wins. Equal length: the first rule in the file wins.
 - Each pass runs once, in one direction. It never re-reads its own output.
 - Context length is bounded. A respelling in the word list never triggers a second lookup.
@@ -257,6 +261,42 @@ A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The fir
 - Suffixes cannot be used with `suffix-final` stress. That stress pass and its word lists read the word as written, and a repaired stem spells another word. Alternative, define stress over a repaired stem: not taken until a language needs both.
 - Limit: a repair is a spelling guess, so it can restore an `e` that was never there. An English word list (#44) has to override these words.
 
+### Modern Standard Arabic sound set
+
+Version 1 has 28 consonants and 6 vowels, written in IPA: `a`, `i`, `u` and long `aː`, `iː`, `uː`. Emphatic consonants carry `ˤ`, as in `sˤ`. A consonant with shadda is written twice, as in `kk` (#87).
+
+- Alternative, a length mark for a doubled consonant, as in `kː`: not taken, because a doubled consonant closes one syllable and opens the next, and two symbols show that split to a stress pass.
+- Alternative, the phone symbols of the QCRI lexicon: not taken, because they are ASCII codes of one lexicon, and IPA is what other packs and voice training use.
+
+### Modern Standard Arabic letters
+
+The pack reads text written with all its vowel marks, letter by letter. It reads the article before sun letters, hamzat al-wasl, long vowels, tanwin, ta marbuta and the forms of hamza. A few frequent words that are often spelled without their dagger alif, such as `هَذَا` and `الله`, have rules for that spelling, at the start of a word and after a one-letter clitic such as `وَ`. After `وَ`, `فَ` or `كَ`, a plain alif before a letter with sukun is hamzat al-wasl: the alif is silent and the fatha stays short, so `وَاسْمُهُ` is `wasmuhu`. A plain alif before a letter with a vowel stays long, so `وَالِد` is `waːlid`.
+
+- Limit: a word is read alone. A hamzat al-wasl at the start of a word is always read with `ʔ`, as at the start of a sentence, also after a word that ends in a vowel.
+- Limit: no pausal forms. A final vowel or tanwin is read as written.
+- Limit: a word without its vowel marks is read wrong. Adding the marks needs a model or a word list.
+- Alternative, rules from the paper of El-Imam on Arabic letter-to-sound rules: not used, because its page could not be read.
+
+### Modern Standard Arabic stress
+
+The `syllable-weight` strategy reads the sounds of a word and splits them into syllables. One consonant between two vowels opens the second syllable, and the others close the first. A syllable is heavy when its vowel is in the pass's `long` list or a consonant closes it. A final syllable is superheavy when it has a long vowel and a closing consonant, or two closing consonants. Primary stress goes on a final superheavy syllable, else on the first of two syllables, else on a heavy penult, else on the antepenult (#164).
+
+- Source: the rules of Halpern (2009) in the Wikipedia article "Arabic phonology", section "Word stress". The article leaves the case without a heavy penult open, and the antepenult follows issue #164.
+- A final heavy syllable that is not superheavy takes no stress, as in `ʔˈilaː`, because the source counts only a superheavy final.
+- Alternative, a `long` test on the `ː` mark: not taken, because a pack names its long vowels explicitly and another sound set may write length another way.
+- Alternative, put stress on the last heavy syllable before the end and on the first syllable when there is none: not taken, because the issue and the source stop at the antepenult.
+- Limit: the source skips prefixed prepositions such as `بِـ` before it counts. The pack has no prefix list yet, so `بِالْكِتَاب` counts the prefix.
+- Limit: the QCRI lexicon writes no stress, so the golden and held-out lists compare sounds without stress marks. Only the pack's stress examples check stress.
+
+### Modern Standard Arabic lists
+
+Both lists are in `crates/edeng-arb/tests/`. The QCRI lexicon writes words without vowel marks and gives each reading as phones. A script outside the repository rebuilt the marked spelling of each reading from its phones and the letters of the word: a vowel mark for each short vowel, sukun between consonants, tanwin for a final vowel and `n`, and no mark after the article before a sun letter. It turned the phones into IPA, and dropped readings whose letters and phones did not line up.
+
+- `held_out.tsv` holds the first 1,000 words by the SHA-256 of the marked spelling. Its `reviewer` column is empty, so the accuracy score counts none of them. A test checks that the rules read 999 of them as the lexicon does. The one other word, `وَالْمْنْفْلْت`, is a lexicon reading with no vowels.
+- Limit: the held-out list mostly checks that the rules agree with how the script rebuilt the marks. The lexicon marks no shadda, so the list tests no doubled consonant.
+- `golden_words.tsv` holds 31 words chosen by hand. Most are QCRI words. The words with shadda, a dagger alif or `ٱ` cite the article or paper that shows their reading. No golden word is a held-out word.
+- Alternative, held-out words from a vowelled corpus such as the Tashkeela corpus: not taken, because its sounds would come from our own rules and test nothing.
+
 ## 10. Data format
 
 One TOML file per language, plus compiled lists for large word data.
@@ -323,6 +363,10 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - Alternative, commit the CMUdict file and convert it in the build script: not taken, because a correction would need a second file and every build would run the conversion.
 - Alternative, the list inside `edeng-eng`: not taken, because every app would carry a large list.
 
+`cargo xtask eng-align` links each sound of a row to the letters that wrote it, because some British rules depend on the letters: CMUdict gives `hot` and `father` the same vowel. A table lists the sounds that a group of letters can write, each with an example word that runs as a test. The aligner takes the cheapest way to cover the word with the table: a link with sounds costs 2, a silent letter 3, and a rare reading 3 more. A row that the table cannot cover is reported as not aligned. The table and the aligner are in `xtask`, so no pack ships them.
+- Alternative, a statistical aligner trained on the list: not taken, because it links every row, also one whose sounds do not match its letters, and nobody can correct one link by hand.
+- Alternative, the letter rules of `edeng-eng` run backwards: not taken, because they choose one sound for each spelling in its context, and the list holds many words that they read wrong.
+
 ## 12. Licence and distribution
 
 - eDeng is MPL-2.0, except `edeng-kmr`, which is GPL-3.0-or-later. A program that includes `edeng-kmr` is distributed under GPL-3.0-or-later.
@@ -353,6 +397,24 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 - British English has no chosen source.
 - Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
 - Alternative, tagger data later: not taken, because tagger design (#48) needs it.
+
+### Modern Standard Arabic data
+
+| Use | Source | Stated licence | Goes into |
+|---|---|---|---|
+| Held-out and golden words | [QCRI MSA lexicon](https://alt.qcri.org/resources/msa-dictionary/), release 2014-03-17 | Apache-2.0 | `crates/edeng-arb/tests/` only |
+| Spelling and sound facts | Wikipedia "Arabic diacritics" and "Arabic phonology", arXiv:2408.02430 | CC BY-SA 4.0 for the articles; no text is copied | The letter rules, written for eDeng |
+
+- The published crate holds no QCRI data, so it ships no Apache-2.0 material.
+- The held-out list is Apache-2.0, not CC0 as the guide for new packs asks, like the English list from CMUdict. Alternative, CC0 words written by volunteers: not taken, because the rules would have no wide check until rows arrive.
+
+### Provenance log
+
+A pack crate may hold `provenance.toml`: one entry per file with the author, the model, what the author could see, the prompt log and the date, plus a final similarity check against eSpeak NG's `ku` files. `cargo xtask data` checks a crate that has the log. The similarity check comes last, so the check requires it only once the log says `complete = true`. The person who runs the similarity check never writes for the pack, so the authors never see eSpeak NG. The clean Kurmanji pack (#78) must have one, so it can show that its authors never saw eSpeak-derived material. The same fields hold what NLnet's generative AI policy 1.1 asks for, and the general description of use that policy 2.0 asks for (#85).
+
+- Alternative, a Markdown page with no check: not taken, because nothing would stop a file from going in without an entry.
+- Alternative, model and prompts in commit messages, as NLnet's example shows: not taken, because a reader cannot look a file up in history, and a squash merge or rebase can lose the text.
+- Alternative, require the log in every pack: not taken, because only the clean pack needs a clean-room record, and the requirement would add work for each contributor of other packs.
 
 ### User documentation
 

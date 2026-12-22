@@ -18,6 +18,7 @@ mod model;
 mod normalize;
 mod note;
 mod part;
+mod sound_pass;
 mod spelling;
 mod spoken;
 mod steps;

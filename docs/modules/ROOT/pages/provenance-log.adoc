@@ -1,0 +1,92 @@
+= Provenance log
+
+A provenance log records, for each file of a pack crate, who wrote it, what they could see while they wrote it, and the date. When an AI tool wrote a file, the log also names the model and keeps the prompts. The clean Kurmanji pack (https://github.com/ZirekHQ/eDeng/issues/78[eDeng#78]) needs this record to show that its authors never saw eSpeak NG or the old pack. The same record gives the per-contribution disclosure that https://nlnet.nl/foundation/policies/generativeAI/[NLnet's generative AI policy] recommends to a funded project. The policy also requires a project-level summary of the project's stance on generative AI in the README, the man or info pages and the website. The log does not replace that summary.
+
+A pack crate has a log when it holds `provenance.toml` at its root. `cargo xtask data` then checks the log. A crate without the file is not checked.
+
+== Layout
+
+[cols="1,2"]
+|===
+|File |Content
+
+|`provenance.toml` |One `[[file]]` entry for each file that someone wrote or changed, and the similarity check.
+|`provenance/` |One prompt log for each AI session.
+|===
+
+== File entries
+
+Add an entry each time someone writes or changes a file. A file that several people or sessions worked on has several entries. Every file in the crate folder needs an entry, except `provenance.toml`, the files in `provenance/`, and symbolic links to files outside the crate, such as the shared `LICENSE` at the crate root. The pack folder, which holds `language.toml`, may hold no symbolic link at all. This includes files that Git ignores, so remove editor and system files, such as `.DS_Store`, before you run the check.
+
+[source,toml]
+----
+[[file]]
+path = "pack/language.toml"
+author = "Claude Code"
+model = "claude-opus-5-5"
+saw = ["docs/kurmanji-description.md", "tests/golden_words.tsv"]
+prompts = "provenance/2026-12-21-letter-rules.md"
+date = "2026-12-21"
+----
+
+[cols="1,3"]
+|===
+|Key |Meaning
+
+|`path` |The file, from the crate root.
+|`author` |The person, or the AI tool.
+|`model` |For an AI tool, the model and its version. A person leaves it out.
+|`saw` |Everything the author could read while writing: files, pages, issues. It may not be empty.
+|`prompts` |For an AI tool, the prompt log in `provenance/`. A person leaves it out.
+|`date` |The date of the work, as `YYYY-MM-DD`.
+|===
+
+`model` and `prompts` go together: an entry has both or neither.
+
+== Prompt logs
+
+A prompt log is a Markdown file in `provenance/`. It holds, for one AI session:
+
+* the date and time of each prompt;
+* each prompt, unedited;
+* the output, or a summary of it, and the files it changed.
+
+Leave out secrets and personal data. Keep the log in the repository, not on a site that needs a login.
+
+== Similarity check
+
+When the pack is complete, compare its files with eSpeak NG's `ku` files, and record the result. Someone who never writes for the pack runs the check, so the authors still never see eSpeak NG.
+
+[source,toml]
+----
+[similarity]
+tool = "the tool and its version"
+against = "eSpeak NG ku_rules and ku_list, with the version"
+date = "2026-12-22"
+result = "what the tool found"
+----
+
+All four keys need a value, and `date` must be a real day. The check accepts a log without `[similarity]` while the pack is in progress, because the table comes last.
+
+When the pack is complete, add this line at the top of `provenance.toml`. From then on, the check fails while `[similarity]` is missing.
+
+[source,toml]
+----
+complete = true
+----
+
+== What the check finds
+
+`cargo xtask data` fails when:
+
+* `provenance.toml` is not valid TOML, lacks a required key, or has a key that this page does not list;
+* a file of the crate has no entry;
+* a symbolic link in the crate points into the crate, to a folder, or to nothing, or the pack folder holds a symbolic link;
+* an entry names a file that the crate does not hold, or names `provenance.toml` or a file in `provenance/`;
+* `path`, `author` or `model` is empty, `saw` is empty or holds an empty item, or `date` is not a real day in the form `YYYY-MM-DD`;
+* an entry has `model` without `prompts`, or `prompts` without `model`;
+* `prompts` names no file in `provenance/`, or a file in `provenance/` has no entry that names it;
+* the similarity check leaves a key empty or has a wrong date;
+* the log says `complete = true` and has no `[similarity]`.
+
+The check cannot tell whether an entry is true. Write each entry when the work happens, not later.

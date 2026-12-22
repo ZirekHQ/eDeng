@@ -36,7 +36,8 @@ impl Checker<'_, '_> {
         if rules.is_empty() {
             return Err(self.source.reject(kind, "a sounds pass has no rules"));
         }
-        rules.iter().try_for_each(|rule| self.sound_rule(rule))
+        rules.iter().try_for_each(|rule| self.sound_rule(rule))?;
+        self.context_budget(rules, "character")
     }
 
     /// Rejects sounds passes whose rules together can make a reading more

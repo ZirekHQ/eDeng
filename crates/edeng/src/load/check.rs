@@ -184,24 +184,26 @@ impl Checker<'_, '_> {
 
     fn rules(&self, rules: &[Spanned<Rule>]) -> Result<(), LoadError> {
         rules.iter().try_for_each(|rule| self.rule(rule))?;
-        self.context_budget(rules)
+        self.context_budget(rules, "letter")
     }
 
-    /// Charges each repeated condition once. The rules of a first letter share
-    /// one budget.
-    fn context_budget(&self, rules: &[Spanned<Rule>]) -> Result<(), LoadError> {
+    /// Charges each repeated condition once. The rules whose match starts with
+    /// one character share one budget. The error calls that character a `unit`,
+    /// such as `letter`.
+    fn context_budget(&self, rules: &[Spanned<Rule>], unit: &str) -> Result<(), LoadError> {
         let mut seen = HashSet::new();
         let mut spent = HashMap::new();
         let mut distinct = rules
             .iter()
             .filter(|rule| seen.insert(rule.get_ref().condition()));
-        distinct.try_for_each(|rule| self.charge(rule, &mut spent))
+        distinct.try_for_each(|rule| self.charge(rule, &mut spent, unit))
     }
 
     fn charge(
         &self,
         rule: &Spanned<Rule>,
         spent: &mut HashMap<Option<char>, usize>,
+        unit: &str,
     ) -> Result<(), LoadError> {
         let first = lower(rule.get_ref().pattern.get_ref()).chars().next();
         let total = spent.entry(first).or_default();
@@ -210,7 +212,7 @@ impl Checker<'_, '_> {
             return Ok(());
         }
         let limit = Self::CONTEXT_COST;
-        let message = format!("context cost of one first letter is over {limit}");
+        let message = format!("context cost of one first {unit} is over {limit}");
         Err(self.source.reject(rule, message))
     }
 

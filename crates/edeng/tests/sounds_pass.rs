@@ -493,6 +493,45 @@ fn the_loader_rejects_sounds_passes_that_lengthen_a_reading_more() {
     assert_eq!(got, Some((line_of(&text, "aaaaa"), message.to_string())));
 }
 
+/// A run of 7 sounds, `k` or `t` by the bits of `n`.
+fn run_of_seven(n: u32) -> String {
+    (0..7)
+        .map(|bit| if n >> bit & 1 == 1 { 't' } else { 'k' })
+        .collect()
+}
+
+fn sound_rule(sound: &str, context: &str) -> String {
+    format!("  {{ match = \"{sound}\", {context}, sounds = \"{sound}\", examples = [[\"{sound}\", \"{sound}\"]] }},\n")
+}
+
+/// 128 distinct rules for `a` of cost 32. The left side is read from its last
+/// item, so the 16 lengths are paid for once and the run 16 times.
+fn sound_rules_at_the_budget() -> Vec<String> {
+    let lengths: Vec<String> = (1..=16).map(|n| format!("\"{}\"", "a".repeat(n))).collect();
+    let many = lengths.join(", ");
+    let rule = |n| sound_rule("a", &format!("left = [\"{}\", [{many}]]", run_of_seven(n)));
+    (0..128).map(rule).collect()
+}
+
+fn sounds_pack(rules: &[String]) -> String {
+    let rules = rules.concat();
+    format!("{HEAD}\n[[pass]]\ntype = \"sounds\"\nrule = [\n{rules}]\n{TAIL}")
+}
+
+#[test]
+fn a_first_character_has_a_context_cost_of_at_most_4096() -> Outcome {
+    let mut rules = sound_rules_at_the_budget();
+    rules.push(sound_rule("o", "right = [\"k\"]"));
+    load(&sounds_pack(&rules))?;
+    rules.push(sound_rule("a", "right = [\"t\"]"));
+    let text = sounds_pack(&rules);
+    let got = load(&text).err().map(|e| (e.line, e.message));
+    let message = "context cost of one first character is over 4096";
+    let line = line_of(&text, "right = [\"t\"]");
+    assert_eq!(got, Some((line, message.to_string())));
+    Ok(())
+}
+
 #[test]
 fn a_deleting_sounds_pass_does_not_lift_the_length_limit() {
     let text = format!(

@@ -42,7 +42,7 @@ At `fe4ad0aa`, `ku_rules` has 118 lines and `ku_list` has 172.
 |`a009d3ff` |2026-10-28 |`austek` |`ku_list` +1 −1
 |===
 
-Alexandr Epaneshnikov committed the 2026-08-12 commits and merged the later ones as an eSpeak NG maintainer. The maintainer wrote none of the lines in these commits.
+Alexandr Epaneshnikov is the committer of the 2026-08-12 commits and merged the later ones, in merge commits such as `ba68d2f1` and `c09924e6`, as an eSpeak NG maintainer. `austek` states that the maintainer wrote none of their lines; the history does not show it.
 
 == Limits
 

@@ -249,6 +249,28 @@ fn a_sound_class_holds_inventory_symbols_only() {
 }
 
 #[test]
+fn an_empty_sound_class_names_the_file_and_line() {
+    let text = manifest(SOUNDS).replace("C = [\"k\", \"r\", \"s\", \"t\"]", "C = []");
+    let got = load(&text).err().map(|e| (e.line, e.message));
+    let message = "sound class `C` is empty".to_string();
+    assert_eq!(got, Some((line_of(&text, "C = []"), message)));
+}
+
+#[test]
+fn a_rule_example_output_holds_inventory_symbols_in_each_part() {
+    for bad in ["kox", "ka kox"] {
+        let sounds = SOUNDS.replacen("[\"kas\", \"kos\"]", &format!("[\"kas\", \"{bad}\"]"), 1);
+        let text = manifest(&sounds);
+        let got = load(&text).err().map(|e| (e.line, e.message));
+        let line = line_of(&text, &format!("\"{bad}\""));
+        let message = got.as_ref().map(|(_, m)| m.as_str()).unwrap_or_default();
+        let want = format!("bad sounds `{bad}`");
+        assert!(message.starts_with(&want), "{message}");
+        assert_eq!(got.map(|(at, _)| at), Some(line), "{bad}");
+    }
+}
+
+#[test]
 fn the_loader_rejects_what_a_sounds_rule_cannot_hold() {
     let cases = [
         (

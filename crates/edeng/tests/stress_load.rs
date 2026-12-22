@@ -105,10 +105,12 @@ fn bad_values() -> Vec<Case> {
 fn misplaced_passes() -> Vec<Case> {
     let alone = vec![STRESS.to_string()];
     let twice = [LETTERS, STRESS, STRESS].map(str::to_string).to_vec();
+    let letters_twice = [LETTERS, LETTERS, STRESS].map(str::to_string).to_vec();
     let keyed = LETTERS.replace("[[pass.rule]]", "plural = \"a\"\n[[pass.rule]]");
     vec![
         (alone, "follows the letters pass"),
         (twice, "one stress pass"),
+        (letters_twice, "one letters pass"),
         (vec![keyed], "stress pass only"),
     ]
 }

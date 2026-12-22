@@ -154,7 +154,8 @@ fn linked(path: &Path, name: &str, links: Links<'_>) -> Result<(), String> {
     if target.starts_with(krate) {
         return Err(format!("{name}: a symbolic link into the crate"));
     }
-    if !target.is_file() {
+    let kind = fs::metadata(&target).map_err(|error| format!("{name}: {error}"))?;
+    if !kind.is_file() {
         return Err(format!("{name}: a symbolic link to a folder"));
     }
     Ok(())

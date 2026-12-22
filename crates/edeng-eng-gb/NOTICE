@@ -1,0 +1,10 @@
+The `edeng-eng-gb` crate is licensed under the Mozilla Public License 2.0 (MPL-2.0, see LICENSE),
+except `pack/language.toml`, which is dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
+The sound set is the Standard Southern British set in traditional symbols that issue #167 lists.
+The letter rules in `pack/language.toml` were written for eDeng from common English spelling
+patterns. The golden words were written for eDeng. No text or data is copied from a dictionary,
+CMUdict, Britfone, Wiktionary or Wikipedia.
+
+No material comes from eSpeak NG, espeak-ng-rs or espeak-ng-oxide.

@@ -196,6 +196,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "edeng-eng-gb"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "edeng",
+ "edeng-eng",
+ "edeng-testkit",
+]
+
+[[package]]
 name = "edeng-eng-tagger"
 version = "0.1.0-alpha.1"
 dependencies = [

@@ -46,6 +46,7 @@ type = "letters"
 [[pass.rule]]
 match = "هَذ"
 left = ["^"]
+right = [["\u064E", "\u0650"], ["ا", "ه", "ي"]]
 sounds = "haːð"
 examples = [["هَذَا", "haːðaː"], ["هَذِهِ", "haːðihi"]]
 
@@ -73,6 +74,7 @@ examples = [["هَؤُلَاءِ", "haːʔulaːʔi"]]
 [[pass.rule]]
 match = "هَذ"
 left = ["^", ["و", "ف", "ب", "ك", "ل"], ["\u064E", "\u0650"]]
+right = [["\u064E", "\u0650"], ["ا", "ه", "ي"]]
 sounds = "haːð"
 examples = [["وَهَذَا", "wahaːðaː"], ["بِهَذِهِ", "bihaːðihi"]]
 
@@ -95,25 +97,46 @@ left = ["^", ["و", "ف", "ب", "ك", "ل"], ["\u064E", "\u0650"]]
 sounds = "haːʔ"
 examples = [["لِهَؤُلَاءِ", "lihaːʔulaːʔi"]]
 
+# The same words after two clitics: wa or fa with its fatha, then bi, ka or li with its vowel.
+
+[[pass.rule]]
+match = "هَذ"
+left = ["^", ["و", "ف"], "\u064E", ["ب", "ك", "ل"], ["\u064E", "\u0650"]]
+right = [["\u064E", "\u0650"], ["ا", "ه", "ي"]]
+sounds = "haːð"
+examples = [["وَبِهَذَا", "wabihaːðaː"]]
+
+[[pass.rule]]
+match = "ذَلِك"
+left = ["^", ["و", "ف"], "\u064E", ["ب", "ك", "ل"], ["\u064E", "\u0650"]]
+sounds = "ðaːlik"
+examples = [["وَكَذَلِكَ", "wakaðaːlika"]]
+
+[[pass.rule]]
+match = "هَؤ"
+left = ["^", ["و", "ف"], "\u064E", ["ب", "ك", "ل"], ["\u064E", "\u0650"]]
+sounds = "haːʔ"
+examples = [["وَلِهَؤُلَاءِ", "walihaːʔulaːʔi"]]
+
 # The name of God, written without the dagger alif.
 
 [[pass.rule]]
 match = "لله"
-left = ["^", ["ا", "ٱ"]]
+left = ["^", ["ا", "ٱ", "ا\u064E"]]
 sounds = "llaːh"
 examples = [["الله", "ʔallaːh"]]
 
 [[pass.rule]]
 match = "للّه"
-left = ["^", ["ا", "ٱ"]]
+left = ["^", ["ا", "ٱ", "ا\u064E"]]
 sounds = "llaːh"
 examples = [["اللّه", "ʔallaːh"]]
 
 [[pass.rule]]
 match = "للَّه"
-left = ["^", ["ا", "ٱ"]]
+left = ["^", ["ا", "ٱ", "ا\u064E"]]
 sounds = "llaːh"
-examples = [["اللَّهُ", "ʔallaːhu"]]
+examples = [["اللَّهُ", "ʔallaːhu"], ["اَللَّهُ", "ʔallaːhu"]]
 
 [[pass.rule]]
 match = "للَّه"
@@ -122,10 +145,22 @@ sounds = "llaːh"
 examples = [["بِاللَّهِ", "billaːhi"], ["وَاللَّهِ", "wallaːhi"]]
 
 [[pass.rule]]
+match = "للَّه"
+left = ["^", ["و", "ف"], "\u064E", "ب", "\u0650", ["ا", "ٱ"]]
+sounds = "llaːh"
+examples = [["وَبِاللَّهِ", "wabillaːhi"]]
+
+[[pass.rule]]
 match = "لَّه"
 left = ["^", "ل", "\u0650"]
 sounds = "llaːh"
 examples = [["لِلَّهِ", "lillaːhi"]]
+
+[[pass.rule]]
+match = "لَّه"
+left = ["^", ["و", "ف"], "\u064E", "ل", "\u0650"]
+sounds = "llaːh"
+examples = [["وَلِلَّهِ", "walillaːhi"]]
 
 # Hamzat al-wasl. At the start of a word it is read with a glottal stop. A following vowel mark
 # gives its vowel; without one, it takes a before the article and i before other words. After wa,
@@ -191,6 +226,20 @@ sounds = "a"
 examples = [["فَالشَّمْس", "faʃʃams"]]
 
 [[pass.rule]]
+match = "\u064Eا"
+left = ["^", ["و", "ف"], "\u064E", "ك"]
+right = ["!@Mark", "\u0652"]
+sounds = "a"
+examples = [["وَكَالْكِتَابِ", "wakalkitaːbi"]]
+
+[[pass.rule]]
+match = "\u064Eا"
+left = ["^", ["و", "ف"], "\u064E", "ك"]
+right = ["ل", "@Sun"]
+sounds = "a"
+examples = [["فَكَالشَّمْسِ", "fakaʃʃamsi"]]
+
+[[pass.rule]]
 match = "\u0650ا"
 sounds = "i"
 examples = [["بِالْقَلَم", "bilqalam"]]
@@ -199,10 +248,10 @@ examples = [["بِالْقَلَم", "bilqalam"]]
 
 [[pass.rule]]
 match = "ل"
-left = ["^", ["ا", "ٱ"]]
+left = ["^", ["ا", "ٱ", "ا\u064E"]]
 right = ["@Sun"]
 sounds = ""
-examples = [["الشَّمْس", "ʔaʃʃams"], ["ٱلرَّحْمَٰن", "ʔarraħmaːn"]]
+examples = [["الشَّمْس", "ʔaʃʃams"], ["ٱلرَّحْمَٰن", "ʔarraħmaːn"], ["اَلشَّمْسُ", "ʔaʃʃamsu"]]
 
 [[pass.rule]]
 match = "ل"
@@ -213,10 +262,24 @@ examples = [["وَالشَّمْس", "waʃʃams"]]
 
 [[pass.rule]]
 match = "ل"
+left = ["^", ["و", "ف"], "\u064E", ["ب", "ك"], ["\u064E", "\u0650"], ["ا", "ٱ"]]
+right = ["@Sun"]
+sounds = ""
+examples = [["وَبِالشَّمْسِ", "wabiʃʃamsi"], ["وَكَالشَّمْسِ", "wakaʃʃamsi"]]
+
+[[pass.rule]]
+match = "ل"
 left = ["^", "ل", "\u0650"]
 right = ["@Sun"]
 sounds = ""
 examples = [["لِلشَّمْس", "liʃʃams"]]
+
+[[pass.rule]]
+match = "ل"
+left = ["^", ["و", "ف"], "\u064E", "ل", "\u0650"]
+right = ["@Sun"]
+sounds = ""
+examples = [["وَلِلشَّمْسِ", "waliʃʃamsi"]]
 
 # Long vowels.
 

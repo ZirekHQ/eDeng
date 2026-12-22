@@ -45,17 +45,28 @@ struct Similarity {
 }
 
 /// Each fault of the log of the crate at `krate`, with paths from the crate
-/// root. A crate without a log has none. A log that exists but cannot be
-/// read, or a crate file that cannot be listed, is an error.
+/// root. A crate without a log has none. A log that is a symbolic link or
+/// cannot be read, or a crate file that cannot be listed, is an error.
 pub fn audit(krate: &Path) -> Result<Vec<String>, Box<dyn Error>> {
-    let text = match fs::read_to_string(krate.join(LOG)) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(format!("{LOG}: {error}").into()),
-    };
+    let log = krate.join(LOG);
+    if !present(&log)? {
+        return Ok(Vec::new());
+    }
+    let text = fs::read_to_string(log).map_err(|error| format!("{LOG}: {error}"))?;
     let mut files = BTreeSet::new();
     add_files(krate, "", &mut files)?;
     Ok(check(&text, &files))
+}
+
+/// Whether anything is at `log`. A symbolic link there is an error, also one
+/// whose target is missing.
+fn present(log: &Path) -> Result<bool, String> {
+    match fs::symlink_metadata(log) {
+        Ok(found) if found.file_type().is_symlink() => Err(format!("{LOG}: a symbolic link")),
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(format!("{LOG}: {error}")),
+    }
 }
 
 /// Each fault of the log `text` of a crate that holds `files`, named by their

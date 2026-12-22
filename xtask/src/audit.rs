@@ -59,7 +59,8 @@ fn findings(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
 /// The faults of the provenance log of the crate that holds the pack, with
 /// paths from the pack.
 fn logged(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
-    let faults = pack.parent().map(provenance::audit).transpose()?;
+    let faults = pack.parent().map(provenance::audit).transpose();
+    let faults = faults.map_err(|error| format!("../{error}"))?;
     let faults = faults.into_iter().flatten();
     Ok(faults.map(|fault| format!("../{fault}")).collect())
 }
@@ -240,6 +241,19 @@ mod tests {
         let pack = pack_without_data("audit-symlink")?;
         std::os::unix::fs::symlink("nowhere", pack.path().join("words.tsv"))?;
         assert_eq!(audit(pack.path()), ["words.tsv: a symbolic link"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_names_a_dangling_log_link_from_the_pack() -> io::Result<()> {
+        let krate = TempDir::new("audit-log-link")?;
+        let pack = krate.path().join("pack");
+        fs::create_dir(&pack)?;
+        let manifest = include_str!("../tests/nested/language.toml");
+        fs::write(pack.join(MANIFEST), manifest)?;
+        std::os::unix::fs::symlink("nowhere", krate.path().join(provenance::LOG))?;
+        assert_eq!(audit(&pack), ["../provenance.toml: a symbolic link"]);
         Ok(())
     }
 

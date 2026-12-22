@@ -16,7 +16,7 @@ A pack crate has a log when it holds `provenance.toml` at its root. `cargo xtask
 
 == File entries
 
-Add an entry each time someone writes or changes a file. A file that several people or sessions worked on has several entries. Every file in the crate folder needs an entry, except `provenance.toml`, the files in `provenance/`, and symbolic links to files outside the crate, such as the shared `LICENSE`. This includes files that Git ignores, so remove editor and system files, such as `.DS_Store`, before you run the check.
+Add an entry each time someone writes or changes a file. A file that several people or sessions worked on has several entries. Every file in the crate folder needs an entry, except `provenance.toml`, the files in `provenance/`, and symbolic links to files outside the crate, such as the shared `LICENSE` at the crate root. The pack folder, which holds `language.toml`, may hold no symbolic link at all. This includes files that Git ignores, so remove editor and system files, such as `.DS_Store`, before you run the check.
 
 [source,toml]
 ----
@@ -81,7 +81,7 @@ complete = true
 
 * `provenance.toml` is not valid TOML, lacks a required key, or has a key that this page does not list;
 * a file of the crate has no entry;
-* a symbolic link in the crate points into the crate, to a folder, or to nothing;
+* a symbolic link in the crate points into the crate, to a folder, or to nothing, or the pack folder holds a symbolic link;
 * an entry names a file that the crate does not hold, or names `provenance.toml` or a file in `provenance/`;
 * `path`, `author` or `model` is empty, `saw` is empty or holds an empty item, or `date` is not a real day in the form `YYYY-MM-DD`;
 * an entry has `model` without `prompts`, or `prompts` without `model`;

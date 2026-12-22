@@ -114,8 +114,8 @@ fn listed(text: &str) -> Result<BTreeSet<String>, toml::de::Error> {
 pub(crate) enum Links<'a> {
     /// Every link is an error.
     Refuse,
-    /// A link whose target resolves outside this canonical crate root is left
-    /// out. A link into the crate, or one without a target, is an error.
+    /// A link to a file outside this canonical crate root is left out. A link
+    /// into the crate, to a folder, or without a target is an error.
     OutOfCrate(&'a Path),
 }
 
@@ -153,6 +153,9 @@ fn linked(path: &Path, name: &str, links: Links<'_>) -> Result<(), String> {
     let target = fs::canonicalize(path).map_err(|error| format!("{name}: {error}"))?;
     if target.starts_with(krate) {
         return Err(format!("{name}: a symbolic link into the crate"));
+    }
+    if !target.is_file() {
+        return Err(format!("{name}: a symbolic link to a folder"));
     }
     Ok(())
 }
@@ -310,6 +313,17 @@ mod tests {
         std::os::unix::fs::symlink("pack/language.toml", krate.path().join("ALIAS"))?;
         let findings = audit(krate.path().join("pack"));
         assert_eq!(findings, ["../ALIAS: a symbolic link into the crate"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_rejects_a_crate_link_to_a_folder_outside_the_crate() -> io::Result<()> {
+        let krate = logged_crate("audit-folder-link")?;
+        let shared = TempDir::new("audit-folder-target")?;
+        std::os::unix::fs::symlink(shared.path(), krate.path().join("SHARED"))?;
+        let findings = audit(krate.path().join("pack"));
+        assert_eq!(findings, ["../SHARED: a symbolic link to a folder"]);
         Ok(())
     }
 

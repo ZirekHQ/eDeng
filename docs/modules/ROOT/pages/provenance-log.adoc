@@ -81,7 +81,7 @@ complete = true
 
 * `provenance.toml` is not valid TOML, lacks a required key, or has a key that this page does not list;
 * a file of the crate has no entry;
-* a symbolic link in the crate points into the crate or to nothing;
+* a symbolic link in the crate points into the crate, to a folder, or to nothing;
 * an entry names a file that the crate does not hold, or names `provenance.toml` or a file in `provenance/`;
 * `path`, `author` or `model` is empty, `saw` is empty or holds an empty item, or `date` is not a real day in the form `YYYY-MM-DD`;
 * an entry has `model` without `prompts`, or `prompts` without `model`;

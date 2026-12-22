@@ -48,7 +48,7 @@ struct Similarity {
 /// root. A crate without a log has none. A symbolic link to a file outside the
 /// crate needs no entry. These are errors: a log that is a symbolic link or
 /// cannot be read, a crate file that cannot be listed, and a symbolic link
-/// into the crate or to nothing.
+/// into the crate, to a folder, or to nothing.
 pub fn audit(krate: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     let log = krate.join(LOG);
     if !present(&log)? {

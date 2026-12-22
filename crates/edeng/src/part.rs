@@ -1,7 +1,15 @@
 use unicode_normalization::char::is_combining_mark;
 
 use crate::draft::{Draft, Sound};
-use crate::Span;
+use crate::{Part, Phoneme, Span};
+
+/// The hyphen pieces of one part of a reading, not yet joined.
+pub(crate) type Pieces = Vec<Vec<Phoneme>>;
+
+/// Each of `parts` as a single piece.
+pub(crate) fn whole(parts: Vec<Part>) -> Vec<Pieces> {
+    parts.into_iter().map(|part| vec![part.phonemes]).collect()
+}
 
 /// A word read by `sounds`, which reads each hyphen piece.
 pub(crate) fn word(

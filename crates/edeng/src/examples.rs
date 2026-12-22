@@ -5,7 +5,7 @@ use toml::Spanned;
 use crate::clause::run_passes;
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
-use crate::part::{is_single, join, parts};
+use crate::part::{is_single, join, parts, Pieces};
 use crate::sound_pass::SoundPass;
 use crate::when::Around;
 use crate::{Part, Phoneme, Phonemizer};
@@ -120,9 +120,9 @@ impl Phonemizer {
 
     /// The reading of `spoken` after the sounds passes before position
     /// `order`, then rewritten by `sounds`, as the whole chain reads it: the
-    /// whole token if the pack lists it, else each hyphen piece rewritten on
-    /// its own and glued to the piece before it. Each part of the reading
-    /// stays apart.
+    /// whole token if the pack lists it, else its hyphen pieces. Each hyphen
+    /// piece, also of a respelling, is rewritten on its own and glued to the
+    /// piece before it. Each part of the reading stays apart.
     fn sounds_parts(
         &self,
         spoken: &str,
@@ -131,11 +131,9 @@ impl Phonemizer {
         sounds: &SoundPass,
     ) -> Vec<Runs> {
         let around = Around::default();
-        let rewrite = |read: Vec<Part>| -> Vec<Runs> {
-            let read = read.into_iter();
-            let read = read.map(|part| self.sounds_run(part.phonemes, order));
-            read.map(|phonemes| vec![sounds.run(&phonemes)]).collect()
-        };
+        let run = |piece| sounds.run(&self.sounds_run(piece, order));
+        let part = |pieces: Pieces| -> Runs { pieces.into_iter().map(run).collect() };
+        let rewrite = |read: Vec<Pieces>| -> Vec<Runs> { read.into_iter().map(part).collect() };
         if let Some(listed) = self.pack_listed_read(spoken, clause_final, &around) {
             return rewrite(listed);
         }

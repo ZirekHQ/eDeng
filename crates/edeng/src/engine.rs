@@ -10,6 +10,7 @@ use crate::lexicon::{read_say, Lexicon, Say};
 use crate::load::format::{Manifest, PassKind};
 use crate::load::{self, LoadError, Pack};
 use crate::notation::{Notation, Notations};
+use crate::part::Pieces;
 use crate::sound_pass::{SoundClasses, SoundPass};
 use crate::spelling::{spell, spelled_prefix, Spelling};
 use crate::stress::{assign_stress, default_stress, StressPass, StressRule};
@@ -133,17 +134,19 @@ impl Phonemizer {
         let letters: String = token.chars().filter(letter).collect();
         let word = fold(&letters, self.format.fold_table());
         let phonemes = spell(&word, self.spelling.as_ref()?, true)?;
-        Some(self.rewritten(vec![Part { phonemes }]))
+        Some(self.rewritten(vec![vec![phonemes]]))
     }
 
-    /// `parts` after every sounds pass that reads single words, each part read
-    /// alone. A clause pass may still rewrite them.
-    pub(crate) fn rewritten(&self, parts: Vec<Part>) -> Vec<Vec<Sound>> {
+    /// `parts` after every sounds pass that reads single words, each hyphen
+    /// piece read alone and then joined to the piece before it. A clause pass
+    /// may still rewrite them.
+    pub(crate) fn rewritten(&self, parts: Vec<Pieces>) -> Vec<Vec<Sound>> {
         let mut passes = self.sound_passes.iter();
         let clause = passes.position(|(_, pass)| pass.reads_clause());
         let count = clause.unwrap_or(self.sound_passes.len());
-        let part = |part: Part| Part {
-            phonemes: self.sounds_run(part.phonemes, count),
+        let piece = |piece| self.sounds_run(piece, count);
+        let part = |pieces: Pieces| Part {
+            phonemes: pieces.into_iter().flat_map(piece).collect(),
         };
         draft::open(parts.into_iter().map(part).collect())
     }

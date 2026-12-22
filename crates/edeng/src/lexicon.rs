@@ -11,7 +11,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::draft::{self, Sound};
 use crate::fold::{fold, FoldTable};
 use crate::load::{LoadError, Sounds};
-use crate::part::{self, is_single};
+use crate::part::{self, is_single, Pieces};
 use crate::token::{is_letter, TokenFormat};
 use crate::when::{Around, When, MAX_WHEN_CHARS};
 use crate::{Part, Phonemizer};
@@ -507,7 +507,7 @@ impl Phonemizer {
         token: &str,
         clause_final: bool,
         around: &Around<'_>,
-    ) -> Option<Vec<Part>> {
+    ) -> Option<Vec<Pieces>> {
         if token.contains('-') || self.caller_lists_piece(token, around) {
             return None;
         }
@@ -567,7 +567,7 @@ impl Phonemizer {
         piece: &str,
         clause_final: bool,
         around: &Around<'_>,
-    ) -> Vec<Part> {
+    ) -> Vec<Pieces> {
         let stem = |stem: &str| self.pack_entry(stem, clause_final, around);
         let word = self.pack_entry(piece, clause_final, around);
         let word = word.or_else(|| self.by_stem(piece, stem));
@@ -581,24 +581,35 @@ impl Phonemizer {
         word: &str,
         clause_final: bool,
         around: &Around<'_>,
-    ) -> Option<Vec<Part>> {
+    ) -> Option<Vec<Pieces>> {
         let caller = self.caller.lookup(word, around);
         let caller = caller.map(|say| self.read_say(say, clause_final));
         caller.or_else(|| self.pack_entry(word, clause_final, around))
     }
 
-    fn pack_entry(&self, word: &str, clause_final: bool, around: &Around<'_>) -> Option<Vec<Part>> {
+    fn pack_entry(
+        &self,
+        word: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Pieces>> {
         let say = self.words.lookup(word, around)?;
         Some(self.read_say(&say, clause_final))
     }
 
     /// `word` as `find` reads its stem, with the ending of its suffix.
-    fn by_stem(&self, word: &str, find: impl Fn(&str) -> Option<Vec<Part>>) -> Option<Vec<Part>> {
+    fn by_stem(
+        &self,
+        word: &str,
+        find: impl Fn(&str) -> Option<Vec<Pieces>>,
+    ) -> Option<Vec<Pieces>> {
         let (suffix, stem) = self.suffix_split(word)?;
         let mut parts = find(&cased(word, &stem, self.format().fold_table()))?;
         let last = parts.last_mut()?;
-        let ending = suffix.ending(last.phonemes.last());
-        last.phonemes.extend(ending);
+        let ending = suffix.ending(last.iter().flatten().last());
+        let mut piece = last.pop().unwrap_or_default();
+        piece.extend(ending);
+        last.push(piece);
         Some(parts)
     }
 
@@ -611,14 +622,14 @@ impl Phonemizer {
         }
     }
 
-    fn read_say(&self, say: &Say, clause_final: bool) -> Vec<Part> {
+    fn read_say(&self, say: &Say, clause_final: bool) -> Vec<Pieces> {
         match say {
-            Say::Phonemes(parts) => parts.clone(),
+            Say::Phonemes(parts) => part::whole(parts.clone()),
             Say::Respelling(text) => self.respelled(text, clause_final),
         }
     }
 
-    fn respelled(&self, text: &str, clause_final: bool) -> Vec<Part> {
+    fn respelled(&self, text: &str, clause_final: bool) -> Vec<Pieces> {
         let camel_split = self.format().camel_split;
         let words = text.split_whitespace().map(|w| self.format().spoken(w));
         let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
@@ -626,37 +637,33 @@ impl Phonemizer {
         let mut parts = Vec::new();
         for spoken in words {
             let last = lone && is_single(&spoken, camel_split);
-            let sounds = |piece: &str| {
-                let parts = self.respelled_piece(piece, clause_final && last);
-                parts.into_iter().map(|part| part.phonemes).collect()
-            };
-            let read = part::read(&spoken, camel_split, sounds).into_iter();
-            parts.extend(read.map(|phonemes| Part { phonemes }));
+            let sounds = |piece: &str| self.respelled_piece(piece, clause_final && last);
+            parts.extend(part::read(&spoken, camel_split, sounds));
         }
         parts
     }
 
     /// Uses pack phonemes only, so that no entry leads to another respelling.
-    fn respelled_piece(&self, piece: &str, clause_final: bool) -> Vec<Part> {
+    fn respelled_piece(&self, piece: &str, clause_final: bool) -> Vec<Pieces> {
         let word = self.pack_phonemes(piece);
         let word = word.or_else(|| self.by_stem(piece, |stem| self.pack_phonemes(stem)));
         word.unwrap_or_else(|| self.by_rules(piece, clause_final))
     }
 
-    fn pack_phonemes(&self, word: &str) -> Option<Vec<Part>> {
+    fn pack_phonemes(&self, word: &str) -> Option<Vec<Pieces>> {
         match self
             .words
             .lookup(word, &Around::default())
             .map(Cow::into_owned)
         {
-            Some(Say::Phonemes(parts)) => Some(parts),
+            Some(Say::Phonemes(parts)) => Some(part::whole(parts)),
             _ => None,
         }
     }
 
-    fn by_rules(&self, piece: &str, clause_final: bool) -> Vec<Part> {
+    fn by_rules(&self, piece: &str, clause_final: bool) -> Vec<Pieces> {
         let spelled = self.spelled(piece);
         let phonemes = spelled.unwrap_or_else(|| self.stressed(piece, clause_final).0);
-        vec![Part { phonemes }]
+        vec![vec![phonemes]]
     }
 }

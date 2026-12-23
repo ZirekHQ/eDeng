@@ -153,6 +153,45 @@ fn an_unstressed_ending_has_its_british_vowel() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_final_a_has_its_british_vowel() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (word, want) in [
+        ("schwa", "ʃwˈɑː"),
+        ("wah's", "wˈɑːz"),
+        ("shema", "ʃɪmˈɑː"),
+        ("kumbaya", "kˌʊmbaɪjˈɑː"),
+        ("gaga", "ɡˈɑːɡˌɑː"),
+        ("fatwa", "fˈɑːtwɑː"),
+        ("papa", "pˈɑːpə"),
+        ("ottawa", "ˈɒtəwə"),
+        ("maharaja's", "mɑːhəɹˈɑːʒəz"),
+        ("salawah", "sˈæləwə"),
+        ("was", "wˈɒz"),
+        ("huh", "hˈʌ"),
+    ] {
+        assert_eq!(read(&engine, word), want, "{word}");
+    }
+    Ok(())
+}
+
+#[test]
+fn no_word_written_with_a_final_a_ends_in_a_short_strut_or_lot() {
+    let written = |word: &str| {
+        let word = word.strip_suffix("'s").unwrap_or(word);
+        word.ends_with('a') || word.ends_with("ah")
+    };
+    let short = |say: &str| {
+        let say = say.strip_suffix('z').unwrap_or(say);
+        say.ends_with(['ʌ', 'ɒ'])
+    };
+    let rows = LIST.lines().skip(1).filter_map(entry);
+    let wrong: Vec<_> = rows
+        .filter(|(word, say)| written(word) && short(say))
+        .collect();
+    assert_eq!(wrong, []);
+}
+
+#[test]
 fn the_compiled_list_stays_under_10_mb() -> Result<(), Box<dyn Error>> {
     let engine = Phonemizer::from_toml_named("language.toml", edeng_eng_gb::MANIFEST)?;
     let compiled = engine.compile_lexicon(LIST);

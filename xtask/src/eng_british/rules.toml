@@ -218,6 +218,49 @@ sound = ["oʊ"]
 say = "əʊ"
 examples = [["go", "ɡˈəʊ"], ["window", "wˈɪndəʊ"]]
 
+# A final -a or -ah with ʌ, or with ɑ after w: PALM when stressed, else ə
+
+# The aligner cannot link hezbullah and kumbaya, so they are named here.
+# fatwa and gaga have a full vowel without the main stress.
+[[rule]]
+sound = ["ʌ", "ɑ"]
+before = [["$", "z"]]
+begins = ["fatwa$", "gaga$", "hezbullah$", "hezbullah's$", "kumbaya$"]
+say = "ɑː"
+examples = [["fatwa", "fˈɑːtwɑː"], ["gaga", "ɡˈɑːɡˌɑː"], ["hezbullah's", "hˈɛzbɑːlˌɑːz"], ["kumbaya", "kˌʊmbaɪjˈɑː"]]
+
+# The aligner cannot link vojta.
+[[rule]]
+sound = ["ʌ"]
+before = [["$"]]
+begins = ["vojta$"]
+say = "ə"
+examples = [["vojta", "vˈɔɪtə"]]
+
+[[rule]]
+sound = ["ʌ"]
+letters = ["a"]
+stress = ["", "ˌ"]
+rest = ["$", "'s$", "h$", "h's$"]
+say = "ə"
+examples = [["papa", "pˈɑːpə"], ["maharaja's", "mɑːhəɹˈɑːʒəz"], ["hezbollah", "hˈɛzbɒlə"]]
+
+[[rule]]
+sound = ["ɑ"]
+letters = ["a"]
+after_letters = ["w"]
+stress = ["", "ˌ"]
+rest = ["$", "'s$", "h$", "h's$"]
+say = "ə"
+examples = [["ottawa", "ˈɒtəwə"], ["salawah", "sˈæləwə"]]
+
+[[rule]]
+sound = ["ʌ", "ɑ"]
+letters = ["a"]
+rest = ["$", "'s$", "h$", "h's$"]
+say = "ɑː"
+examples = [["schwa", "ʃwˈɑː"], ["wah's", "wˈɑːz"], ["qua", "kwˈɑː"], ["shema", "ʃɪmˈɑː"]]
+
 # LOT and PALM: the letters tell them apart.
 
 [[rule]]

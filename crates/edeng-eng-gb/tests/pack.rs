@@ -124,6 +124,8 @@ fn an_unwritten_r_is_said_between_a_non_high_vowel_and_a_vowel() -> Result<(), B
     assert_eq!(read("law and order")?, "lˈɔːɹ ənd ˈɔːdə");
     assert_eq!(read("China and India")?, "tʃˈaɪnəɹ ənd ˈɪndiə");
     assert_eq!(read("spa is")?, "spˈɑːɹ ˈɪz");
+    assert_eq!(read("schwa is")?, "ʃwˈɑːɹ ˈɪz");
+    assert_eq!(read("Ottawa is")?, "ˈɒtəwəɹ ˈɪz");
     Ok(())
 }
 

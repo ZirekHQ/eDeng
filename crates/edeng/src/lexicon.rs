@@ -487,68 +487,81 @@ impl Phonemizer {
         Some(self.say(say, clause_final))
     }
 
-    /// The parts of a whole token that the pack lists, or whose stem a list
-    /// has. None for a token with a hyphen, which would match the entry written
-    /// without it, or one with a camel piece that the caller lists.
-    pub(crate) fn pack_listed(
-        &self,
-        token: &str,
-        clause_final: bool,
-        around: &Around<'_>,
-    ) -> Option<Vec<Vec<Sound>>> {
-        let word = self.pack_listed_read(token, clause_final, around);
-        word.map(|parts| self.rewritten(parts))
-    }
-
-    /// The pack's listed reading of `token`, as [`Self::pack_listed`] gives it
-    /// but before the `sounds` passes rewrite it.
-    pub(crate) fn pack_listed_read(
-        &self,
-        token: &str,
-        clause_final: bool,
-        around: &Around<'_>,
-    ) -> Option<Vec<Pieces>> {
-        if token.contains('-') || self.caller_lists_piece(token, around) {
-            return None;
-        }
-        let word = self.pack_entry(token, clause_final, around);
-        word.or_else(|| self.by_stem(token, |stem| self.entry(stem, clause_final, around)))
-    }
-
-    fn caller_lists_piece(&self, token: &str, around: &Around<'_>) -> bool {
-        let pieces = part::parts(token, self.format().camel_split);
-        let mut pieces = pieces.into_iter().flatten();
-        pieces.any(|piece| self.caller.lookup(piece, around).is_some())
-    }
-
-    /// Whether one entry, not that of a stem, reads all of `spoken`: a caller
-    /// entry, or a pack entry that no hyphen or caller-listed camel piece sets
-    /// aside.
-    pub(crate) fn listed_whole(&self, spoken: &str, around: &Around<'_>) -> bool {
-        let pack = || {
-            !self.caller_lists_piece(spoken, around)
-                && self.pack_entry(spoken, false, around).is_some()
-        };
-        !spoken.contains('-') && (self.listed(spoken, false, around).is_some() || pack())
-    }
-
-    /// The parts of one hyphen piece of a word: its entry, else the entry of
-    /// its stem with the ending, else those of the rules. Phonemes that
-    /// the caller wrote for the whole piece are never rewritten. A caller
-    /// respelling, or a caller stem with an ending, is.
-    pub(crate) fn sounds(
+    /// The parts of one hyphen piece of a word: those of its entry, else those
+    /// of its stem's entry with the ending, else those of each camel part.
+    pub(crate) fn hyphen_piece(
         &self,
         piece: &str,
         clause_final: bool,
         around: &Around<'_>,
     ) -> Vec<Vec<Sound>> {
-        if let Some(parts) = self.listed(piece, clause_final, around) {
+        let listed = self.listed(piece, clause_final, around);
+        let listed = listed.or_else(|| self.pack_listed(piece, clause_final, around));
+        let sounds = |part: &str| self.sounds(part, clause_final, around);
+        listed.unwrap_or_else(|| part::read(piece, self.format().camel_split, sounds))
+    }
+
+    /// The parts of a whole hyphen piece that the pack lists, or whose stem a
+    /// list has. None for one with a camel part that the caller lists.
+    pub(crate) fn pack_listed(
+        &self,
+        piece: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Vec<Sound>>> {
+        let word = self.pack_listed_read(piece, clause_final, around);
+        word.map(|parts| self.rewritten(parts))
+    }
+
+    /// The pack's listed reading of `piece`, as [`Self::pack_listed`] gives it
+    /// but before the `sounds` passes rewrite it.
+    pub(crate) fn pack_listed_read(
+        &self,
+        piece: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Option<Vec<Pieces>> {
+        if self.caller_lists_part(piece, around) {
+            return None;
+        }
+        let word = self.pack_entry(piece, clause_final, around);
+        word.or_else(|| self.by_stem(piece, |stem| self.entry(stem, clause_final, around)))
+    }
+
+    fn caller_lists_part(&self, piece: &str, around: &Around<'_>) -> bool {
+        let parts = part::parts(piece, self.format().camel_split);
+        let mut parts = parts.into_iter().flatten();
+        parts.any(|part| self.caller.lookup(part, around).is_some())
+    }
+
+    /// Whether one entry, not that of a stem, reads all of a hyphen piece: a
+    /// caller entry, or a pack entry that no caller-listed camel part sets
+    /// aside.
+    pub(crate) fn listed_whole(&self, piece: &str, around: &Around<'_>) -> bool {
+        let pack = || {
+            !self.caller_lists_part(piece, around)
+                && self.pack_entry(piece, false, around).is_some()
+        };
+        self.listed(piece, false, around).is_some() || pack()
+    }
+
+    /// The parts of one camel part of a hyphen piece: its entry, else the entry
+    /// of its stem with the ending, else those of the rules. Phonemes that the
+    /// caller wrote for the whole camel part are never rewritten. A caller
+    /// respelling, or a caller stem with an ending, is.
+    pub(crate) fn sounds(
+        &self,
+        part: &str,
+        clause_final: bool,
+        around: &Around<'_>,
+    ) -> Vec<Vec<Sound>> {
+        if let Some(parts) = self.listed(part, clause_final, around) {
             return parts;
         }
         let stem = |stem: &str| self.entry(stem, clause_final, around);
-        let word = self.pack_entry(piece, clause_final, around);
-        let word = word.or_else(|| self.by_stem(piece, stem));
-        self.rewritten(word.unwrap_or_else(|| self.by_rules(piece, clause_final)))
+        let word = self.pack_entry(part, clause_final, around);
+        let word = word.or_else(|| self.by_stem(part, stem));
+        self.rewritten(word.unwrap_or_else(|| self.by_rules(part, clause_final)))
     }
 
     /// [`Self::sounds`] without the caller list.

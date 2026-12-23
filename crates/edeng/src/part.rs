@@ -44,6 +44,13 @@ pub(crate) fn read<S>(
         .collect()
 }
 
+/// The parts of `text` as `sounds` reads each hyphen piece, whose camel case
+/// is not split.
+pub(crate) fn by_hyphen<S>(text: &str, sounds: impl Fn(&str) -> Vec<Vec<S>>) -> Vec<Vec<S>> {
+    let pieces = hyphen_pieces(text).into_iter().map(sounds);
+    join(Vec::new(), pieces, |last, first| last.extend(first))
+}
+
 /// Glues the first part of each piece to the last part before it, starting
 /// from `start`.
 pub(crate) fn join<T>(
@@ -81,7 +88,7 @@ pub(crate) fn split_parts(word: &str) -> Vec<Vec<&str>> {
     parts.filter(|pieces| !pieces.is_empty()).collect()
 }
 
-fn hyphen_pieces(part: &str) -> Vec<&str> {
+pub(crate) fn hyphen_pieces(part: &str) -> Vec<&str> {
     part.split('-').filter(|piece| !piece.is_empty()).collect()
 }
 

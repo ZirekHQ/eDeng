@@ -5,7 +5,7 @@ use toml::Spanned;
 use crate::clause::run_passes;
 use crate::load::format::{self, Manifest};
 use crate::load::{self, Lines, LoadError, Pack};
-use crate::part::{is_single, join, parts, Pieces};
+use crate::part::{by_hyphen, hyphen_pieces, is_single, parts, read, Pieces};
 use crate::sound_pass::SoundPass;
 use crate::when::Around;
 use crate::{Part, Phoneme, Phonemizer};
@@ -86,23 +86,28 @@ impl Phonemizer {
         pass_run(parts)
     }
 
-    /// Lines of the suffixes and repairs that read `word`, whole from the entry
-    /// of its stem, or else by its pieces.
+    /// Lines of the suffixes and repairs that read `word`, each hyphen piece
+    /// whole from the entry of its stem, or else by its camel parts.
     #[doc(hidden)]
     pub fn sections(&self, word: &str) -> Vec<usize> {
         let spoken = self.format().spoken(word);
+        let pieces = hyphen_pieces(&spoken).into_iter();
+        pieces
+            .flat_map(|piece| self.hyphen_piece_sections(piece))
+            .collect()
+    }
+
+    fn hyphen_piece_sections(&self, piece: &str) -> Vec<usize> {
         let around = Around::default();
-        if self.listed_whole(&spoken, &around) {
+        if self.listed_whole(piece, &around) {
             return Vec::new();
         }
-        if self.pack_listed(&spoken, false, &around).is_some() {
-            return self.piece_sections(&spoken);
+        if self.pack_listed(piece, false, &around).is_some() {
+            return self.piece_sections(piece);
         }
-        let pieces = parts(&spoken, self.format().camel_split).into_iter();
-        let pieces = pieces.flatten().filter(|piece| !self.is_listed(piece));
-        pieces
-            .flat_map(|piece| self.piece_sections(piece))
-            .collect()
+        let parts = parts(piece, self.format().camel_split).into_iter();
+        let parts = parts.flatten().filter(|part| !self.is_listed(part));
+        parts.flat_map(|part| self.piece_sections(part)).collect()
     }
 
     /// Whether a word list has an entry for `word`, read with no clause or
@@ -119,10 +124,10 @@ impl Phonemizer {
     }
 
     /// The reading of `spoken` after the sounds passes before position
-    /// `order`, then rewritten by `sounds`, as the whole chain reads it: the
-    /// whole token if the pack lists it, else its hyphen pieces. Each hyphen
-    /// piece, also of a respelling, is rewritten on its own and glued to the
-    /// piece before it. Each part of the reading stays apart.
+    /// `order`, then rewritten by `sounds`, as the whole chain reads it: each
+    /// hyphen piece whole if the pack lists it, else its camel parts. Each
+    /// hyphen piece, also of a respelling, is rewritten on its own and glued to
+    /// the piece before it. Each part of the reading stays apart.
     fn sounds_parts(
         &self,
         spoken: &str,
@@ -134,15 +139,12 @@ impl Phonemizer {
         let run = |piece| sounds.run(&self.sounds_run(piece, order));
         let part = |pieces: Pieces| -> Runs { pieces.into_iter().map(run).collect() };
         let rewrite = |read: Vec<Pieces>| -> Vec<Runs> { read.into_iter().map(part).collect() };
-        if let Some(listed) = self.pack_listed_read(spoken, clause_final, &around) {
-            return rewrite(listed);
-        }
-        let piece = |piece| rewrite(self.pack_read(piece, clause_final, &around));
-        let glue = |last: &mut Runs, first: Runs| last.extend(first);
-        let camel = parts(spoken, self.format().camel_split).into_iter();
-        camel
-            .flat_map(|pieces| join(Vec::new(), pieces.into_iter().map(piece), glue))
-            .collect()
+        let camel = |part: &str| rewrite(self.pack_read(part, clause_final, &around));
+        by_hyphen(spoken, |piece| {
+            let listed = self.pack_listed_read(piece, clause_final, &around);
+            let by_camel = || read(piece, self.format().camel_split, camel);
+            listed.map_or_else(by_camel, rewrite)
+        })
     }
 
     fn letters_run(&self, piece: &str) -> Runs {

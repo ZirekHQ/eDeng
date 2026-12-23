@@ -84,8 +84,8 @@ One repository, one package per part.
 
 1. Split text into tokens. Apply the caller's text notes.
 2. Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
-3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not. Then look up the whole token in the pack's list, unless the caller's list names one of its parts.
-4. Split camel case into words and hyphenated words into parts.
+3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not.
+4. Split a hyphenated word into pieces. Look up each whole piece in the caller's list, then in the pack's list, unless the caller's list names one of its camel-case parts. Split the camel case of a piece that no list has.
 5. Fold letters in each part: lowercase, NFC, per-language folding. Accents are stripped only outside the alphabet.
 6. Look up each part in the caller's list, then in the pack's list.
 7. Choose readings for homographs over the whole clause.
@@ -93,7 +93,9 @@ One repository, one package per part.
 9. Run the language's passes.
 10. Build sentences, clauses and words.
 
-Steps 3 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. Two parts are new: the caller's list also applies to parts, and the pack's list applies to the whole token. Without the second, a listed word written with inner capitals, such as `YouTube`, is split and misses its entry (#74). A caller entry for a part still wins. The engine owns the steps. The language pack owns their content.
+Steps 3, 4 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. Two parts are new: the caller's list also applies to parts, and the pack's list applies to a whole hyphen piece. Without the second, a listed word written with inner capitals, such as `YouTube`, is split and misses its entry (#74). A caller entry for a part still wins. The engine owns the steps. The language pack owns their content.
+
+A word is split at hyphens first, and at camel case only in a piece that no list has, so `YouTube-like` says the entry of `YouTube` (#176). A caller entry for a camel-case part sets aside the pack entry of its own hyphen piece only. Alternative, split camel case first: rejected, because it cuts `YouTube-like` into `You` and `Tube-like` and misses the entry.
 
 ### Passes
 
@@ -108,7 +110,7 @@ A pack lists its passes in order. There are three types: `letters`, `stress`, `s
   - Alternative, a `linking` key for the final `r` alone: rejected, because it fits one language.
 - A `sounds` rule writes no stress mark. The k-th vowel it writes takes the stress of the k-th vowel it matched. The rejected alternative lets a rule write marks, which would let a sounds pass undo the stress pass and give two places that decide stress.
 - Phonemes that the caller wrote are exact: a caller lexicon entry or a phoneme note skips the `sounds` passes. A caller respelling, or a caller stem with a suffix, is read by the rules and goes through them, because its sounds come from the pack. The pack word list goes through them too, so that its entries can keep the plain form that the source dictionary gives. The sounds of `[numbers.sounds]` go through them for the same reason: the pack wrote them. Fixed symbols skip them, as they skip every pass, so a symbol keeps the exact sounds that its table gives. The rejected alternative rewrites them too, which makes a fixed symbol the one pack table that a pass can change. The rejected alternative rewrites caller phonemes too, which takes away the one way to give a word exact sounds.
-- A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass. It reads the word as the chain does: the whole word list entry first, else each hyphen piece, and it keeps the parts of a reading apart. Each hyphen piece, also one of a respelling, is rewritten on its own and then joined, so a respelling reads as the same text does (#171). The rejected alternative joins the parts, which lets a rule match across a part end that the chain never crosses.
+- A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass. It reads the word as the chain does: each hyphen piece from its whole word list entry first, else by its camel-case parts, and it keeps the parts of a reading apart. Each hyphen piece, also one of a respelling, is rewritten on its own and then joined, so a respelling reads as the same text does (#171). The rejected alternative joins the parts, which lets a rule match across a part end that the chain never crosses.
 - The `sounds` passes together may make a reading at most 16 times longer, the same bound as the 16 sounds of one rule. The loader multiplies, over the passes, the largest ratio of written to matched sounds. Without the bound, four passes that each write 16 sounds for one turn one sound into 65,536, and a short word can exhaust memory.
 - In a `letters` pass, the longest `match` among rules whose context holds wins. Equal length: the first rule in the file wins.
 - Each pass runs once, in one direction. It never re-reads its own output.

@@ -146,19 +146,16 @@ fn flag(word: &mut Draft, note: Option<&Note>) {
 }
 
 /// The word of a token: from the caller's list, else as an acronym if its
-/// clause allows them, else from the pack's list, else part by part.
+/// clause allows them, else hyphen piece by hyphen piece.
 fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Draft {
     let (text, span) = (token.text, token.span);
     let camel_split = engine.format().camel_split;
     let clause_final = token.ends_clause && part::is_single(text, camel_split);
     let acronym = || token.acronyms.then(|| engine.acronym(text)).flatten();
     let listed = engine.listed(text, clause_final, &token.around);
-    let pack_listed = || engine.pack_listed(text, clause_final, &token.around);
-    if let Some(parts) = listed.or_else(acronym).or_else(pack_listed) {
-        return part::of(span, parts);
-    }
-    let sounds = |piece: &str| engine.sounds(piece, clause_final, &token.around);
-    part::word(text, span, camel_split, sounds)
+    let sounds = |piece: &str| engine.hyphen_piece(piece, clause_final, &token.around);
+    let parts = listed.or_else(acronym);
+    part::of(span, parts.unwrap_or_else(|| part::by_hyphen(text, sounds)))
 }
 
 /// Cuts one line at its breaks. The line end is a break too.

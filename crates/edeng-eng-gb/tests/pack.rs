@@ -112,6 +112,13 @@ fn an_r_links_to_a_vowel_of_the_next_word_only() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_listed_camel_case_word_says_its_entry_before_a_hyphen() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("YouTube-like")?, "jˈuːtjˌuːblˈaɪk");
+    assert_eq!(read("anti-YouTube")?, read("anti-youtube")?);
+    Ok(())
+}
+
+#[test]
 fn a_hyphenated_compound_reads_as_linked() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng_gb::phonemizer()?;
     let rows = [

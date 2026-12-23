@@ -460,6 +460,16 @@ fn a_rule_example_reads_a_listed_camel_case_word_whole() -> Outcome {
 }
 
 #[test]
+fn a_rule_example_reads_a_listed_camel_case_hyphen_piece_whole() -> Outcome {
+    let words = format!("{WORDS}katak\t/karo/\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    let output = engine.run_pass(1, "kaTak-a").output;
+    assert_eq!(output, "karoa");
+    assert_eq!(say(&engine, "kaTak-a"), format!("{output}."));
+    Ok(())
+}
+
+#[test]
 fn a_rule_example_rewrites_each_hyphen_piece_then_joins_them() -> Outcome {
     let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &more_words())?;
     assert_eq!(say(&engine, "kar-a"), "kaa.");

@@ -1,0 +1,145 @@
+//! Numbers, dates and money are read as British words.
+
+use std::error::Error;
+
+use edeng::{Input, Phonemizer, Sentence};
+
+/// The sounds of each word, without the punctuation between them.
+fn say(engine: &Phonemizer, text: &str) -> Vec<String> {
+    let out = engine.phonemize(&Input::text(text));
+    let texts = out.sentences.iter().map(Sentence::text);
+    let joined = texts.collect::<Vec<_>>().join(" ");
+    let words = joined.split(|c: char| c.is_whitespace() || ".,;:!?".contains(c));
+    words.filter(|w| !w.is_empty()).map(str::to_owned).collect()
+}
+
+fn differences(pairs: &[(&str, &str)]) -> Result<String, Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let differs = pairs.iter().filter_map(|(input, spoken)| {
+        let (got, want) = (say(&engine, input), say(&engine, spoken));
+        (got != want).then(|| format!("{input}: got {got:?} want {want:?}"))
+    });
+    Ok(differs.collect::<Vec<_>>().join("\n"))
+}
+
+#[test]
+fn a_date_is_the_day_of_its_month() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("3/4/2025", "the third of April twenty twenty five"),
+        (
+            "25/12/2025",
+            "the twenty fifth of December twenty twenty five",
+        ),
+        ("3.4.2025", "the third of April twenty twenty five"),
+        ("2025-04-03", "the third of April twenty twenty five"),
+        ("on 9 May 2026", "on the ninth of May twenty twenty six"),
+        ("5 May", "the fifth of May"),
+        ("1/1/2005", "the first of January two thousand and five"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_date_after_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "the 3/4/2025 meeting",
+            "the third of April twenty twenty five meeting",
+        ),
+        ("The 5 May meeting", "The fifth of May meeting"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_has_and_before_its_tens_and_units() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1,250", "one thousand two hundred and fifty"),
+        ("1,005", "one thousand and five"),
+        ("1,200", "one thousand two hundred"),
+        ("100", "one hundred"),
+        ("42", "forty two"),
+        ("-150", "minus one hundred and fifty"),
+        ("101st", "one hundred and first"),
+        ("101.5", "one hundred and one point five"),
+        ("in 2005", "in two thousand and five"),
+        ("in 1966", "in nineteen sixty six"),
+        ("150-250", "one hundred and fifty to two hundred and fifty"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_sum_ends_in_its_bare_pence() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("£3.50", "three pounds fifty"),
+        ("£1.99", "one pound ninety nine"),
+        ("£3.05", "three pounds and five pence"),
+        ("£1.01", "one pound and one penny"),
+        ("£0.50", "fifty pence"),
+        ("£.99", "ninety nine pence"),
+        ("£3.00", "three pounds"),
+        (
+            "£1,250.50",
+            "one thousand two hundred and fifty pounds fifty",
+        ),
+        ("£2.5 million", "two point five million pounds"),
+        ("$3.50", "three dollars fifty"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn other_values_are_read() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 km", "five kilometres"),
+        ("1 cm", "one centimetre"),
+        ("50%", "fifty percent"),
+        ("3/4", "three quarters"),
+        ("3:00", "three o'clock"),
+        ("09:05", "nine oh five"),
+        ("Dr Smith", "doctor Smith"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn the_half_of_the_day_is_said_as_letters() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let end = |text| say(&engine, text).split_off(1);
+    assert_eq!(end("3 am"), ["ˈeɪ", "ˈɛm"]);
+    assert_eq!(end("3 pm"), ["pˈiː", "ˈɛm"]);
+    Ok(())
+}
+
+#[test]
+fn a_british_date_has_british_sounds() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let said = say(&engine, "3/4/2025").join(" ");
+    assert_eq!(said, "ðə θˈɜːd ˈɒv ˈeɪpɹəl twˈɛnti twˈɛnti fˈaɪv");
+    Ok(())
+}
+
+#[test]
+fn thirty_has_a_t_and_a_plural_unit_keeps_its_vowels() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    assert_eq!(say(&engine, "30 km"), ["θˈɜːti", "kəlˈɒmətəz"]);
+    assert_eq!(say(&engine, "1 km"), ["wˈʌn", "kəlˈɒmətə"]);
+    Ok(())
+}
+
+#[test]
+fn an_empty_british_word_is_refused() {
+    let manifest = edeng_eng_gb::MANIFEST.replacen("of = \"of\"", "of = \"\"", 1);
+    let loaded = Phonemizer::from_toml_named("gb.toml", &manifest);
+    let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(
+        found.contains("gb.toml:") && found.contains("`of`"),
+        "{found}"
+    );
+}

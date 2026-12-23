@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use edeng_normalize::{is_year, Agreement, Amount, Digits, English, Meridiem, NumberData, Value};
+use edeng_normalize::{
+    is_year, Agreement, Amount, British, Digits, English, Meridiem, NumberData, Value,
+};
 
 use crate::forms::{self, digits_len, field, follows, goes_on};
 use crate::load::format::{self, Words};
@@ -44,6 +46,14 @@ fn words(pack: &format::English) -> English {
     others(&mut out, pack);
     out.plurals = map(pack.plurals.as_ref());
     out.symbols = map(pack.symbols.as_ref());
+    out.british = pack.british.as_ref().map(british);
+    out
+}
+
+fn british(pack: &format::British) -> British {
+    let mut out = British::default();
+    out.the.clone_from(pack.the.get_ref());
+    out.of.clone_from(pack.of.get_ref());
     out
 }
 

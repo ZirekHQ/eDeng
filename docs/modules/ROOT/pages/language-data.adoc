@@ -99,11 +99,11 @@ out = "..."
 
 == English numbers
 
-A pack with a `[numbers.english]` section reads numbers, dates, times, years, fractions, ranges and money the American way. The section holds the words; `[numbers.format]`, `[numbers.currencies]`, `[numbers.units]` and `[numbers.titles]` work as in other packs. A pack cannot also have `[numbers.words]`.
+A pack with a `[numbers.english]` section reads numbers, dates, times, years, fractions, ranges and money the American way, or the British way with the `british` key described below. The section holds the words; `[numbers.format]`, `[numbers.currencies]`, `[numbers.units]` and `[numbers.titles]` work as in other packs. A pack cannot also have `[numbers.words]`.
 
 The engine guesses what a written number means:
 
-* `3/2/2026` is March 2.
+* `3/2/2026` is March 2, or 3 February in a pack with `british`.
 * A bare number from 1000 to 2099 is a year: `1999 people` reads as "nineteen ninety nine people". `1,999` is a plain number.
 * `555-1234` is a telephone number, not a range.
 * `5-10`, `5–10`, `2024-25` and `1999-00` are ranges. A unit or currency after a range is plural.
@@ -113,6 +113,31 @@ The engine guesses what a written number means:
 * `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
 
 A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
+
+The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. It changes these readings:
+
+[cols="1,2,2"]
+|===
+|Written |American |British
+
+|`3/4/2025`
+|"March fourth, twenty twenty five"
+|"the third of April, twenty twenty five". A `the` in the text before the date is not said twice.
+
+|`1,250`
+|"one thousand two hundred fifty"
+|"one thousand two hundred and fifty"
+
+|`in 2005`
+|"in two thousand five"
+|"in two thousand and five"
+
+|`£3.50`
+|"three pounds and fifty pence"
+|"three pounds fifty". Below ten pence, "and" and "pence" stay: `£3.05` is "three pounds and five pence".
+|===
+
+`May 5` is "May fifth" in both.
 
 [#word-lists]
 == Word lists

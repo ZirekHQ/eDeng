@@ -548,7 +548,7 @@ pub(crate) struct Numbers {
 }
 
 /// `[numbers.english]`. A pack with it reads dates, times, years, fractions,
-/// ranges and amounts the American way.
+/// ranges and amounts the American way, or the British way with `british`.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -622,6 +622,21 @@ pub(crate) struct English {
         schemars(with = "Option<BTreeMap<String, String>>")
     )]
     pub symbols: Option<Words>,
+    /// Turns on the British reading.
+    pub british: Option<British>,
+}
+
+/// The words that only the British reading says, as in "the third of April".
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct British {
+    /// The word before the day of a date.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub the: Spanned<String>,
+    /// The word between the day and the month of a date.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub of: Spanned<String>,
 }
 
 #[derive(Deserialize)]

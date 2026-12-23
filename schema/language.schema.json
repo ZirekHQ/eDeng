@@ -98,6 +98,25 @@
       ],
       "type": "string"
     },
+    "British": {
+      "additionalProperties": false,
+      "description": "The words that only the British reading says, as in \"the third of April\".",
+      "properties": {
+        "of": {
+          "description": "The word between the day and the month of a date.",
+          "type": "string"
+        },
+        "the": {
+          "description": "The word before the day of a date.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "the",
+        "of"
+      ],
+      "type": "object"
+    },
     "Calendar": {
       "additionalProperties": false,
       "properties": {
@@ -193,7 +212,7 @@
     },
     "English": {
       "additionalProperties": false,
-      "description": "`[numbers.english]`. A pack with it reads dates, times, years, fractions,\nranges and amounts the American way.",
+      "description": "`[numbers.english]`. A pack with it reads dates, times, years, fractions,\nranges and amounts the American way, or the British way with `british`.",
       "properties": {
         "am": {
           "description": "The words before noon, separated by spaces.",
@@ -204,6 +223,17 @@
         },
         "billion": {
           "type": "string"
+        },
+        "british": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/British"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Turns on the British reading."
         },
         "half": {
           "type": "string"

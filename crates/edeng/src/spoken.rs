@@ -132,7 +132,20 @@ fn number(
     data: &NumberData,
 ) -> Vec<Piece> {
     let and = mixed_and(last, value, data);
-    and.into_iter().chain(amount(value, next, data)).collect()
+    let said = amount(value, next, data).into_iter();
+    let written = usize::from(the_is_written(last, value, data));
+    and.into_iter().chain(said.skip(written)).collect()
+}
+
+/// Whether the text already has the "the" that a British date starts with, as
+/// in `the 5 May`.
+fn the_is_written(last: Option<&Token<'_>>, value: &Value, data: &NumberData) -> bool {
+    let english = data.english.as_ref();
+    let british = english.and_then(|english| english.british.as_ref());
+    let (Some(british), Some(last), Value::Date { .. }) = (british, last, value) else {
+        return false;
+    };
+    matches!(last.kind, TokenKind::Word(word) if word.to_lowercase() == british.the)
 }
 
 /// The "and" between a whole number and its fraction, as in `1 1/2`.

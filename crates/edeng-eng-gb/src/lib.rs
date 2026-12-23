@@ -8,8 +8,8 @@
 //! next one. It also adds an `r` that is not written after a word that ends in the sound
 //! `ə`, `ɑː` or `ɔː`, when the next word of the same phrase starts with a vowel, as in
 //! `law and order`. `the` and `a` never take it. The notation `modern` shows the sounds
-//! in newer symbols. The pack has no suffixes or number words yet, so it reads many
-//! unlisted words wrong.
+//! in newer symbols. The pack reads numbers, dates, times, money and units as words, the
+//! British way. It has no suffixes yet, so it reads many unlisted words wrong.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

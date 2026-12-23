@@ -97,6 +97,59 @@ minus_after = "([,;:\"“"
 lowercase_continues = true
 camel_split = true
 
+[numbers.format]
+group = ","
+decimal = "."
+
+[numbers.english]
+units = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+ordinal_units = ["zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
+ordinal_tens = ["twentieth", "thirtieth", "fortieth", "fiftieth", "sixtieth", "seventieth", "eightieth", "ninetieth"]
+ordinal_scales = ["hundredth", "thousandth", "millionth", "billionth"]
+ordinal_suffixes = ["st", "nd", "rd", "th"]
+hundred = "hundred"
+thousand = "thousand"
+million = "million"
+billion = "billion"
+point = "point"
+oh = "oh"
+and = "and"
+to = "to"
+oclock = "o'clock"
+minus = "minus"
+# The word "a" says "ə", so the letter is written "ay".
+am = "ay m"
+pm = "p m"
+second = "second"
+half = "half"
+quarter = "quarter"
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+plurals = { penny = "pence", foot = "feet", inch = "inches" }
+symbols = { "%" = "percent", "&" = "and", "@" = "at" }
+british = { the = "the", of = "of" }
+
+[numbers.currencies]
+GBP = { sign = "£", word = "pound", minor = "penny" }
+EUR = { sign = "€", word = "euro", minor = "cent" }
+USD = { sign = "$", word = "dollar", minor = "cent" }
+
+[numbers.units]
+km = "kilometre"
+cm = "centimetre"
+mm = "millimetre"
+kg = "kilogram"
+mg = "milligram"
+ml = "millilitre"
+
+[numbers.titles]
+Dr = "doctor"
+Mr = "mister"
+Mrs = "missus"
+Ms = "miz"
+Prof = "professor"
+etc = "et cetera"
+
 # The letters pass writes every "r" as "ɹ". The sounds pass drops the ones that no vowel follows, in the word or at the start of the next one.
 [[pass]]
 type = "letters"

@@ -1,5 +1,6 @@
 //! A listed word without a condition says its British entry.
 
+use std::collections::BTreeSet;
 use std::error::Error;
 
 use edeng::{Input, Phonemizer, Sentence};
@@ -166,6 +167,15 @@ fn a_final_a_has_its_british_vowel() -> Result<(), Box<dyn Error>> {
         ("ottawa", "ˈɒtəwə"),
         ("maharaja's", "mɑːhəɹˈɑːʒəz"),
         ("salawah", "sˈæləwə"),
+        ("africa", "ˈæfɹəkə"),
+        ("chihuahua", "tʃəwˈɑːwə"),
+        ("stadia", "stˈeɪdiə"),
+        ("polkas", "pˈəʊlkəz"),
+        ("ayatollahs", "ˌaɪətˈɒləz"),
+        ("qaeda", "kˈaɪdə"),
+        ("arkansas", "ˈɑːkənsˌɑː"),
+        ("brouhaha", "bɹˈuːhɑːhˌɑː"),
+        ("grandmas", "ɡɹˈændmˌɑːz"),
         ("was", "wˈɒz"),
         ("huh", "hˈʌ"),
     ] {
@@ -189,6 +199,27 @@ fn no_word_written_with_a_final_a_ends_in_a_short_strut_or_lot() {
         .filter(|(word, say)| written(word) && short(say))
         .collect();
     assert_eq!(wrong, []);
+}
+
+#[test]
+fn only_named_words_keep_a_full_final_a_without_the_main_stress() {
+    let full = "accra ahah arkansas arkansas's baja brouhaha dada doha fatwa gaga grandma \
+                grandma's grandmas grandpa grandpa's grandpas hezbullah's hoopla nikkhah omaha \
+                omaha's pakeha panama panama's utah utah's yamaha zsazsa";
+    let written = |word: &str| {
+        let word = word.trim_end_matches(['s', '\'']);
+        (word.ends_with('a') && !word.ends_with("aa")) || word.ends_with("ah")
+    };
+    let unstressed = |say: &str| {
+        let say = say.strip_suffix('z').unwrap_or(say);
+        say.ends_with("ɑː") && !say.ends_with("ˈɑː")
+    };
+    let rows = LIST.lines().skip(1).filter_map(entry);
+    let kept: BTreeSet<_> = rows
+        .filter(|(word, say)| written(word) && unstressed(say))
+        .map(|(word, _)| word)
+        .collect();
+    assert_eq!(kept, full.split_whitespace().collect());
 }
 
 #[test]

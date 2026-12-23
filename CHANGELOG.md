@@ -57,6 +57,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A final `-a` or `-ah` without the main stress in `edeng-eng-gb` ends in `ə` instead of `ɑː`, as in `Africa`, `diploma` and `polkas`. This corrects 278 rows of the word list, possessives and plurals included. 19 words have `ɑː`, such as `brouhaha`, `grandma` and `Panama`; `Utah` is one of them and no longer ends in `ɔː` (#182).
 - A final `-a` or `-ah` in `edeng-eng-gb` no longer ends in `ʌ` or `ɒ`. The words that did now have `ɑː` with the main stress, as in `schwa`, and `ə` without it, as in `papa` and `Ottawa`. `gaga`, `fatwa` and `Hezbullah` have `ɑː` in every case. This corrects 46 rows of the word list, possessives included, and these words now take the intrusive `r`, as in `schwa is` (#180).
 - A listed word with inner capitals says its entry also in a respelling, so a `say` of `YouTube` or `YouTube-like` reads as the same text does. Only an entry in phonemes counts, as for any word in a respelling (#178).
 - A hyphen between spaces separates the words around it, so `far - away` drops the `ɹ` in `edeng-eng-gb`. A context of a `sounds` pass over the clause and a `prev` or `next` condition do not see past it. This holds for every mark in `joiners` that is not also in `brackets` (#177).

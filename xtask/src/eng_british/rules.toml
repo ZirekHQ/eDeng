@@ -218,24 +218,32 @@ sound = ["oʊ"]
 say = "əʊ"
 examples = [["go", "ɡˈəʊ"], ["window", "wˈɪndəʊ"]]
 
-# A final -a or -ah with ʌ, or with ɑ after w: PALM when stressed, else ə
+# A final -a or -ah: PALM when stressed or in a named word, else ə
 
-# The aligner cannot link hezbullah and kumbaya, so they are named here.
-# fatwa and gaga have a full vowel without the main stress.
+# Speakers keep a full vowel in these words without the main stress. hezbullah
+# and kumbaya are here because the aligner cannot link them.
+[[rule]]
+sound = ["ʌ", "ɑ", "ɔ"]
+before = [["$", "z"]]
+begins = [
+    "accra$", "ahah$", "baja$", "brouhaha$", "dada$", "doha$", "fatwa$", "gaga$", "grandma$", "grandma's$", "grandmas$",
+    "grandpa$", "grandpa's$", "grandpas$", "hezbullah$", "hezbullah's$", "hoopla$", "kumbaya$", "nikkhah$", "omaha$",
+    "omaha's$", "pakeha$", "panama$", "panama's$", "utah$", "utah's$", "yamaha$", "zsazsa$",
+]
+say = "ɑː"
+examples = [
+    ["fatwa", "fˈɑːtwɑː"], ["gaga", "ɡˈɑːɡˌɑː"], ["hezbullah's", "hˈɛzbɑːlˌɑːz"], ["kumbaya", "kˌʊmbaɪjˈɑː"],
+    ["brouhaha", "bɹˈuːhɑːhˌɑː"], ["grandmas", "ɡɹˈændmˌɑːz"], ["panama's", "pˈænəmˌɑːz"],
+    ["utah", "jˈuːtˌɑː"],
+]
+
+# The aligner cannot link these words.
 [[rule]]
 sound = ["ʌ", "ɑ"]
-before = [["$", "z"]]
-begins = ["fatwa$", "gaga$", "hezbullah$", "hezbullah's$", "kumbaya$"]
-say = "ɑː"
-examples = [["fatwa", "fˈɑːtwɑː"], ["gaga", "ɡˈɑːɡˌɑː"], ["hezbullah's", "hˈɛzbɑːlˌɑːz"], ["kumbaya", "kˌʊmbaɪjˈɑː"]]
-
-# The aligner cannot link vojta.
-[[rule]]
-sound = ["ʌ"]
 before = [["$"]]
-begins = ["vojta$"]
+begins = ["arantxa$", "giancana$", "ngema$", "qaeda$", "vojta$"]
 say = "ə"
-examples = [["vojta", "vˈɔɪtə"]]
+examples = [["vojta", "vˈɔɪtə"], ["giancana", "dʒiəkˈɑːnə"], ["qaeda", "kˈaɪdə"]]
 
 [[rule]]
 sound = ["ʌ"]
@@ -248,11 +256,20 @@ examples = [["papa", "pˈɑːpə"], ["maharaja's", "mɑːhəɹˈɑːʒəz"], ["h
 [[rule]]
 sound = ["ɑ"]
 letters = ["a"]
-after_letters = ["w"]
 stress = ["", "ˌ"]
 rest = ["$", "'s$", "h$", "h's$"]
 say = "ə"
-examples = [["ottawa", "ˈɒtəwə"], ["salawah", "sˈæləwə"]]
+examples = [["africa", "ˈæfɹəkə"], ["ottawa", "ˈɒtəwə"], ["salawah", "sˈæləwə"], ["roma's", "ɹˈəʊməz"]]
+
+# The next sound must be z, because arkansas has a silent s.
+[[rule]]
+sound = ["ɑ"]
+letters = ["a"]
+before = [["z"]]
+stress = ["", "ˌ"]
+rest = ["s$", "hs$"]
+say = "ə"
+examples = [["polkas", "pˈəʊlkəz"], ["ayatollahs", "ˌaɪətˈɒləz"]]
 
 [[rule]]
 sound = ["ʌ", "ɑ"]

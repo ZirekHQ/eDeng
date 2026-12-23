@@ -6,5 +6,8 @@
         "repo": "austek/ustekai-skills"
       }
     }
+  },
+  "enabledPlugins": {
+    "rust@ustekai-skills": true
   }
 }

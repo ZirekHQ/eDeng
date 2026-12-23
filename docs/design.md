@@ -290,7 +290,13 @@ The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SS
 - Alternative, the American vowels with British rules: not taken, because they have no `ɒ` and no centring diphthongs.
 - The letters pass writes every `r` as `ɹ`. A `sounds` pass over the clause then drops each `ɹ` that no vowel follows, in the word or at the start of the next one. So `far away` keeps its `ɹ` and `far gone` does not (#166). One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
 - Limit: `th` is always `θ`, so `the` and `this` are read wrong. Letters cannot tell them apart. The word list does, so only unlisted words are affected.
-- Limit: the pack writes no intrusive `r`, as in `law and order`. Speakers differ on it, and the spelling has none.
+- The same pass writes an intrusive `r` between two words, as in `law and order`: after a final `ə`, `ɑː` or `ɔː` when the next word of the phrase starts with a vowel (#152). Most SSB speakers say it there, by the same habit as the linking `r`.
+  - Alternative, no intrusive `r`: not taken, although some speakers avoid it and the spelling has none, because a gap between the two vowels sounds careful rather than natural.
+  - Alternative, only after `ə`: not taken, because it splits one habit in two.
+  - The other non-high vowels have no rule. No word of the pack ends in `ɪə`, `eə`, `ʊə` or `ɜː` without a written `r`, and the few that end in `ɛ`, `æ`, `ʌ` or `ɒ` are mostly names and interjections.
+  - `the` and `a` never take it. A final `ðə` is left alone in any word, so that `state-of-the art` is right too. The cost is a few names, such as `Editha`, that take no `r`.
+- Limit: no intrusive `r` inside a word, as in `drawing`, or at a hyphen, as in `law-abiding`. The pass sees no boundary there.
+- Limit: `the` keeps `ə` before a vowel, as in `the apple`, where speakers say `ði`.
 - Limit: the pack has no suffixes or number words, and it reads the BATH set with `æ`. The BATH words come from the reviewer lists of #90.
 
 ### Modern Standard Arabic sound set

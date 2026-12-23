@@ -112,6 +112,57 @@ fn an_r_links_to_a_vowel_of_the_next_word_only() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn an_r_links_no_words_over_a_pause() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("four eggs")?, "fˈɔːɹ ˈɛɡz");
+    assert_eq!(read("four; eggs")?, "fˈɔː,ˈɛɡz");
+    assert_eq!(read("four. Eggs")?, "fˈɔː. ˈɛɡz");
+    Ok(())
+}
+
+#[test]
+fn an_unwritten_r_is_said_between_a_non_high_vowel_and_a_vowel() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("law and order")?, "lˈɔːɹ ənd ˈɔːdə");
+    assert_eq!(read("China and India")?, "tʃˈaɪnəɹ ənd ˈɪndiə");
+    assert_eq!(read("spa is")?, "spˈɑːɹ ˈɪz");
+    Ok(())
+}
+
+#[test]
+fn an_unwritten_r_needs_a_vowel_in_the_same_phrase() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("law books")?, "lˈɔː bˈʊks");
+    assert_eq!(read("law, and order")?, "lˈɔː,ənd ˈɔːdə");
+    assert_eq!(read("law. And order")?, "lˈɔː. ənd ˈɔːdə");
+    assert_eq!(read("law - and order")?, "lˈɔː ənd ˈɔːdə");
+    assert_eq!(read("law")?, "lˈɔː");
+    Ok(())
+}
+
+#[test]
+fn a_high_vowel_takes_no_unwritten_r() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("sea air")?, "sˈiː ˈeə");
+    assert_eq!(read("go on")?, "ɡˈəʊ ˈɒn");
+    assert_eq!(read("two eggs")?, "tˈuː ˈɛɡz");
+    Ok(())
+}
+
+#[test]
+fn an_article_takes_no_unwritten_r() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("the apple")?, "ðə ˈæpəl");
+    assert_eq!(read("saw the apple")?, "sˈɔː ðə ˈæpəl");
+    assert_eq!(read("state-of-the art")?, "stˈeɪtˈɒvðə ˈɑːt");
+    assert_eq!(read("a apple")?, "ə ˈæpəl");
+    assert_eq!(read("saw a apple")?, "sˈɔːɹ ə ˈæpəl");
+    Ok(())
+}
+
+#[test]
+fn an_unwritten_r_is_never_said_inside_a_word() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("law-abiding")?, "lˈɔːəbˈaɪdɪŋ");
+    assert!(!read("sawing")?.contains('ɹ'));
+    Ok(())
+}
+
+#[test]
 fn a_listed_camel_case_word_says_its_entry_before_a_hyphen() -> Result<(), Box<dyn Error>> {
     assert_eq!(read("YouTube-like")?, "jˈuːtjˌuːblˈaɪk");
     assert_eq!(read("anti-YouTube")?, read("anti-youtube")?);

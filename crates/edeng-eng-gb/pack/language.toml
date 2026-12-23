@@ -79,6 +79,7 @@ O = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", 
 
 [sound_classes]
 C = ["p", "b", "t", "d", "k", "ɡ", "tʃ", "dʒ", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ", "h", "m", "n", "ŋ", "l", "ɹ", "w", "j"]
+V = ["iː", "ɪ", "ɛ", "æ", "ɑː", "ɒ", "ɔː", "ʊ", "uː", "ʌ", "ɜː", "ə", "i", "eɪ", "aɪ", "ɔɪ", "əʊ", "aʊ", "ɪə", "eə", "ʊə"]
 
 [tokens]
 joiners = "-'’"
@@ -837,3 +838,35 @@ match = "ɹ"
 right = ["#", "@C"]
 sounds = ""
 examples = [["far gone", "fˈɑː ɡˈɒn"]]
+
+# "the" and "a" take no intrusive "r", so these two rules come before the ones that write it.
+[[pass.rule]]
+match = "ðə"
+right = ["#", "@V"]
+sounds = "ðə"
+examples = [["the egg", "ðə ˈɛɡ"]]
+
+[[pass.rule]]
+match = "ə"
+left = [["^", "#"]]
+right = ["#", "@V"]
+sounds = "ə"
+examples = [["a egg", "ə ˈɛɡ"]]
+
+[[pass.rule]]
+match = "ə"
+right = ["#", "@V"]
+sounds = "əɹ"
+examples = [["china egg", "tʃˈaɪnəɹ ˈɛɡ"]]
+
+[[pass.rule]]
+match = "ɑː"
+right = ["#", "@V"]
+sounds = "ɑːɹ"
+examples = [["spa is", "spˈɑːɹ ˈɪz"]]
+
+[[pass.rule]]
+match = "ɔː"
+right = ["#", "@V"]
+sounds = "ɔːɹ"
+examples = [["law and", "lˈɔːɹ ənd"], ["saw it", "sˈɔːɹ ˈɪt"]]

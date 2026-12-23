@@ -7,9 +7,10 @@
 //! A sounds pass drops an `r` that no vowel follows, in the word or at the start of the
 //! next one. It also adds an `r` that is not written after a word that ends in the sound
 //! `ə`, `ɑː` or `ɔː`, when the next word of the same phrase starts with a vowel, as in
-//! `law and order`. `the` and `a` never take it. The notation `modern` shows the sounds
-//! in newer symbols. The pack reads numbers, dates, times, money and units as words, the
-//! British way. It has no suffixes yet, so it reads many unlisted words wrong.
+//! `law and order`. `the` and `a` never take it. `the` reads `ði` before a vowel sound of
+//! the same phrase and `ðə` elsewhere. The notation `modern` shows the sounds in newer
+//! symbols. The pack reads numbers, dates, times, money and units as words, the British
+//! way. It has no suffixes yet, so it reads many unlisted words wrong.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

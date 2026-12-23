@@ -295,9 +295,11 @@ The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SS
   - Alternative, no intrusive `r`: not taken, although some speakers avoid it and the spelling has none, because a gap between the two vowels sounds careful rather than natural.
   - Alternative, only after `ə`: not taken, because it splits one habit in two.
   - The other non-high vowels have no rule. No word of the pack ends in `ɪə`, `eə`, `ʊə` or `ɜː` without a written `r`, and the few that end in `ɛ`, `æ`, `ʌ` or `ɒ` are mostly names and interjections.
-  - `the` and `a` never take it. A final `ðə` is left alone in any word, so that `state-of-the art` is right too. The cost is a few names, such as `Editha`, that take no `r`.
+  - `the` and `a` never take it. A final `ðə` takes no `r` in any word, so that `state-of-the art` has none either. The cost is a few names, such as `Editha`, that take no `r`.
 - Limit: no intrusive `r` inside a word, as in `drawing`, or at a hyphen, as in `law-abiding`. The pass sees no boundary there.
-- Limit: `the` keeps `ə` before a vowel, as in `the apple`, where speakers say `ði`.
+- `the` reads `ði` before a vowel sound in the same phrase, as in `the apple` and `the hour`, and `ðə` elsewhere (#179). A rule of the same pass changes `ðə` only when it is a whole word, so `Editha` keeps its `ə`.
+  - Alternative, a second row for `the` in the word list with a condition: not taken, because a condition names one written word or a word type, not the first sound of the next word.
+  - Limit: `the` keeps `ə` when a hyphen joins it to another word, as in `state-of-the art`. The pass sees no word boundary at that hyphen.
 - Limit: the pack has no suffixes, and it reads the BATH set with `æ`. The BATH words come from the reviewer lists of #90.
 
 ### Modern Standard Arabic sound set

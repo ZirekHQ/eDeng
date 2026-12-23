@@ -892,12 +892,20 @@ right = ["#", "@C"]
 sounds = ""
 examples = [["far gone", "fˈɑː ɡˈɒn"]]
 
-# "the" and "a" take no intrusive "r", so these two rules come before the ones that write it.
+# Only the whole word "the". The next rule also matches it, so this one comes first.
+[[pass.rule]]
+match = "ðə"
+left = [["^", "#"]]
+right = ["#", "@V"]
+sounds = "ði"
+examples = [["the egg", "ði ˈɛɡ"], ["the hour", "ði ˈaʊə"]]
+
+# A final "ðə" and the word "a" take no intrusive "r", so these two rules come before the ones that write it.
 [[pass.rule]]
 match = "ðə"
 right = ["#", "@V"]
 sounds = "ðə"
-examples = [["the egg", "ðə ˈɛɡ"]]
+examples = [["editha egg", "ˈɛdɪðə ˈɛɡ"]]
 
 [[pass.rule]]
 match = "ə"

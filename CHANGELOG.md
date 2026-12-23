@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `edeng-eng-gb` reads `the` as `ði` before a vowel sound in the same phrase, so `the apple` is `ði ˈæpəl` and `the pear` stays `ðə pˈeə`. `the` keeps `ə` before a pause and when a hyphen joins it to another word (#179).
 - `edeng-eng-gb` reads numbers, dates, times, money, units and titles the British way: `3/4/2025` is "the third of April, twenty twenty five", `1,250` is "one thousand two hundred and fifty", and `£3.50` is "three pounds fifty". A pack turns this on with `british = { the = "the", of = "of" }` in `[numbers.english]`. `edeng-normalize` adds the `British` type and `English::british`. `thirty` now has a `t`, and `kilometres` the vowels of `kilometre`. American output does not change (#154).
 - `edeng-eng-gb` reads British spellings: `colour`, `centre`, `realise` and `catalogue` say the reading of `color`, `center`, `realize` and `catalog`. `cargo xtask eng-gb-words` adds about 1,290 of them to the word list, with the spelling pairs in `xtask/src/eng_british/spellings.toml`, which are under CC0 1.0. A British spelling that CMUdict lists with another reading, such as `mitre`, now says that of the American word (#153).
 - `edeng-eng-gb` says an intrusive `r` between two words of a phrase: a word that ends in `ə`, `ɑː` or `ɔː` takes a `ɹ` before a vowel, so `law and order` reads `lˈɔːɹ ənd ˈɔːdə`. `the` and `a` do not take it, and neither does a vowel inside a word or before a hyphen (#152).

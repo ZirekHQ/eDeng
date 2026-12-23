@@ -149,11 +149,44 @@ fn a_high_vowel_takes_no_unwritten_r() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn an_article_takes_no_unwritten_r() -> Result<(), Box<dyn Error>> {
-    assert_eq!(read("the apple")?, "ðə ˈæpəl");
-    assert_eq!(read("saw the apple")?, "sˈɔː ðə ˈæpəl");
+    assert_eq!(read("the apple")?, "ði ˈæpəl");
+    assert_eq!(read("saw the apple")?, "sˈɔː ði ˈæpəl");
     assert_eq!(read("state-of-the art")?, "stˈeɪtˈɒvðə ˈɑːt");
     assert_eq!(read("a apple")?, "ə ˈæpəl");
     assert_eq!(read("saw a apple")?, "sˈɔːɹ ə ˈæpəl");
+    Ok(())
+}
+
+#[test]
+fn the_article_ends_in_i_before_a_vowel_sound() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("the hour")?, "ði ˈaʊə");
+    assert_eq!(read("The end of the evening")?, "ði ˈɛnd ˈɒv ði ˈiːvnɪŋ");
+    assert_eq!(read("the 8 eggs")?, "ði ˈeɪt ˈɛɡz");
+    Ok(())
+}
+
+#[test]
+fn the_article_keeps_its_schwa_before_a_consonant_sound() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("the pear")?, "ðə pˈeə");
+    assert_eq!(read("the unit")?, "ðə jˈuːnɪt");
+    assert_eq!(read("the one")?, "ðə wˈʌn");
+    Ok(())
+}
+
+#[test]
+fn the_article_keeps_its_schwa_before_a_pause_or_an_unread_mark() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("the")?, "ðə");
+    assert_eq!(read("the, apple")?, "ðə,ˈæpəl");
+    assert_eq!(read("the. Apple")?, "ðə. ˈæpəl");
+    assert_eq!(read("the - apple")?, "ðə ˈæpəl");
+    assert_eq!(read("the * apple")?, "ðə ˈæpəl");
+    Ok(())
+}
+
+#[test]
+fn a_name_that_ends_like_the_article_keeps_its_schwa() -> Result<(), Box<dyn Error>> {
+    assert_eq!(read("Editha is")?, "ˈɛdɪðə ˈɪz");
+    assert_eq!(read("Ertha is")?, "ˈɜːðə ˈɪz");
     Ok(())
 }
 

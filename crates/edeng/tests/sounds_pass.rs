@@ -528,6 +528,16 @@ fn a_camel_case_word_in_a_respelling_takes_the_ending_of_its_listed_stem() -> Ou
 }
 
 #[test]
+fn a_camel_case_word_in_a_respelling_takes_its_listed_stem_over_its_own_respelling() -> Outcome {
+    let words = format!("{WORDS}katak\t/karo/\t\nkaTaks\tkok\t\nkosat\tkaTaks\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    assert_eq!(say(&engine, "kaTaks"), say(&engine, "kok"));
+    assert_eq!(say(&engine, "kok"), "kat.");
+    assert_eq!(say(&engine, "kosat"), "karos.");
+    Ok(())
+}
+
+#[test]
 fn a_suffix_form_follows_the_last_sound_before_a_silent_hyphen_piece() -> Outcome {
     let silent = "rule = [\n  { match = \"h\", sounds = \"\", examples = [[\"h\", \"\"]] },";
     let forms = "forms = [{ after = [\"k\", \"r\"], sounds = \"s\" }, { sounds = \"t\" }]";

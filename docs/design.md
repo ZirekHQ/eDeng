@@ -298,7 +298,7 @@ The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SS
   - `the` and `a` never take it. A final `ðə` is left alone in any word, so that `state-of-the art` is right too. The cost is a few names, such as `Editha`, that take no `r`.
 - Limit: no intrusive `r` inside a word, as in `drawing`, or at a hyphen, as in `law-abiding`. The pass sees no boundary there.
 - Limit: `the` keeps `ə` before a vowel, as in `the apple`, where speakers say `ði`.
-- Limit: the pack has no suffixes or number words, and it reads the BATH set with `æ`. The BATH words come from the reviewer lists of #90.
+- Limit: the pack has no suffixes, and it reads the BATH set with `æ`. The BATH words come from the reviewer lists of #90.
 
 ### Modern Standard Arabic sound set
 

@@ -1,7 +1,8 @@
 //! The Standard Southern British English language pack for eDeng.
 //!
 //! The pack writes the British sound set in traditional symbols. A listed word says the
-//! sound of its row, which rules made from the American word list. Any other word is read
+//! sound of its row, which rules made from the American word list. A British spelling such
+//! as `colour` has the reading of its American word, unless its row has a note. Any other word is read
 //! by the letter rules, which put primary stress on the first vowel that is not reduced.
 //! A sounds pass drops an `r` that no vowel follows, in the word or at the start of the
 //! next one. It also adds an `r` that is not written after a word that ends in the sound

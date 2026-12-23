@@ -14,6 +14,10 @@ use crate::eng_align::{self, unstressed, Aligner};
 use crate::eng_words::{refusals, replace};
 use crate::schema::root;
 
+mod spelling;
+
+use spelling::Spellings;
+
 const RULES: &str = include_str!("eng_british/rules.toml");
 const RULES_PATH: &str = "xtask/src/eng_british/rules.toml";
 const MANIFEST: &str = "crates/edeng-eng-gb/pack/language.toml";
@@ -276,8 +280,10 @@ impl<'l> Converter<'l> {
         let (word, say, _, when) = cells(line);
         let said = self.convert(word, say);
         let said = said.ok_or_else(|| format!("`{word}`: {say} is not American phonemes"))?;
-        let text = format!("{word}\t/{said}/\t\t{when}");
-        Ok((key(word, when), text.trim_end_matches('\t').to_string()))
+        Ok((
+            key(word, when),
+            self::line(word, &format!("/{said}/"), when),
+        ))
     }
 }
 
@@ -285,6 +291,12 @@ fn cells(line: &str) -> (&str, &str, &str, &str) {
     let mut cells = line.split('\t');
     let mut next = || cells.next().unwrap_or_default();
     (next(), next(), next(), next())
+}
+
+/// A row without a note.
+fn line(word: &str, say: &str, when: &str) -> String {
+    let text = format!("{word}\t{say}\t\t{when}");
+    text.trim_end_matches('\t').to_string()
 }
 
 fn key(word: &str, when: &str) -> (String, bool, String) {
@@ -305,11 +317,14 @@ fn noted(current: &str) -> Result<Rows, String> {
         .collect())
 }
 
-/// The British list of the American `lists`, with the noted rows of `current`
-/// in place of theirs. A row that `engine` refuses is an error.
+/// The British list of the American `lists`, with British spellings and with the
+/// noted rows of `current` in place of theirs. A row that `engine` refuses is an error.
 fn converted(engine: &Phonemizer, lists: &[String], current: &str) -> Result<String, String> {
     let mut rows = Converter::new(RULES, lists)?.rows(lists)?;
-    rows.extend(noted(current)?);
+    let noted = noted(current)?;
+    rows.extend(noted.clone());
+    let mut rows = Spellings::new()?.add(rows)?;
+    rows.extend(noted);
     let lines = std::iter::once(HEADER).chain(rows.values().map(String::as_str));
     let list: String = lines.flat_map(|line| [line, "\n"]).collect();
     match refusals(engine, &list).first() {

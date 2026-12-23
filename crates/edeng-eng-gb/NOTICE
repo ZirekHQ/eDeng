@@ -12,6 +12,9 @@ Britfone, Wiktionary or Wikipedia.
 
 The word list `pack/words.tsv` is CMUdict (https://github.com/cmusphinx/cmudict), with the
 corrections of `crates/edeng-eng-words/`, converted to British sounds by rules written for eDeng.
+Its British spellings, such as `colour`, come from spelling pairs that were written for eDeng and are
+dedicated to the public domain under CC0 1.0 (`xtask/src/eng_british/spellings.toml`). Each one has the
+reading of its American word, except in the rows with a note, which were written for eDeng.
 CMUdict is under the BSD-2-Clause licence:
 
     Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.

@@ -75,6 +75,39 @@ fn a_word_whose_british_form_follows_by_rule_says_it() -> Result<(), Box<dyn Err
 }
 
 #[test]
+fn a_british_spelling_says_the_reading_of_the_american_one() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (british, american, want) in [
+        ("colour", "color", "kˈʌlə"),
+        ("centre", "center", "sˈɛntə"),
+        ("realise", "realize", "ɹˈiːəlˌaɪz"),
+        ("catalogue", "catalog", "kˈætəlɒɡ"),
+        ("anaemia", "anemia", "ənˈiːmiə"),
+        ("travelling", "traveling", "tɹˈævəlɪŋ"),
+        ("mitre", "miter", "mˈaɪtə"),
+        ("jewellery", "jewelry", "dʒˈuːəlɹi"),
+    ] {
+        assert_eq!(read(&engine, american), want, "{american}");
+        assert_eq!(read(&engine, british), want, "{british}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_british_spelling_with_a_sense_of_its_own_says_that_sense() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (word, want) in [
+        ("micrometer", "maɪkɹˈɒmətə"),
+        ("micrometre", "mˈaɪkɹəʊmˌiːtə"),
+        ("paralyses", "pəɹˈæləsˌiːz"),
+        ("reanalyses", "ɹˌiːənˈæləsˌiːz"),
+    ] {
+        assert_eq!(read(&engine, word), want, "{word}");
+    }
+    Ok(())
+}
+
+#[test]
 fn an_unstressed_ending_has_its_british_vowel() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng_gb::phonemizer()?;
     for (word, want) in [

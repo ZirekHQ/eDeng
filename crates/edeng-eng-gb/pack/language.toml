@@ -8,7 +8,7 @@ source = "Standard Southern British sounds in traditional symbols, and letter ru
 [[data]]
 file = "words.tsv"
 licence = "BSD-2-Clause"
-source = "The word lists of edeng-eng-words, from CMUdict commit 7479086 (https://github.com/cmusphinx/cmudict) or written by hand, converted by cargo xtask eng-gb-words"
+source = "The word lists of edeng-eng-words, from CMUdict commit 7479086 (https://github.com/cmusphinx/cmudict) or written by hand, converted by cargo xtask eng-gb-words, with British spellings from spelling pairs written for eDeng (CC0-1.0)"
 
 # happY (i) and CURE (ʊə) stay apart from FLEECE (iː) and FORCE (ɔː).
 [inventory]

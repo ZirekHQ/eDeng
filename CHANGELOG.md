@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `edeng-eng-gb` reads British spellings: `colour`, `centre`, `realise` and `catalogue` say the reading of `color`, `center`, `realize` and `catalog`. `cargo xtask eng-gb-words` adds about 1,290 of them to the word list, with the spelling pairs in `xtask/src/eng_british/spellings.toml`, which are under CC0 1.0. A British spelling that CMUdict lists with another reading, such as `mitre`, now says that of the American word (#153).
 - `edeng-eng-gb` says an intrusive `r` between two words of a phrase: a word that ends in `ə`, `ɑː` or `ɔː` takes a `ɹ` before a vowel, so `law and order` reads `lˈɔːɹ ənd ˈɔːdə`. `the` and `a` do not take it, and neither does a vowel inside a word or before a hyphen (#152).
 - `edeng-eng-gb` reads a hyphenated compound as one word, so `far-away` keeps the linking `ɹ` as `far away` does, and the hyphen is no longer reported as skipped. The parts have no space between them in the output: `fˈɑːɹəwˈeɪ` (#175).
 - A pack can name other ways to show its sounds, in `[notation.<name>]` sections that give a written form for every symbol of the inventory. `Phonemizer::notation` finds one by name, and `Notation::text` writes a sentence with it. `phonemize`, word lists and `inventory_version` do not change, so voices still receive the inventory symbols. A symbol without an entry is a load error that names the file and line. `edeng-eng-gb` has the notation `modern`: `əw` for `əʊ`, `ɛː` for `eə`, `a` for `æ` (#169).

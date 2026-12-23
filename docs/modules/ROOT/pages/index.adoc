@@ -38,7 +38,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 |A model that picks the reading of an English homograph, such as `read`, from the words around it. It is not on crates.io.
 
 |`edeng-eng-gb`
-|The Standard Southern British English pack, with a word list that rules made from the American one. It drops an `r` that no vowel follows, and adds the intrusive `r` of `law and order`. The notation `modern` shows its sounds in newer symbols. It has no suffixes or number words yet. It is not on crates.io.
+|The Standard Southern British English pack, with a word list that rules made from the American one, British spellings included. It drops an `r` that no vowel follows, and adds the intrusive `r` of `law and order`. The notation `modern` shows its sounds in newer symbols. It has no suffixes or number words yet. It is not on crates.io.
 
 |`edeng-arb`
 |The Modern Standard Arabic pack. It reads text written with all its vowel marks, and marks stress by syllable weight. It is not on crates.io.

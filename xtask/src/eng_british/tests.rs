@@ -83,6 +83,17 @@ fn a_noted_row_replaces_the_converted_one_with_its_condition() -> Outcome {
 }
 
 #[test]
+fn a_noted_row_also_holds_for_a_british_spelling_without_its_own() -> Outcome {
+    let rows = "color\t/kˈʌlɚ/\nfavor\t/fˈeɪvɚ/\n";
+    let notes = "colour\t/kˈɒlə/\tby hand\nfavor\t/fˈiːvə/\tby hand\n";
+    let made = converted(&engine()?, &list(rows), &format!("{HEADER}\n{notes}"))?;
+    let color = "color\t/kˈʌləɹ/\ncolour\t/kˈɒlə/\tby hand\n";
+    let favor = "favor\t/fˈiːvə/\tby hand\nfavour\t/fˈiːvə/\n";
+    assert_eq!(made, format!("{HEADER}\n{color}{favor}"));
+    Ok(())
+}
+
+#[test]
 fn a_list_with_another_header_is_not_overwritten() -> Outcome {
     let made = converted(&engine()?, &list("a\t/ə/\n"), "written\tsay\n");
     let error = made.err().unwrap_or_default();

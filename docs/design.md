@@ -416,6 +416,12 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - Alternative, a second crate for the list, as `edeng-eng-words`: not taken, because the letter rules alone read too many words wrong to be used without it.
 - CMUdict writes the unstressed vowel of an ending as `ɪ` in one word and `ə` in the next, such as `visited` and `needed`. The rules write one vowel for each ending: `ə` in `-ity`, and `ɪ` in `-itary`, `-itor`, `-age`, `-ege`, `-edge`, `-ed`, `-es`, `-est`, `-it`, `-id` and `-ice` (#173). A further ending keeps the vowel, as in `officer` and `limitless`. A few words, such as `hundred` and `interest`, keep `ə`. The letters keep `roses` with `ɪ` apart from `Lisa's` with `ə`.
   - Alternative, `ɪ` in `-ity` too: not taken, because younger speakers say `ə` there, and most rows already have it.
+- CMUdict lacks most British spellings, such as `analyse` and `manoeuvre`. The same command adds them (#153). A second data table pairs American letters with British ones, and may limit what stands before and after them. The British spelling copies the rows of the American word, so an accent rule changes both. It also replaces a CMUdict row for the British spelling, because some of those are wrong: `mitre` had the vowel of `mitt`.
+  - A pair with open stems, such as `iz` and `is`, names the words that keep their letters, such as `prize`. `analyzes` is one, because `analyses` is also a noun with its own reading.
+  - A British spelling with a sense of its own has a row with a note, which the command keeps: `micrometre` is only the unit, while `micrometer` is read as the device.
+  - Alternative, a public list of spelling pairs: not taken, because the pairs must be CC0 or our own.
+  - Alternative, respelling at read time: not taken, because a row in the list can be seen and corrected, and the engine needs no new feature.
+  - Limit: a word with another sound in British English, such as `aluminium` or `aeroplane`, is not a spelling and has no pair.
 - Limit: the rules leave the other unstressed vowels as CMUdict has them, such as those of `market`, `cabin` and `possible`, where British speakers differ or the letters do not decide. Names get the rules of common words.
 
 ## 12. Licence and distribution
@@ -446,7 +452,7 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 | Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | `edeng-eng-tagger` |
 
 - The permissive pack has no tagger. Apps that use it, such as App Store builds, read homographs with rules and hints.
-- British English word sounds are derived from CMUdict, so the list stays under BSD-2-Clause. The conversion rules and the letter rules of `edeng-eng-gb` were written for eDeng and are under CC0 1.0, as #90 sets for new rules.
+- British English word sounds are derived from CMUdict, so the list stays under BSD-2-Clause. The conversion rules, the spelling pairs and the letter rules of `edeng-eng-gb` were written for eDeng and are under CC0 1.0, as #90 sets for new rules.
 - Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
 - Alternative, tagger data later: not taken, because tagger design (#48) needs it.
 

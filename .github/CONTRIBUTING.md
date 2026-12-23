@@ -89,12 +89,17 @@ aligned. Do not add a spelling for a row whose sounds are wrong: correct the row
 ## British word list
 
 `cargo xtask eng-gb-words` writes `crates/edeng-eng-gb/pack/words.tsv` from the American lists. Run it
-after each change to those lists or to the rules; a test fails when the committed list differs.
+after each change to those lists, the rules or the spellings; a test fails when the committed list differs.
 
 `xtask/src/eng_british/rules.toml` holds the rules. The first rule that fits a sound converts it. A
 rule can name the sounds around it, the letters that wrote it and the letters that follow. Each rule
 has example words, and a test fails when the rule does not convert its examples. An example row keeps
 each `ɹ`, because the pack drops the silent ones when it reads.
+
+`xtask/src/eng_british/spellings.toml` holds the British spellings, such as `our` for `or` in
+`colour`. The British spelling gets the reading of the American word, also when the American lists
+have a row for the British one. To add a word, put its stem or its letters in the entry that fits. A
+test fails when an entry fits no listed word. Write the pairs yourself: do not copy a spelling list.
 
 To correct one word, edit its `say` and add a note in the third column. The command keeps every row
 with a note, also for a word that the American lists lack. Correct a wrong American sound in the American list instead.

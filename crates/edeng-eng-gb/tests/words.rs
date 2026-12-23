@@ -161,8 +161,11 @@ fn a_final_a_has_its_british_vowel() -> Result<(), Box<dyn Error>> {
         ("wah's", "wˈɑːz"),
         ("shema", "ʃɪmˈɑː"),
         ("kumbaya", "kˌʊmbaɪjˈɑː"),
-        ("gaga", "ɡˈɑːɡˌɑː"),
-        ("fatwa", "fˈɑːtwɑː"),
+        ("gaga", "ɡˈɑːɡə"),
+        ("fatwa", "fˈɑːtwə"),
+        ("hezbullah", "hˈɛzbɑːlə"),
+        ("hezbullah's", "hˈɛzbɑːləz"),
+        ("hoopla", "hˈuːplˌɑː"),
         ("papa", "pˈɑːpə"),
         ("ottawa", "ˈɒtəwə"),
         ("maharaja's", "mɑːhəɹˈɑːʒəz"),
@@ -174,8 +177,8 @@ fn a_final_a_has_its_british_vowel() -> Result<(), Box<dyn Error>> {
         ("ayatollahs", "ˌaɪətˈɒləz"),
         ("qaeda", "kˈaɪdə"),
         ("arkansas", "ˈɑːkənsˌɑː"),
-        ("brouhaha", "bɹˈuːhɑːhˌɑː"),
-        ("grandmas", "ɡɹˈændmˌɑːz"),
+        ("brouhaha", "bɹˈuːhɑːhə"),
+        ("grandmas", "ɡɹˈændməz"),
         ("was", "wˈɒz"),
         ("huh", "hˈʌ"),
     ] {
@@ -203,9 +206,7 @@ fn no_word_written_with_a_final_a_ends_in_a_short_strut_or_lot() {
 
 #[test]
 fn only_named_words_keep_a_full_final_a_without_the_main_stress() {
-    let full = "accra ahah arkansas arkansas's baja brouhaha dada doha fatwa gaga grandma \
-                grandma's grandmas grandpa grandpa's grandpas hezbullah's hoopla nikkhah omaha \
-                omaha's pakeha panama panama's utah utah's yamaha zsazsa";
+    let full = "accra ahah arkansas arkansas's baja dada hoopla omaha omaha's utah utah's";
     let written = |word: &str| {
         let word = word.trim_end_matches(['s', '\'']);
         (word.ends_with('a') && !word.ends_with("aa")) || word.ends_with("ah")

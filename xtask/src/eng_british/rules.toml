@@ -220,30 +220,28 @@ examples = [["go", "ɡˈəʊ"], ["window", "wˈɪndəʊ"]]
 
 # A final -a or -ah: PALM when stressed or in a named word, else ə
 
-# Speakers keep a full vowel in these words without the main stress. hezbullah
-# and kumbaya are here because the aligner cannot link them.
+# Speakers keep a full vowel in these words without the main stress. kumbaya
+# is here because the aligner cannot link it.
 [[rule]]
 sound = ["ʌ", "ɑ", "ɔ"]
 before = [["$", "z"]]
 begins = [
-    "accra$", "ahah$", "baja$", "brouhaha$", "dada$", "doha$", "fatwa$", "gaga$", "grandma$", "grandma's$", "grandmas$",
-    "grandpa$", "grandpa's$", "grandpas$", "hezbullah$", "hezbullah's$", "hoopla$", "kumbaya$", "nikkhah$", "omaha$",
-    "omaha's$", "pakeha$", "panama$", "panama's$", "utah$", "utah's$", "yamaha$", "zsazsa$",
+    "accra$", "ahah$", "baja$", "dada$", "hoopla$", "kumbaya$", "omaha$", "omaha's$", "utah$", "utah's$",
 ]
 say = "ɑː"
 examples = [
-    ["fatwa", "fˈɑːtwɑː"], ["gaga", "ɡˈɑːɡˌɑː"], ["hezbullah's", "hˈɛzbɑːlˌɑːz"], ["kumbaya", "kˌʊmbaɪjˈɑː"],
-    ["brouhaha", "bɹˈuːhɑːhˌɑː"], ["grandmas", "ɡɹˈændmˌɑːz"], ["panama's", "pˈænəmˌɑːz"],
-    ["utah", "jˈuːtˌɑː"],
+    ["hoopla", "hˈuːplˌɑː"], ["kumbaya", "kˌʊmbaɪjˈɑː"], ["omaha's", "ˈəʊməhˌɑːz"], ["utah", "jˈuːtˌɑː"],
 ]
 
 # The aligner cannot link these words.
 [[rule]]
 sound = ["ʌ", "ɑ"]
-before = [["$"]]
-begins = ["arantxa$", "giancana$", "ngema$", "qaeda$", "vojta$"]
+before = [["$", "z"]]
+begins = ["arantxa$", "giancana$", "hezbullah's$", "ngema$", "qaeda$", "vojta$"]
 say = "ə"
-examples = [["vojta", "vˈɔɪtə"], ["giancana", "dʒiəkˈɑːnə"], ["qaeda", "kˈaɪdə"]]
+examples = [
+    ["vojta", "vˈɔɪtə"], ["giancana", "dʒiəkˈɑːnə"], ["qaeda", "kˈaɪdə"], ["hezbullah's", "hˈɛzbɑːləz"],
+]
 
 [[rule]]
 sound = ["ʌ"]

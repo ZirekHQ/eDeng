@@ -225,3 +225,14 @@ fn a_caller_list_is_written_in_traditional_symbols() -> Result<(), Box<dyn Error
     assert_eq!(modern(&engine, "zirek").as_deref(), Some("zˈəwk"));
     Ok(())
 }
+
+#[test]
+fn a_listed_camel_case_word_in_a_respelling_says_its_entry() -> Result<(), Box<dyn Error>> {
+    for word in ["YouTube", "YouTube-like"] {
+        let engine = edeng_eng_gb::phonemizer()?;
+        let lexicon = engine.parse_lexicon(&format!("written\tsay\tnote\nzzyt\t{word}\t\n"));
+        let engine = engine.with_lexicon(lexicon.map_err(|e| format!("{e:?}"))?)?;
+        assert_eq!(read_with(&engine, "zzyt"), read(word)?);
+    }
+    Ok(())
+}

@@ -97,6 +97,8 @@ Steps 3, 4 and 6 match today's `dengjen` order for the caller's list before the 
 
 A word is split at hyphens first, and at camel case only in a piece that no list has, so `YouTube-like` says the entry of `YouTube` (#176). A caller entry for a camel-case part sets aside the pack entry of its own hyphen piece only. Alternative, split camel case first: rejected, because it cuts `YouTube-like` into `You` and `Tube-like` and misses the entry.
 
+A respelling is split in the same order, so a `say` of `YouTube-like` reads as the text does (#178). It uses pack entries in phonemes only. A camel-case word whose own entry is a respelling reads as its listed stem with the ending, if it has one, and is split into its parts otherwise. Alternative, follow the word's own respelling: rejected, because entries could then lead to each other without end.
+
 ### Passes
 
 A pack lists its passes in order. There are three types: `letters`, `stress`, `sounds`. `sounds` may appear more than once.

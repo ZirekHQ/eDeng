@@ -647,20 +647,29 @@ impl Phonemizer {
         let words = text.split_whitespace().map(|w| self.format().spoken(w));
         let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
         let lone = words.len() == 1;
-        let mut parts = Vec::new();
-        for spoken in words {
-            let last = lone && is_single(&spoken, camel_split);
+        let has_parts = |word: &&String| !part::parts(word, camel_split).is_empty();
+        let read = |spoken: &String| {
+            let last = lone && is_single(spoken, camel_split);
             let sounds = |piece: &str| self.respelled_piece(piece, clause_final && last);
-            parts.extend(part::read(&spoken, camel_split, sounds));
-        }
-        parts
+            part::by_hyphen(spoken, sounds)
+        };
+        words.iter().filter(has_parts).flat_map(read).collect()
     }
 
-    /// Uses pack phonemes only, so that no entry leads to another respelling.
+    /// The parts of one hyphen piece of a respelling: its fixed phonemes, else
+    /// for each camel part its fixed phonemes or those of the rules.
     fn respelled_piece(&self, piece: &str, clause_final: bool) -> Vec<Pieces> {
-        let word = self.pack_phonemes(piece);
-        let word = word.or_else(|| self.by_stem(piece, |stem| self.pack_phonemes(stem)));
-        word.unwrap_or_else(|| self.by_rules(piece, clause_final))
+        let by_rules = |part: &str| self.by_rules(part, clause_final);
+        let sounds = |part: &str| self.fixed(part).unwrap_or_else(|| by_rules(part));
+        let by_camel = || part::read(piece, self.format().camel_split, sounds);
+        self.fixed(piece).unwrap_or_else(by_camel)
+    }
+
+    /// The pack phonemes of `word`, or of its stem with the ending. An entry
+    /// that is a respelling does not count, so none leads to another.
+    fn fixed(&self, word: &str) -> Option<Vec<Pieces>> {
+        let whole = self.pack_phonemes(word);
+        whole.or_else(|| self.by_stem(word, |stem| self.pack_phonemes(stem)))
     }
 
     fn pack_phonemes(&self, word: &str) -> Option<Vec<Pieces>> {

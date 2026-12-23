@@ -283,6 +283,28 @@ fn a_respelling_uses_pack_phonemes_and_no_other_entry() -> Result<(), Box<dyn Er
 }
 
 #[test]
+fn a_listed_camel_case_word_in_a_respelling_says_its_entry() -> Result<(), Box<dyn Error>> {
+    assert_eq!(beside_akka("x\takKa\n", "x")?, "t.");
+    assert_eq!(beside_akka("x\takKa-e e-akKa\n", "x")?, "te et.");
+    Ok(())
+}
+
+#[test]
+fn an_unlisted_camel_case_word_in_a_respelling_reads_part_by_part() -> Result<(), Box<dyn Error>> {
+    assert_eq!(beside_akka("x\takTa\n", "x")?, "ak ta.");
+    assert_eq!(beside_akka("x\takTa-akKa\n", "x")?, "ak tat.");
+    Ok(())
+}
+
+#[test]
+fn a_camel_case_word_in_a_respelling_follows_no_second_respelling() -> Result<(), Box<dyn Error>> {
+    let engine = load(source("akka\tee\nx\takKa\n").as_bytes())?;
+    assert_eq!(say(&engine, "akKa"), "ee.");
+    assert_eq!(say(&engine, "x"), "ak ka.");
+    Ok(())
+}
+
+#[test]
 fn every_faulty_line_is_reported() -> Result<(), LoadError> {
     let rows = "a k\ta\nk1\ta\nk\n\nt\t \ne\ta\tn\tmore\nka\ta\nka\te\nß\ta\nta\t//\n";
     assert_eq!(bad_lines(rows)?, [2, 3, 4, 6, 7, 9, 10, 11]);

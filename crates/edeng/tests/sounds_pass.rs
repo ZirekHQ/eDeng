@@ -511,6 +511,23 @@ fn a_suffix_follows_a_respelled_stem_that_ends_in_a_lone_hyphen() -> Outcome {
 }
 
 #[test]
+fn a_suffix_skips_a_lone_hyphen_of_a_respelled_stem_when_camel_case_splits() -> Outcome {
+    let words = format!("{WORDS}kosat\tkar -\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    assert_eq!(say(&engine, "kosats"), "kas.");
+    Ok(())
+}
+
+#[test]
+fn a_camel_case_word_in_a_respelling_takes_the_ending_of_its_listed_stem() -> Outcome {
+    let words = format!("{WORDS}katak\t/karo/\t\nkosat\tkaTaks\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    assert_eq!(say(&engine, "kaTaks"), "karos.");
+    assert_eq!(say(&engine, "kosat"), "karos.");
+    Ok(())
+}
+
+#[test]
 fn a_suffix_form_follows_the_last_sound_before_a_silent_hyphen_piece() -> Outcome {
     let silent = "rule = [\n  { match = \"h\", sounds = \"\", examples = [[\"h\", \"\"]] },";
     let forms = "forms = [{ after = [\"k\", \"r\"], sounds = \"s\" }, { sounds = \"t\" }]";

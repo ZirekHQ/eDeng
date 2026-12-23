@@ -54,6 +54,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A listed word with inner capitals says its entry also in a respelling, so a `say` of `YouTube` or `YouTube-like` reads as the same text does. Only an entry in phonemes counts, as for any word in a respelling (#178).
 - A hyphen between spaces separates the words around it, so `far - away` drops the `ɹ` in `edeng-eng-gb`. A context of a `sounds` pass over the clause and a `prev` or `next` condition do not see past it. This holds for every mark in `joiners` that is not also in `brackets` (#177).
 - A listed word with inner capitals says its entry also in a hyphenated word, so `YouTube-like` begins as `YouTube` does. A caller entry for a part still wins, but only within its own hyphen piece. This affects packs with a hyphen in `joiners` (#176).
 - A `prev` or `next` condition of a word list does not see past an unread digit or sign, such as the `%` in `has % read`. Before, only an unread letter run separated two words (#174).

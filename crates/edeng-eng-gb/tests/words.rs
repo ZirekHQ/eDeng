@@ -75,6 +75,47 @@ fn a_word_whose_british_form_follows_by_rule_says_it() -> Result<(), Box<dyn Err
 }
 
 #[test]
+fn an_unstressed_ending_has_its_british_vowel() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (word, want) in [
+        ("infirmity", "ɪnfˈɜːməti"),
+        ("celebrities", "səlˈɛbɹətiz"),
+        ("city", "sˈɪti"),
+        ("military", "mˈɪlɪtəɹi"),
+        ("monitor", "mˈɒnɪtə"),
+        ("village", "vˈɪlɪdʒ"),
+        ("manager", "mˈænɪdʒə"),
+        ("mileage", "mˈaɪlɪdʒ"),
+        ("dowager", "dˈaʊədʒə"),
+        ("agenda", "ədʒˈɛndə"),
+        ("privilege", "pɹˈɪvlɪdʒ"),
+        ("needed", "nˈiːdɪd"),
+        ("wicked", "wˈɪkɪd"),
+        ("hundred", "hˈʌndɹəd"),
+        ("boxes", "bˈɒksɪz"),
+        ("roses", "ɹˈəʊzɪz"),
+        ("george's", "dʒˈɔːdʒɪz"),
+        ("lisa's", "lˈiːsəz"),
+        ("biggest", "bˈɪɡɪst"),
+        ("interest", "ˈɪntɹəst"),
+        ("noninterest", "nɒnˈɪntɹəst"),
+        ("interested", "ˈɪntɹəstɪd"),
+        ("honesty", "ˈɒnɪsti"),
+        ("majesty", "mˈædʒəsti"),
+        ("rabbit", "ɹˈæbɪt"),
+        ("limited", "lˈɪmɪtɪd"),
+        ("inevitable", "ˌɪnˈɛvɪtəbəl"),
+        ("rapid", "ɹˈæpɪd"),
+        ("justice", "dʒˈʌstɪs"),
+        ("officer", "ˈɒfɪsə"),
+        ("banana", "bənˈænə"),
+    ] {
+        assert_eq!(read(&engine, word), want, "{word}");
+    }
+    Ok(())
+}
+
+#[test]
 fn the_compiled_list_stays_under_10_mb() -> Result<(), Box<dyn Error>> {
     let engine = Phonemizer::from_toml_named("language.toml", edeng_eng_gb::MANIFEST)?;
     let compiled = engine.compile_lexicon(LIST);

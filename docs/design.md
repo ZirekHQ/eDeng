@@ -408,7 +408,9 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - Alternative, convert in the build script: not taken, because a reviewer could not see or correct a row, and each build would run the aligner.
 - Alternative, convert at read time with `sounds` passes: not taken, because a pass sees no letters, and `hot` and `father` need them.
 - Alternative, a second crate for the list, as `edeng-eng-words`: not taken, because the letter rules alone read too many words wrong to be used without it.
-- Limit: the rules leave unstressed vowels as CMUdict has them, so `military` can differ from British dictionaries. Names get the rules of common words.
+- CMUdict writes the unstressed vowel of an ending as `ɪ` in one word and `ə` in the next, such as `visited` and `needed`. The rules write one vowel for each ending: `ə` in `-ity`, and `ɪ` in `-itary`, `-itor`, `-age`, `-ege`, `-edge`, `-ed`, `-es`, `-est`, `-it`, `-id` and `-ice` (#173). A further ending keeps the vowel, as in `officer` and `limitless`. A few words, such as `hundred` and `interest`, keep `ə`. The letters keep `roses` with `ɪ` apart from `Lisa's` with `ə`.
+  - Alternative, `ɪ` in `-ity` too: not taken, because younger speakers say `ə` there, and most rows already have it.
+- Limit: the rules leave the other unstressed vowels as CMUdict has them, such as those of `market`, `cabin` and `possible`, where British speakers differ or the letters do not decide. Names get the rules of common words.
 
 ## 12. Licence and distribution
 

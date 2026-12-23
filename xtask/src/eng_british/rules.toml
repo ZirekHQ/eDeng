@@ -71,6 +71,113 @@ rest = ["ny$", "ny's$", "nies$"]
 say = "ə"
 examples = [["ceremony", "sˈɛɹəməni"]]
 
+# Unstressed vowels of endings: ə in -ity, and ɪ in -itary, -itor, -age, -ege,
+# -edge, -ed, -es, -est, -it, -id and -ice, also before a further ending
+
+[[rule]]
+sound = ["ɪ"]
+letters = ["i"]
+before = [["t"], ["i"]]
+stress = [""]
+rest = ["ty$", "ty's$", "ties$"]
+say = "ə"
+examples = [["infirmity", "ɪnfˈɜːɹməti"], ["celebrities", "səlˈɛbɹətiz"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["i"]
+before = [["t"]]
+rest = ["tar", "tor"]
+say = "ɪ"
+examples = [["military", "mˈɪlɪtəɹi"], ["monitor", "mˈɒnɪtəɹ"]]
+
+# These words keep the ə that the -age, -ed and -est rules would change.
+[[rule]]
+sound = ["ə"]
+letters = ["a", "e"]
+before = [["dʒ", "d"]]
+begins = ["dowager", "hundred"]
+say = "ə"
+examples = [["dowager", "dˈaʊədʒəɹ"], ["hundred", "hˈʌndɹəd"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["e"]
+before = [["s"], ["t"]]
+begins = ["disinterest", "interest", "noninterest"]
+say = "ə"
+examples = [["interest", "ˈɪntɹəst"], ["noninterest", "nɒnˈɪntɹəst"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["a", "e", "ea", "ia"]
+before = [["dʒ"]]
+rest = [
+    "ge$", "ge's$", "geable$", "ged$", "gement", "ger$", "ger's$", "gers$", "gery$", "ges$", "geway",
+    "ging$", "dge$", "dgeabl",
+]
+say = "ɪ"
+examples = [["village", "vˈɪlɪdʒ"], ["manager", "mˈænɪdʒəɹ"], ["privilege", "pɹˈɪvlɪdʒ"], ["knowledge", "nˈɒlɪdʒ"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["e"]
+before = [["d"]]
+rest = ["d$", "d's$", "dly$", "dness$"]
+say = "ɪ"
+examples = [["needed", "nˈiːdɪd"], ["wicked", "wˈɪkɪd"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["e", "'s"]
+after = ["s", "z", "ʃ", "ʒ", "tʃ", "dʒ"]
+before = [["z"], ["$"]]
+say = "ɪ"
+examples = [["boxes", "bˈɒksɪz"], ["george's", "dʒˈɔːɹdʒɪz"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["e"]
+before = [["s"], ["t"]]
+rest = ["st$", "st's$", "sts$"]
+say = "ɪ"
+examples = [["biggest", "bˈɪɡɪst"], ["forest", "fˈɒɹɪst"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["e"]
+before = [["s"], ["t"]]
+begins = ["dishonest", "earnest", "forest", "forrest", "harvest", "honest", "modest", "reforest"]
+say = "ɪ"
+examples = [["honesty", "ˈɒnɪsti"], ["forestry", "fˈɒɹɪstɹi"], ["harvester", "hˈɑːɹvɪstəɹ"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["i", "ei", "ui"]
+before = [["t"]]
+rest = [
+    "t$", "t's$", "ts$", "tabl", "ted$", "ted's$", "ter$", "ters$", "ting$", "tless$", "te$", "te's$", "tes$",
+    "tely$",
+]
+say = "ɪ"
+examples = [["rabbit", "ɹˈæbɪt"], ["limited", "lˈɪmɪtɪd"], ["profitable", "pɹˈɒfɪtəbəl"], ["circuit", "sˈɜːɹkɪt"], ["opposite", "ˈɒpəzɪt"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["i"]
+before = [["d"]]
+rest = ["d$", "d's$", "ds$", "dly$", "dness$"]
+say = "ɪ"
+examples = [["rapid", "ɹˈæpɪd"], ["rapidly", "ɹˈæpɪdli"]]
+
+[[rule]]
+sound = ["ə"]
+letters = ["i"]
+before = [["s"]]
+rest = ["ce$", "ce's$", "ces$", "ceabl", "ced$", "ceman$", "cemen$", "cer$", "cer's$", "cers$", "cing$"]
+say = "ɪ"
+examples = [["justice", "dʒˈʌstɪs"], ["notices", "nˈəʊtɪsɪz"], ["officer", "ˈɒfɪsəɹ"]]
+
 # -ile
 
 [[rule]]
@@ -158,7 +265,7 @@ sound = ["ɑ", "ɔ"]
 letters = ["au"]
 begins = ["austr", "because", "cauliflower", "sausage"]
 say = "ɒ"
-examples = [["because", "bɪkˈɒz"], ["sausage", "sˈɒsədʒ"]]
+examples = [["because", "bɪkˈɒz"], ["sausage", "sˈɒsɪdʒ"]]
 
 [[rule]]
 sound = ["ɑ"]
@@ -170,7 +277,7 @@ examples = [["awkward", "ˈɔːkwəɹd"]]
 sound = ["ɑ"]
 letters = ["o", "oh", "ou", "ow", "e"]
 say = "ɒ"
-examples = [["hot", "hˈɒt"], ["john", "dʒˈɒn"], ["cough", "kˈɒf"], ["knowledge", "nˈɒlədʒ"], ["entree", "ˈɒntɹˌeɪ"]]
+examples = [["hot", "hˈɒt"], ["john", "dʒˈɒn"], ["cough", "kˈɒf"], ["knowledge", "nˈɒlɪdʒ"], ["entree", "ˈɒntɹˌeɪ"]]
 
 [[rule]]
 sound = ["ɑ"]
@@ -201,7 +308,7 @@ letters = ["o"]
 before = [["ɹ"], ["@V"]]
 rest = ["rr", "rence", "rest", "ric", "ris", "ritar", "ritat", "rities", "ritiz", "rity"]
 say = "ɒ"
-examples = [["horror", "hˈɒɹəɹ"], ["forest", "fˈɒɹəst"], ["historic", "hɪstˈɒɹɪk"], ["authority", "əθˈɒɹəti"]]
+examples = [["horror", "hˈɒɹəɹ"], ["forest", "fˈɒɹɪst"], ["historic", "hɪstˈɒɹɪk"], ["authority", "əθˈɒɹəti"]]
 
 [[rule]]
 sound = ["ɔ"]
@@ -474,7 +581,7 @@ sound = ["ɝ"]
 letters = ["urr", "orr", "our", "or"]
 before = [["@V"]]
 say = "ʌɹ"
-examples = [["hurry", "hˈʌɹi"], ["worry", "wˈʌɹi"], ["courage", "kˈʌɹədʒ"], ["occurrence", "əkˈʌɹəns"]]
+examples = [["hurry", "hˈʌɹi"], ["worry", "wˈʌɹi"], ["courage", "kˈʌɹɪdʒ"], ["occurrence", "əkˈʌɹəns"]]
 
 [[rule]]
 sound = ["ɝ"]

@@ -123,9 +123,9 @@ examples = [["village", "vˈɪlɪdʒ"], ["manager", "mˈænɪdʒəɹ"], ["privil
 sound = ["ə"]
 letters = ["e"]
 before = [["d"]]
-rest = ["d$", "d's$", "dly$", "dness$"]
+rest = ["d$", "d's$", "ds$", "dly$", "dness$"]
 say = "ɪ"
-examples = [["needed", "nˈiːdɪd"], ["wicked", "wˈɪkɪd"]]
+examples = [["needed", "nˈiːdɪd"], ["wicked", "wˈɪkɪd"], ["hatreds", "hˈeɪtɹɪdz"]]
 
 [[rule]]
 sound = ["ə"]
@@ -156,11 +156,11 @@ sound = ["ə"]
 letters = ["i", "ei", "ui"]
 before = [["t"]]
 rest = [
-    "t$", "t's$", "ts$", "tabl", "ted$", "ted's$", "ter$", "ters$", "ting$", "tless$", "te$", "te's$", "tes$",
-    "tely$",
+    "t$", "t's$", "ts$", "tabl", "ted$", "ted's$", "ter$", "ter's$", "ters$", "ting$", "tless$", "tly$", "te$",
+    "te's$", "tes$", "tely$",
 ]
 say = "ɪ"
-examples = [["rabbit", "ɹˈæbɪt"], ["limited", "lˈɪmɪtɪd"], ["profitable", "pɹˈɒfɪtəbəl"], ["circuit", "sˈɜːɹkɪt"], ["opposite", "ˈɒpəzɪt"]]
+examples = [["rabbit", "ɹˈæbɪt"], ["limited", "lˈɪmɪtɪd"], ["profitable", "pɹˈɒfɪtəbəl"], ["circuit", "sˈɜːɹkɪt"], ["opposite", "ˈɒpəzɪt"], ["explicitly", "ɪksplˈɪsɪtli"], ["jupiter's", "dʒˈuːpɪtəɹz"]]
 
 [[rule]]
 sound = ["ə"]

@@ -18,7 +18,7 @@ pub(crate) struct Draft {
     pub parts: Vec<Vec<Sound>>,
     pub phrase_break: bool,
     pub emphasis: bool,
-    /// Unread input follows the word.
+    /// Unread input or a lone joiner follows the word.
     pub gap_after: bool,
 }
 
@@ -76,8 +76,8 @@ fn sounds(parts: Vec<Part>, fixed: bool) -> Vec<Vec<Sound>> {
 }
 
 /// Rewrites `words`, the words of one clause, with each of `passes`. No context
-/// sees past a phrase break or unread input. Gives the rules that fired in the
-/// last of `passes`, in order.
+/// sees past a phrase break, unread input or a lone joiner. Gives the rules that
+/// fired in the last of `passes`, in order.
 pub(crate) fn rewrite<'p>(
     words: &mut [Draft],
     passes: impl Iterator<Item = &'p SoundPass>,

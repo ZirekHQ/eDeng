@@ -852,7 +852,7 @@
       "oneOf": [
         {
           "const": "clause",
-          "description": "All words of the clause, with a boundary between two of them. A phrase\nbreak or unread input ends what a context sees, as the clause end does.",
+          "description": "All words of the clause, with a boundary between two of them. A phrase\nbreak, unread input or a joiner between spaces ends what a context sees,\nas the clause end does.",
           "type": "string"
         }
       ]
@@ -1194,6 +1194,7 @@
           "type": "string"
         },
         "joiners": {
+          "description": "Marks that join two letters into one word. Between spaces they separate\nthe words around them, except those that are also `brackets`.",
           "type": "string"
         },
         "lowercase_continues": {

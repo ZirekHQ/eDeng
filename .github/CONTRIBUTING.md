@@ -250,7 +250,7 @@ A pack may hold any number of `sounds` passes, after its stress pass. Each one r
     sounds = ""
     examples = [["kart", "kat"]]
 
-The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. Add `scope = "clause"` to a pass to let its contexts see the next word: `#` reads the boundary between two words, and `^` and `$` hold at the ends of the clause, and at a phrase break or unread input. The page "Language data" gives the full rules.
+The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. Add `scope = "clause"` to a pass to let its contexts see the next word: `#` reads the boundary between two words, and `^` and `$` hold at the ends of the clause, and at a phrase break, unread input or a hyphen between spaces. The page "Language data" gives the full rules.
 
 ## Notations
 
@@ -287,7 +287,7 @@ read	/ɹˈiːd/
 ```
 
 - `when` is empty, or terms joined by commas that must all hold: `prev=<word>`, `next=<word>`, `type=<name>`. A term appears once.
-- `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word. A digit or sign that the pack does not read is unread input too, so in `has % read` the word before `read` is not `has`.
+- `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word. A digit or sign that the pack does not read is unread input too, so in `has % read` the word before `read` is not `has`. A hyphen between spaces, as in `has - read`, separates two words in the same way.
 - The engine uses the first reading whose condition holds, in file order. A reading without a condition always holds, so it goes last, and a reading after it is an error. A condition is listed once for a word.
 - `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. A model added with `Phonemizer::with_model` supplies word types. `edeng-eng-tagger` is such a model for English. Without a model, a `type` reading is never used.
 - The pieces of a hyphenated or camel-case token use the neighbors and the type of the whole token.

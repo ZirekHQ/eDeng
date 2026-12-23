@@ -62,7 +62,7 @@ examples = [["kar ta", "ka ta"]]
 
 * A pass without `scope` reads one word at a time. All of those come before the first pass with `scope = "clause"`.
 * `#` is one context item. It stands alone or in a list of alternatives. Only a boundary matches it: a symbol, `@Name` and `!@Name` never do. `match` cannot read it, so a rule never joins two words.
-* `^` and `$` hold at the ends of the clause, not of each word. A phrase break note, or input that the engine cannot read, counts as an end too: no context sees past it, and `^` and `$` hold there.
+* `^` and `$` hold at the ends of the clause, not of each word. A phrase break note, input that the engine cannot read, or a joiner between spaces, as in `far - away`, counts as an end too: no context sees past it, and `^` and `$` hold there. A joiner that is also in `brackets` does not count.
 * The parts of a word, such as those of a camel-case word, have a boundary between them. Hyphen pieces are one part and have none. A word without sounds is not seen.
 * Between those ends a context sees every sound, also fixed symbols and phonemes that the caller wrote for a whole word. A rule never rewrites those two.
 * A rule example is a text. Punctuation cuts it into clauses as usual, and no clause runs over a line end. The pass reads it after all passes before it, and the output is the parts of all its words, joined by a space, without punctuation.

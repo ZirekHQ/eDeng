@@ -105,7 +105,7 @@ A pack lists its passes in order. There are three types: `letters`, `stress`, `s
 - A `sounds` pass with `scope = "clause"` reads the words of a clause as one row of sounds, with a boundary between two parts that `#` reads (#166). The scope belongs to the pass, not to a rule, because every rule of a pass reads the same input. Word passes come first, so a pack without a clause pass reads as before.
   - No rule matches a boundary, so each word gets its own sounds back and its span stays true.
   - Caller phonemes and fixed symbols are context but never rewritten, the same promise that word passes make.
-  - Unread input and a phrase break end the context. The engine cannot know what sound stands in the gap, and a speaker who pauses does not link.
+  - Unread input and a phrase break end the context. The engine cannot know what sound stands in the gap, and a speaker who pauses does not link. A joiner between spaces ends it too, because it stands for a dash (#177).
   - Alternative, let `$` hold at each word end and add a mark that looks past it: rejected, because `$` would then mean two things in one context.
   - Alternative, a `linking` key for the final `r` alone: rejected, because it fits one language.
 - A `sounds` rule writes no stress mark. The k-th vowel it writes takes the stress of the k-th vowel it matched. The rejected alternative lets a rule write marks, which would let a sounds pass undo the stress pass and give two places that decide stress.
@@ -280,8 +280,10 @@ The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SS
 
 - happY `i` stays apart from FLEECE `iː`, and CURE `ʊə` from FORCE `ɔː`. A voice trained on this set can then learn each one, and a list that merges them can still be written with the set.
 - Alternative, the newer symbols of the 2020s dictionaries, such as `e` for DRESS and `ɛː` for SQUARE: not taken, because #167 asks for the traditional symbols.
-- The hyphen is a joiner of the pack, so a compound such as `far-away` is one word and its `r` links as in `far away` (#175). Each hyphen piece keeps its own entry and primary stress. A hyphen between spaces joins nothing, but it is no longer unread input, so the words around it link too.
+- The hyphen is a joiner of the pack, so a compound such as `far-away` is one word and its `r` links as in `far away` (#175). Each hyphen piece keeps its own entry and primary stress.
   - Alternative, a hyphen that the engine reads as a word boundary: not taken, because joiners already give the linking and the Kurmanji pack reads compounds the same way.
+- A joiner between spaces separates the words around it, in every pack, because writers use a spaced hyphen as a dash (#177). So `far - away` drops its `r`, and a `prev` or `next` condition does not see past the hyphen. A run such as `--` counts too. A joiner that is also a bracket, such as `'`, does not, because it is then a quotation mark. A hyphen that touches a word, as in `pre- and`, separates nothing.
+  - Alternative, a comma break as for the marks in `dashes`: not taken, because it would add a pause and change the Kurmanji output of `a - b`, which the parity tables fix.
 - The notation `modern` shows the vowels in the symbols of Geoff Lindsey's article "The British English vowel system" (2012) (#169). The article gives no symbol for happY and no fixed one for STRUT, so `i` and `ʌ` stay. It writes GOOSE `ɵw` or `ʉw`, and the notation uses `ʉw`. CURE is `ɵː`, apart from FORCE `oː`, although many speakers merge them. Consonants stay as they are.
 - Alternative, the American vowels with British rules: not taken, because they have no `ɒ` and no centring diphthongs.
 - The letters pass writes every `r` as `ɹ`. A `sounds` pass over the clause then drops each `ɹ` that no vowel follows, in the word or at the start of the next one. So `far away` keeps its `ɹ` and `far gone` does not (#166). One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.

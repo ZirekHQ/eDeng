@@ -219,6 +219,37 @@ fn a_hyphen_joins_and_a_camel_part_has_a_boundary() -> Outcome {
 }
 
 #[test]
+fn a_hyphen_between_spaces_ends_a_context() -> Outcome {
+    let engine = load(LINKING)?;
+    for dash in ["-", "--", "- -", "\u{ad}-", "-\u{200b}"] {
+        assert_eq!(say(&engine, &format!("kar {dash} a")), "ka a.", "{dash:?}");
+        assert_eq!(engine.phonemize(&Input::text(dash)).skipped, []);
+    }
+    assert_eq!(say(&engine, "kar\nkar - a"), "ka. ka a.");
+    Ok(())
+}
+
+#[test]
+fn a_hyphen_that_touches_a_word_ends_no_context() -> Outcome {
+    let engine = load(LINKING)?;
+    for text in ["kar- a", "kar -a", "- kar a", "kar a -"] {
+        assert_eq!(say(&engine, text), "kar a.", "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_joiner_that_is_also_a_bracket_ends_no_context() -> Outcome {
+    let quotes = HEAD
+        .replace("joiners = \"-\"", "joiners = \"-'\"")
+        .replace("brackets = \"\"", "brackets = \"'\"");
+    let engine = Phonemizer::from_toml_named("language.toml", &format!("{quotes}{LINKING}"))?;
+    assert_eq!(say(&engine, "kar ' a '"), "kar a.");
+    assert_eq!(say(&engine, "kar - a"), "ka a.");
+    Ok(())
+}
+
+#[test]
 fn a_word_without_sounds_is_not_seen() -> Outcome {
     let engine = load(LINKING)?;
     assert_eq!(say(&engine, "kar h a"), "kar a.");

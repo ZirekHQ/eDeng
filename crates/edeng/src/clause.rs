@@ -11,7 +11,7 @@ use crate::lexicon::Say;
 use crate::note::Notes;
 use crate::part;
 use crate::spoken::{readings, speaks};
-use crate::token::{strays, Token, TokenFormat, TokenKind};
+use crate::token::{lone_joiners, strays, Token, TokenFormat, TokenKind};
 use crate::visible::is_invisible;
 use crate::when::Around;
 use crate::{Break, Clause, Note, Part, Phonemizer, ReadAs, Sentence, Span, Word};
@@ -104,6 +104,8 @@ struct Builder<'e> {
     /// Byte offset of the line in the input.
     at: usize,
     strays: VecDeque<Span>,
+    /// Where each run of lone joiners starts.
+    lone_joiners: Vec<usize>,
     ignored: VecDeque<Span>,
     words: Vec<Word>,
     clause: Vec<(Held<'e>, Span)>,
@@ -183,8 +185,7 @@ fn read_line<'e>(line: &str, mut builder: Builder<'e>) -> Builder<'e> {
     if speaks(&format.numbers) {
         unmeasure(&mut tokens, &replaced, at);
     }
-    builder.strays = unreplaced_strays(line, at, engine, &replaced);
-    builder.drop_spoken_strays(&tokens);
+    builder.find_marks(line, &tokens, &replaced);
     builder.read(tokens, said, &replaced);
     builder.read_clause();
     builder.take_unused(usize::MAX);
@@ -313,6 +314,7 @@ impl<'e> Builder<'e> {
             notes,
             at,
             strays: VecDeque::new(),
+            lone_joiners: Vec::new(),
             ignored: VecDeque::new(),
             words: Vec::new(),
             clause: Vec::new(),
@@ -442,6 +444,14 @@ impl<'e> Builder<'e> {
         }
     }
 
+    /// Finds the unread digits and signs of `line` and its lone joiners.
+    fn find_marks(&mut self, line: &str, tokens: &[Seen<'_>], replaced: &[Span]) {
+        self.strays = unreplaced_strays(line, self.at, self.engine, replaced);
+        self.drop_spoken_strays(tokens);
+        let lone = lone_joiners(line, self.engine.format()).into_iter();
+        self.lone_joiners = lone.map(|start| self.at + start).collect();
+    }
+
     /// Takes the digits and signs that are read in words off the unread ones.
     fn drop_spoken_strays(&mut self, tokens: &[Seen<'_>]) {
         let spoken = tokens.iter().filter(|(_, _, said)| !said.is_empty());
@@ -527,21 +537,24 @@ impl<'e> Builder<'e> {
     }
 
     /// Whether unread input stands before each word of the clause, then after
-    /// the last one. A digit or sign counts only between two words.
+    /// the last one. A digit, sign or lone joiner counts only between two words.
     fn take_blocked(&mut self, clause: &[(Held<'_>, Span)]) -> Vec<bool> {
         let gaps = mem::take(&mut self.gaps);
         let pairs = clause.iter().zip(clause.iter().skip(1));
-        let strays = pairs.map(|((_, word), (_, next))| self.stray_between(*word, *next));
-        let strays = once(false).chain(strays).chain(once(false));
-        let blocked = |(at, stray)| stray || gaps.binary_search(&at).is_ok();
-        strays.enumerate().map(blocked).collect()
+        let marks = pairs.map(|((_, word), (_, next))| self.mark_between(*word, *next));
+        let marks = once(false).chain(marks).chain(once(false));
+        let blocked = |(at, mark)| mark || gaps.binary_search(&at).is_ok();
+        marks.enumerate().map(blocked).collect()
     }
 
-    /// Whether an unread digit or sign stands between `word` and `next`.
-    fn stray_between(&self, word: Span, next: Span) -> bool {
-        let after = self.strays.partition_point(|stray| stray.start < word.end);
-        let stray = self.strays.get(after);
-        stray.is_some_and(|stray| stray.start < next.start)
+    /// Whether an unread digit or sign, or a lone joiner, stands between `word`
+    /// and `next`.
+    fn mark_between(&self, word: Span, next: Span) -> bool {
+        let stray = self.strays.partition_point(|stray| stray.start < word.end);
+        let stray = self.strays.get(stray).map(|stray| stray.start);
+        let joiner = self.lone_joiners.partition_point(|start| *start < word.end);
+        let joiner = self.lone_joiners.get(joiner).copied();
+        stray.into_iter().chain(joiner).any(|at| at < next.start)
     }
 
     /// The spoken written word of each held word, if it is one, not folded.

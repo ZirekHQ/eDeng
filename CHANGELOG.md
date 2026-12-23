@@ -54,6 +54,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A hyphen between spaces separates the words around it, so `far - away` drops the `ɹ` in `edeng-eng-gb`. A context of a `sounds` pass over the clause and a `prev` or `next` condition do not see past it. This holds for every mark in `joiners` that is not also in `brackets` (#177).
 - A listed word with inner capitals says its entry also in a hyphenated word, so `YouTube-like` begins as `YouTube` does. A caller entry for a part still wins, but only within its own hyphen piece. This affects packs with a hyphen in `joiners` (#176).
 - A `prev` or `next` condition of a word list does not see past an unread digit or sign, such as the `%` in `has % read`. Before, only an unread letter run separated two words (#174).
 - A `sounds` pass reads each hyphen piece of a respelling on its own, as in ordinary text, and joins the pieces after it. This holds for word list entries, caller respellings, notes and rule examples. Before, a context could see across the hyphen (#171).

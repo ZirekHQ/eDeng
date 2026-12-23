@@ -106,6 +106,16 @@ fn an_unread_digit_or_sign_elsewhere_in_the_clause_separates_nothing() -> Result
 }
 
 #[test]
+fn a_hyphen_between_spaces_separates_two_words() -> Result<(), Box<dyn Error>> {
+    for engine in both(HOMOGRAPH)? {
+        assert_eq!(say(&engine, "ka - ta"), "ka ae.");
+        assert_eq!(say(&engine, "ta - ka"), "ae ka.");
+        assert_eq!(say(&engine, "- ka ta -"), "ka te.");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_neighbor_is_a_word_of_the_same_clause() -> Result<(), Box<dyn Error>> {
     for engine in both(HOMOGRAPH)? {
         assert_eq!(say(&engine, "ka, ta"), say(&engine, "ka, ae"));

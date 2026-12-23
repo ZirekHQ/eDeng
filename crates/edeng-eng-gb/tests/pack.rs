@@ -135,6 +135,15 @@ fn a_hyphenated_compound_reads_as_linked() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+#[test]
+fn an_r_does_not_link_over_a_hyphen_between_spaces() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let out = engine.phonemize(&Input::text("far - away"));
+    assert_eq!(read("far - away")?, "fˈɑː əwˈeɪ");
+    assert_eq!(out.skipped, []);
+    Ok(())
+}
+
 fn modern(engine: &Phonemizer, text: &str) -> Option<String> {
     let notation = engine.notation("modern")?;
     let out = engine.phonemize(&Input::text(text));

@@ -134,6 +134,8 @@ pub(crate) struct Fold {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Tokens {
+    /// Marks that join two letters into one word. Between spaces they separate
+    /// the words around them, except those that are also `brackets`.
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub joiners: Spanned<String>,
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
@@ -248,7 +250,8 @@ pub(crate) enum PassKind {
 #[serde(rename_all = "lowercase")]
 pub(crate) enum PassScope {
     /// All words of the clause, with a boundary between two of them. A phrase
-    /// break or unread input ends what a context sees, as the clause end does.
+    /// break, unread input or a joiner between spaces ends what a context sees,
+    /// as the clause end does.
     Clause,
 }
 

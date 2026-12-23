@@ -202,6 +202,14 @@ impl Marks {
         self.ends_sentence_run(c) || self.comma.contains(c) || self.colon.contains(c)
     }
 
+    /// Whether the visible characters of `run` are all joiners, at least one.
+    /// A joiner that is also a bracket does not count.
+    fn only_joins(&self, run: &str) -> bool {
+        let mut visible = run.chars().filter(|c| !is_invisible(*c)).peekable();
+        let joins = |c| self.joiners.contains(c) && !self.brackets.contains(c);
+        visible.peek().is_some() && visible.all(joins)
+    }
+
     /// Bytes of the marks at the start of `rest` that join two letters.
     fn joint(&self, rest: &str) -> Option<usize> {
         let first = rest.chars().next()?;
@@ -266,6 +274,18 @@ fn add(spans: &mut Vec<Span>, next: Span) {
         Some(last) if last.end == next.start => last.end = next.end,
         _ => spans.push(next),
     }
+}
+
+/// Where each run of lone joiners, such as a spaced hyphen, starts in `line`.
+pub(crate) fn lone_joiners(line: &str, format: &TokenFormat) -> Vec<usize> {
+    let mut end = 0;
+    let runs = line.split_inclusive(char::is_whitespace).map(|run| {
+        let start = end;
+        end += run.len();
+        (start, run.trim_end())
+    });
+    let lone = runs.filter(|(_, run)| format.marks.only_joins(run));
+    lone.map(|(start, _)| start).collect()
 }
 
 struct Lexer<'a> {

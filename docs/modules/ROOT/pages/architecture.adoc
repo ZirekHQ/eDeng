@@ -8,8 +8,8 @@ The engine owns the processing steps. The language pack owns their content.
 
 . Split text into tokens. Apply the caller's text notes.
 . Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
-. Look up the whole token in the caller's word list. Then test for an acronym. Then look up the whole token in the pack's list, unless the caller's list names one of its parts.
-. Split camel case into words and hyphenated words into parts.
+. Look up the whole token in the caller's word list. Then test for an acronym.
+. Split a hyphenated word into pieces. Look up each whole piece in the caller's list, then in the pack's list. If neither list has the piece, remove a suffix and look up the stem in both lists, the caller's first. Skip the pack's list and the stem if the caller's list names one of the camel-case parts of the piece. Split the camel case of a piece that has no reading yet.
 . Look up each part in the caller's list, then in the pack's list. A lookup tries the exact spelling first. After a miss, it tries the folded form: lowercase, NFC, per-language folding. A capitalized entry matches its exact spelling only. A word that neither list has, but whose stem is listed once a suffix is removed, says the stem entry and the sound of the ending. This holds for a whole token too.
 . Choose how to read each word: letter names, spelled prefix, or passes.
 . Run the language's passes.

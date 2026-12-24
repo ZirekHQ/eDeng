@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::error::Error;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use edeng::{LexiconError, Phonemizer};
 
@@ -34,17 +34,13 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
     let [source] = args else {
         return Err("usage: cargo xtask eng-words <cmudict.dict>".into());
     };
-    let path = root().join(LIST);
-    let current = match fs::read_to_string(&path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-        read => read?,
-    };
+    let current = Current::read(root().join(LIST))?;
     let engine = edeng_eng::phonemizer()?;
     let cmudict = fs::read_to_string(source)?;
-    let converted = convert(&engine, SYMBOLS, &cmudict, &current)?;
+    let converted = convert(&engine, SYMBOLS, &cmudict, &current.text)?;
     let homographs = fs::read_to_string(root().join(HOMOGRAPHS))?;
     joins(&engine, &homographs, &converted.list)?;
-    replace(&path, &converted.list)?;
+    current.replace(&converted.list)?;
     let dropped = converted.dropped;
     writeln!(io::stdout(), "{dropped} words left out")?;
     Ok(())
@@ -61,15 +57,53 @@ fn joins(engine: &Phonemizer, homographs: &str, list: &str) -> Result<(), String
     }
 }
 
-/// Replaces the file at `path`, which keeps its old text if the write fails.
-/// Fails if the staging file beside it already exists, as when another run has
-/// it.
-fn replace(path: &Path, text: &str) -> io::Result<()> {
-    let new = path.with_extension("tsv.new");
-    let mut staged = create(&new)?;
-    let written = staged.write_all(text.as_bytes());
-    let renamed = written.and_then(|()| fs::rename(&new, path));
-    renamed.map_err(|error| discarded(error, fs::remove_file(&new), &new))
+/// A word list as a run found it. A list without a file is empty.
+pub(crate) struct Current {
+    path: PathBuf,
+    pub(crate) text: String,
+}
+
+impl Current {
+    pub(crate) fn read(path: PathBuf) -> io::Result<Self> {
+        let text = text_of(&path)?;
+        Ok(Self { path, text })
+    }
+
+    /// Writes `text` in place of the list, which stays as it is on an error.
+    /// Fails if the list is no longer as it was read, checked just before the
+    /// rename, or if the staging file beside it already exists, as when another
+    /// run has it.
+    pub(crate) fn replace(&self, text: &str) -> io::Result<()> {
+        let new = self.path.with_extension("tsv.new");
+        let mut staged = create(&new)?;
+        let written = staged.write_all(text.as_bytes());
+        let unchanged = written.and_then(|()| self.unchanged());
+        let renamed = unchanged.and_then(|()| fs::rename(&new, &self.path));
+        renamed.map_err(|error| discarded(error, fs::remove_file(&new), &new))
+    }
+
+    /// Fails if the list is no longer as it was read.
+    fn unchanged(&self) -> io::Result<()> {
+        if text_of(&self.path)? == self.text {
+            return Ok(());
+        }
+        let list = self.path.display();
+        let message = format!("{list} changed during the run; run the command again");
+        Err(io::Error::other(message))
+    }
+}
+
+/// The text of the file at `path`, empty if there is none.
+fn text_of(path: &Path) -> io::Result<String> {
+    match fs::read_to_string(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        read => read.map_err(|error| named(path, &error)),
+    }
+}
+
+/// `error` with `path` before its message.
+fn named(path: &Path, error: &io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{}: {error}", path.display()))
 }
 
 /// `failed`, which also names the staging file if its removal failed too.
@@ -87,8 +121,7 @@ fn create(path: &Path) -> io::Result<fs::File> {
         .write(true)
         .create_new(true)
         .open(path);
-    let named = |error: io::Error| format!("{}: {error}", path.display());
-    opened.map_err(|error| io::Error::new(error.kind(), named(error)))
+    opened.map_err(|error| named(path, &error))
 }
 
 /// The list of the unnumbered entry of each word of `cmudict`, with the noted
@@ -122,7 +155,7 @@ fn text<'r>(rows: impl Iterator<Item = &'r str>) -> String {
 }
 
 /// Each line of `list` that the engine refuses, with its word.
-fn refusals<'l>(engine: &Phonemizer, list: &'l str) -> Vec<(&'l str, LexiconError)> {
+pub(crate) fn refusals<'l>(engine: &Phonemizer, list: &'l str) -> Vec<(&'l str, LexiconError)> {
     let errors = engine.parse_lexicon(list).err().unwrap_or_default();
     let lines: Vec<&str> = list.lines().collect();
     let word = |error: LexiconError| {
@@ -230,11 +263,43 @@ mod tests {
         fs::create_dir_all(dir.join("words.tsv.new"))?;
         let list = dir.join("words.tsv");
         fs::write(&list, "old")?;
-        let written = replace(&list, "new");
+        let written = Current::read(list.clone())?.replace("new");
         let kept = fs::read_to_string(&list)?;
         fs::remove_dir_all(&dir)?;
         assert!(written.is_err());
         assert_eq!(kept, "old");
+        Ok(())
+    }
+
+    #[test]
+    fn a_list_that_changes_during_the_run_is_kept() -> Result<(), Box<dyn Error>> {
+        let dir = std::env::temp_dir().join(format!("eng-words-edited-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let list = dir.join("words.tsv");
+        fs::write(&list, "old")?;
+        let current = Current::read(list.clone())?;
+        fs::write(&list, "corrected")?;
+        let written = current.replace("new");
+        let kept = fs::read_to_string(&list)?;
+        let staged = dir.join("words.tsv.new").exists();
+        fs::remove_dir_all(&dir)?;
+        let why = written.err().map(|e| e.to_string()).unwrap_or_default();
+        assert!(why.contains("words.tsv changed"), "{why}");
+        assert_eq!((kept.as_str(), staged), ("corrected", false));
+        Ok(())
+    }
+
+    #[test]
+    fn a_list_without_a_file_is_empty_and_can_be_written() -> Result<(), Box<dyn Error>> {
+        let dir = std::env::temp_dir().join(format!("eng-words-first-{}", std::process::id()));
+        fs::create_dir_all(&dir)?;
+        let list = dir.join("words.tsv");
+        let current = Current::read(list.clone())?;
+        let written = current.replace("new");
+        let made = fs::read_to_string(&list);
+        fs::remove_dir_all(&dir)?;
+        written?;
+        assert_eq!((current.text.as_str(), made?.as_str()), ("", "new"));
         Ok(())
     }
 
@@ -245,7 +310,7 @@ mod tests {
         let (list, staging) = (dir.join("words.tsv"), dir.join("words.tsv.new"));
         fs::write(&list, "old")?;
         fs::write(&staging, "theirs")?;
-        let written = replace(&list, "new");
+        let written = Current::read(list.clone())?.replace("new");
         let kept = (fs::read_to_string(&list)?, fs::read_to_string(&staging)?);
         fs::remove_dir_all(&dir)?;
         let why = written.err().map(|e| e.to_string()).unwrap_or_default();

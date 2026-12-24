@@ -224,6 +224,41 @@ fn a_caller_entry_for_a_part_wins_over_a_pack_entry_for_the_token() -> Result<()
     Ok(())
 }
 
+/// `text` read with `akka` in the pack list and `caller` as the caller list.
+fn beside_akka(caller: &str, text: &str) -> Result<String, Box<dyn Error>> {
+    let engine = load(source("akka\t/t/\n").as_bytes())?;
+    let lexicon = engine.parse_lexicon(&source(caller));
+    let lexicon = lexicon.map_err(|all| format!("{all:?}"))?;
+    Ok(say(&engine.with_lexicon(lexicon)?, text))
+}
+
+#[test]
+fn a_pack_entry_for_a_hyphen_piece_wins_over_its_camel_parts() -> Result<(), Box<dyn Error>> {
+    assert_eq!(beside_akka("", "akKa-e e-akKa")?, "te et.");
+    assert_eq!(beside_akka("", "akKa-eK")?, "te k.");
+    Ok(())
+}
+
+#[test]
+fn a_camel_case_hyphen_piece_keeps_the_parts_of_its_entry() -> Result<(), Box<dyn Error>> {
+    let engine = load(source("akka\t/ta kˈe/\n").as_bytes())?;
+    assert_eq!(say(&engine, "a-akKa-a"), "ata kˈea.");
+    Ok(())
+}
+
+#[test]
+fn a_caller_entry_for_a_hyphen_piece_wins_over_its_camel_parts() -> Result<(), Box<dyn Error>> {
+    assert_eq!(with("akKa\tt\nka\tee\n", "akKa-e")?, "te.");
+    Ok(())
+}
+
+#[test]
+fn a_caller_entry_for_a_camel_part_counts_in_its_hyphen_piece_only() -> Result<(), Box<dyn Error>> {
+    assert_eq!(beside_akka("ka\tee\n", "akKa-e")?, "ak eee.");
+    assert_eq!(beside_akka("ta\tee\n", "akKa-ta")?, "tee.");
+    Ok(())
+}
+
 #[test]
 fn ipa_with_spaces_is_one_part_per_group() -> Result<(), LoadError> {
     let engine = synthetic()?;
@@ -244,6 +279,28 @@ fn a_respelling_uses_pack_phonemes_and_no_other_entry() -> Result<(), Box<dyn Er
     assert_eq!(with("x\tka\nka\tee\n", "x")?, "ka.");
     let words = "written\tsay\tnote\nz\tee\nx\tz\n";
     assert_eq!(say(&load(words.as_bytes())?, "x"), ".");
+    Ok(())
+}
+
+#[test]
+fn a_listed_camel_case_word_in_a_respelling_says_its_entry() -> Result<(), Box<dyn Error>> {
+    assert_eq!(beside_akka("x\takKa\n", "x")?, "t.");
+    assert_eq!(beside_akka("x\takKa-e e-akKa\n", "x")?, "te et.");
+    Ok(())
+}
+
+#[test]
+fn an_unlisted_camel_case_word_in_a_respelling_reads_part_by_part() -> Result<(), Box<dyn Error>> {
+    assert_eq!(beside_akka("x\takTa\n", "x")?, "ak ta.");
+    assert_eq!(beside_akka("x\takTa-akKa\n", "x")?, "ak tat.");
+    Ok(())
+}
+
+#[test]
+fn a_camel_case_word_in_a_respelling_follows_no_second_respelling() -> Result<(), Box<dyn Error>> {
+    let engine = load(source("akka\tee\nx\takKa\n").as_bytes())?;
+    assert_eq!(say(&engine, "akKa"), "ee.");
+    assert_eq!(say(&engine, "x"), "ak ka.");
     Ok(())
 }
 

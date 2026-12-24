@@ -1,7 +1,8 @@
 use std::error::Error;
 
 use crate::{
-    speak, Agreement, Amount, Digits, Endings, English, NumberData, NumberWords, Piece, Value,
+    speak, Agreement, Amount, British, Digits, Endings, English, NumberData, NumberWords, Piece,
+    Value,
 };
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -384,5 +385,68 @@ fn a_year_or_fraction_too_long_for_words_is_read_as_digits() -> Outcome {
     assert_eq!(in_english(&Value::year(digits(long)?)), spelled);
     let value = Value::fraction(digits(long)?, digits("2")?);
     assert_eq!(in_english(&value), format!("{spelled} halfs"));
+    Ok(())
+}
+
+fn with_british(british: Option<British>) -> NumberData {
+    let mut data = english();
+    if let Some(words) = data.english.as_mut() {
+        words.and = "&".into();
+        words.ordinal_units = numbered("o", 0..=19);
+        words.months = numbered("m", 1..=12);
+        words.british = british;
+    }
+    data
+}
+
+fn assert_both(cases: &[(Value, &str, &str)]) {
+    let the_of = British {
+        the: "the".into(),
+        of: "of".into(),
+    };
+    let (american, british) = (with_british(None), with_british(Some(the_of)));
+    let say = |value: &Value, data: &NumberData| {
+        let pieces = speak(value, data);
+        pieces.iter().map(short).collect::<Vec<_>>().join(" ")
+    };
+    for (value, us, gb) in cases {
+        assert_eq!(say(value, &american), *us, "American {value:?}");
+        assert_eq!(say(value, &british), *gb, "British {value:?}");
+    }
+}
+
+#[test]
+fn a_british_number_has_and_before_its_last_two_digits() -> Outcome {
+    let cardinal = |text| amount(text).map(|n| Value::cardinal(n, Agreement::default()));
+    assert_both(&[
+        (cardinal("107")?, "u1 H u7", "u1 H & u7"),
+        (cardinal("1007")?, "u1 Th u7", "u1 Th & u7"),
+        (cardinal("1300")?, "u1 Th u3 H", "u1 Th u3 H"),
+        (cardinal("107000")?, "u1 H u7 Th", "u1 H & u7 Th"),
+        (cardinal("2000011")?, "u2 M u11", "u2 M & u11"),
+    ]);
+    Ok(())
+}
+
+#[test]
+fn a_british_date_is_the_day_of_its_month() {
+    let value = Value::date(7, 9, None);
+    assert_both(&[(value, "m9 o7", "the o7 of m9")]);
+}
+
+#[test]
+fn british_hundredths_from_ten_on_have_no_word() -> Outcome {
+    assert_both(&[
+        (
+            money("4.10", "XTS")?,
+            "u4 [coins] & u10 [bits]",
+            "u4 [coins] u10",
+        ),
+        (
+            money("4.09", "XTS")?,
+            "u4 [coins] & u9 [bits]",
+            "u4 [coins] & u9 [bits]",
+        ),
+    ]);
     Ok(())
 }

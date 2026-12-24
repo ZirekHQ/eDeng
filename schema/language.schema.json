@@ -98,6 +98,25 @@
       ],
       "type": "string"
     },
+    "British": {
+      "additionalProperties": false,
+      "description": "The words that only the British reading says, as in \"the third of April\".",
+      "properties": {
+        "of": {
+          "description": "The word between the day and the month of a date.",
+          "type": "string"
+        },
+        "the": {
+          "description": "The word before the day of a date.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "the",
+        "of"
+      ],
+      "type": "object"
+    },
     "Calendar": {
       "additionalProperties": false,
       "properties": {
@@ -193,7 +212,7 @@
     },
     "English": {
       "additionalProperties": false,
-      "description": "`[numbers.english]`. A pack with it reads dates, times, years, fractions,\nranges and amounts the American way.",
+      "description": "`[numbers.english]`. A pack with it reads dates, times, years, fractions,\nranges and amounts the American way, or the British way with `british`.",
       "properties": {
         "am": {
           "description": "The words before noon, separated by spaces.",
@@ -204,6 +223,17 @@
         },
         "billion": {
           "type": "string"
+        },
+        "british": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/British"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Turns on the British reading."
         },
         "half": {
           "type": "string"
@@ -430,7 +460,7 @@
           "type": "array"
         }
       ],
-      "description": "A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. A\nliteral has at most 16 characters, and a list at most 32 alternatives."
+      "description": "A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. In a\nsounds pass over the clause, `#` is the boundary between two words. A\nliteral has at most 16 characters, and a list at most 32 alternatives."
     },
     "NumberFormat": {
       "additionalProperties": false,
@@ -789,6 +819,17 @@
           },
           "type": "array"
         },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a sounds pass reads at once. Without it, one word."
+        },
         "strategy": {
           "anyOf": [
             {
@@ -836,6 +877,15 @@
         "sounds"
       ],
       "type": "string"
+    },
+    "PassScope": {
+      "oneOf": [
+        {
+          "const": "clause",
+          "description": "All words of the clause, with a boundary between two of them. A phrase\nbreak, unread input or a joiner between spaces ends what a context sees,\nas the clause end does.",
+          "type": "string"
+        }
+      ]
     },
     "Repair": {
       "additionalProperties": false,
@@ -1119,14 +1169,14 @@
       "additionalProperties": false,
       "properties": {
         "consonants": {
-          "description": "All other IPA symbols. A symbol has at most 16 bytes of UTF-8.",
+          "description": "All other IPA symbols. A symbol has at most 16 bytes of UTF-8 and no\n`#`.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "vowels": {
-          "description": "IPA symbols that can carry stress. A symbol has at most 16 bytes of\nUTF-8.",
+          "description": "IPA symbols that can carry stress. A symbol has at most 16 bytes of\nUTF-8 and no `#`.",
           "items": {
             "type": "string"
           },
@@ -1174,6 +1224,7 @@
           "type": "string"
         },
         "joiners": {
+          "description": "Marks that join two letters into one word. Between spaces they separate\nthe words around them, except those that are also `brackets`.",
           "type": "string"
         },
         "lowercase_continues": {
@@ -1296,6 +1347,17 @@
     "min_engine": {
       "description": "Oldest engine version that reads the pack.",
       "type": "string"
+    },
+    "notation": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "default": {},
+      "description": "Other ways to show the sounds, by name. Each gives a written form for\nevery symbol of the inventory. A name is not empty. A form has 1 to 16\nbytes of UTF-8, and no whitespace, stress mark or clause mark.",
+      "type": "object"
     },
     "numbers": {
       "anyOf": [

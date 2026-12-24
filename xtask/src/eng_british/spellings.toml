@@ -1,0 +1,216 @@
+# The fields are described in `.github/CONTRIBUTING.md`, under "British word list".
+licence = "CC0-1.0"
+source = "Spelling pairs and example words written for eDeng from the known differences between American and British spelling; nothing is copied from a dictionary, a spelling list, Britfone, Wiktionary, Wikipedia or eSpeak NG"
+
+# -our
+
+[[spelling]]
+letters = { or = "our" }
+stems = ["arb", "ard", "arm", "behavi", "misbehavi", "belab", "cand", "clam", "col", "discol", "multicol", "watercol", "endeav", "fav", "disfav", "unfav", "enam", "ferv", "flav", "harb", "hon", "dishon", "hum", "lab", "misdemean", "neighb", "od", "parl", "ranc", "rig", "rum", "sav", "unsav", "savi", "splend", "succ", "tum", "val", "vap", "vig"]
+rest = ["", "s", "ed", "eds", "ing", "ings", "er", "ers", "able", "ably", "ability", "al", "ally", "ist", "ists", "ite", "ites", "itism", "ful", "fully", "less", "ly", "y", "ies", "hood", "hoods", "side", "blind", "fast", "ize", "ized", "izing", "ization", "ation", "ations", "ee", "ees"]
+except = ["coloration", "harbory", "humoral", "humorist", "valoree", "vaporiz"]
+examples = [["colour", "color"], ["favourite", "favorite"], ["neighbourhood", "neighborhood"], ["behavioural", "behavioral"], ["armoury", "armory"]]
+
+# -re
+
+[[spelling]]
+letters = { er = "re" }
+stems = ["amphitheat", "calib", "cent", "epicent", "multicent", "supercent", "fib", "goit", "decilit", "lit", "microlit", "millilit", "lacklust", "lust", "meag", "centimet", "kilomet", "met", "micromet", "millimet", "nanomet", "mit", "reconnoit", "sab", "somb", "spect", "theat"]
+rest = ["", "s", "ly", "board", "fold", "glass", "goer", "goers", "optic", "piece"]
+examples = [["centre", "center"], ["theatregoer", "theatergoer"], ["sombrely", "somberly"]]
+
+[[spelling]]
+letters = { ered = "red", ering = "ring" }
+stems = ["cent", "mit"]
+rest = [""]
+examples = [["centred", "centered"], ["centring", "centering"]]
+
+[[spelling]]
+letters = { euver = "oeuvre" }
+stems = ["man", "outman"]
+rest = ["", "s"]
+examples = [["manoeuvre", "maneuver"]]
+
+[[spelling]]
+letters = { euvera = "oeuvra", euvered = "oeuvred", euvering = "oeuvring" }
+stems = ["man", "outman"]
+examples = [["manoeuvrable", "maneuverable"], ["manoeuvring", "maneuvering"]]
+
+# -ogue
+
+[[spelling]]
+letters = { og = "ogue" }
+stems = ["anal", "catal", "dial"]
+rest = ["", "s"]
+examples = [["catalogue", "catalog"], ["dialogue", "dialog"]]
+
+[[spelling]]
+letters = { og = "ogu" }
+stems = ["catal"]
+rest = ["ed", "ing", "er", "ers"]
+examples = [["cataloguing", "cataloging"]]
+
+# -ce
+
+[[spelling]]
+letters = { ense = "ence" }
+stems = ["def", "nondef", "off", "pret", "lic"]
+rest = ["", "s", "less"]
+examples = [["defence", "defense"], ["licence", "license"]]
+
+# A doubled l
+
+[[spelling]]
+letters = { l = "ll" }
+stems = ["backpeda", "barre", "bedevi", "cance", "channe", "chise", "counci", "counse", "crue", "dia", "disheve", "due", "empane", "ename", "equa", "flanne", "fue", "funne", "grove", "grue", "impane", "imperi", "initia", "jewe", "labe", "leve", "libe", "marsha", "marve", "meda", "mislabe", "mode", "pane", "parce", "peda", "penci", "pumme", "quarre", "rave", "refue", "remode", "reve", "riva", "shove", "shrive", "signa", "snorke", "spira", "squirre", "stenci", "swive", "tasse", "tota", "towe", "trave", "tunne", "unequa", "unlabe", "unrave", "unriva", "untramme", "yode"]
+rest = ["ed", "ing", "er", "ers", "est", "ist", "ists", "or", "ors", "ous", "ously"]
+examples = [["travelling", "traveling"], ["counsellor", "counselor"], ["marvellous", "marvelous"], ["cruellest", "cruelest"], ["medallist", "medalist"]]
+
+# A single l
+
+[[spelling]]
+letters = { appall = "appal", distill = "distil", enroll = "enrol", fulfill = "fulfil", instill = "instil" }
+stems = [""]
+rest = ["", "s", "ment", "ments"]
+examples = [["fulfil", "fulfill"], ["enrolment", "enrollment"]]
+
+[[spelling]]
+letters = { installment = "instalment", skillful = "skilful", willful = "wilful" }
+examples = [["instalment", "installment"], ["skilful", "skillful"], ["wilfully", "willfully"]]
+
+# ae and oe
+
+[[spelling]]
+letters = { anemi = "anaemi", anesthe = "anaesthe", archeolog = "archaeolog", encyclopedi = "encyclopaedi", etiolog = "aetiolog", fecal = "faecal", feces = "faeces", glycemi = "glycaemi", gynecolog = "gynaecolog", hematol = "haematol", hematit = "haematit", hemocy = "haemocy", hemody = "haemody", hemoglob = "haemoglob", hemoly = "haemoly", hemophil = "haemophil", hemorrh = "haemorrh", ischemi = "ischaemi", leukemi = "leukaemi", orthoped = "orthopaed", paleob = "palaeob", paleoc = "palaeoc", paleon = "palaeon", paleoz = "palaeoz", pediatr = "paediatr", uremi = "uraemi" }
+examples = [["anaemia", "anemia"], ["paediatrician", "pediatrician"], ["haemoglobin", "hemoglobin"]]
+
+[[spelling]]
+letters = { esthetic = "aesthetic", kinesthetic = "kinaesthetic" }
+stems = [""]
+examples = [["aesthetically", "esthetically"]]
+
+[[spelling]]
+letters = { apnea = "apnoea", diarrhea = "diarrhoea", dyspnea = "dyspnoea", esophag = "oesophag", estrogen = "oestrogen", gonorrhea = "gonorrhoea", homeopath = "homoeopath" }
+examples = [["diarrhoea", "diarrhea"], ["oestrogen", "estrogen"]]
+
+[[spelling]]
+letters = { edema = "oedema", fetal = "foetal", fetus = "foetus" }
+stems = [""]
+examples = [["foetus", "fetus"]]
+
+# Single words and their families
+
+[[spelling]]
+letters = { mold = "mould", smolder = "smoulder" }
+stems = [""]
+rest = ["", "s", "ed", "ing", "ings", "y", "able"]
+examples = [["mould", "mold"], ["smouldering", "smoldering"]]
+
+[[spelling]]
+letters = { molt = "moult" }
+stems = [""]
+rest = ["", "ing"]
+examples = [["moulting", "molting"]]
+
+[[spelling]]
+letters = { plow = "plough" }
+stems = ["", "snow"]
+rest = ["", "s", "ed", "ing", "man", "share", "shares"]
+examples = [["ploughing", "plowing"], ["snowplough", "snowplow"]]
+
+[[spelling]]
+letters = { gray = "grey" }
+stems = [""]
+rest = ["", "s", "er", "est", "ing", "ish", "beard", "beards"]
+examples = [["greyish", "grayish"]]
+
+[[spelling]]
+letters = { check = "cheque" }
+stems = ["", "pay"]
+rest = ["", "s", "book", "books"]
+examples = [["cheque", "check"], ["chequebook", "checkbook"]]
+
+[[spelling]]
+letters = { checker = "chequer" }
+stems = [""]
+rest = ["ed", "board", "boards"]
+examples = [["chequered", "checkered"]]
+
+[[spelling]]
+letters = { curb = "kerb" }
+stems = [""]
+rest = ["", "s", "side", "stone"]
+examples = [["kerbside", "curbside"]]
+
+[[spelling]]
+letters = { draft = "draught" }
+stems = [""]
+rest = ["", "s", "y", "sman", "smen", "smanship"]
+examples = [["draughtsman", "draftsman"]]
+
+[[spelling]]
+letters = { tire = "tyre" }
+stems = [""]
+rest = ["", "s"]
+examples = [["tyres", "tires"]]
+
+[[spelling]]
+letters = { program = "programme" }
+stems = [""]
+rest = ["", "s"]
+examples = [["programmes", "programs"]]
+
+[[spelling]]
+letters = { story = "storey" }
+stems = ["", "multi"]
+rest = [""]
+examples = [["multistorey", "multistory"]]
+
+[[spelling]]
+letters = { jail = "gaol" }
+stems = [""]
+rest = ["", "s", "ed", "er", "ers"]
+examples = [["gaol", "jail"]]
+
+[[spelling]]
+letters = { worship = "worshipp" }
+stems = [""]
+rest = ["ed", "er", "ers", "ing"]
+examples = [["worshipping", "worshiping"]]
+
+[[spelling]]
+letters = { kidnap = "kidnapp" }
+stems = [""]
+rest = ["ed", "ing"]
+examples = [["kidnapped", "kidnaped"]]
+
+[[spelling]]
+letters = { carburet = "carburett", mollusk = "mollusc", omelet = "omelette", yogurt = "yoghurt" }
+except = ["carburete$", "carburetion"]
+examples = [["carburettor", "carburetor"], ["omelettes", "omelets"], ["yoghurt", "yogurt"]]
+
+[[spelling]]
+letters = { acknowledgment = "acknowledgement", artifact = "artefact", judgment = "judgement", licorice = "liquorice", mustache = "moustache", pajama = "pyjama", skeptic = "sceptic", tranquility = "tranquillity", tranquiliz = "tranquilliz", woolen = "woollen" }
+examples = [["sceptical", "skeptical"], ["pyjamas", "pajamas"], ["judgement", "judgment"]]
+
+[[spelling]]
+letters = { sulfa = "sulpha", sulfi = "sulphi", sulfur = "sulphur" }
+examples = [["sulphuric", "sulfuric"], ["sulphide", "sulfide"]]
+
+[[spelling]]
+letters = { aging = "ageing", ax = "axe", chili = "chilli", cozy = "cosy", disk = "disc", disks = "discs", jewelry = "jewellery", phony = "phoney", accouterments = "accoutrements" }
+stems = [""]
+rest = [""]
+examples = [["jewellery", "jewelry"], ["cosy", "cozy"], ["ageing", "aging"]]
+
+[[spelling]]
+letters = { likable = "likeable", livable = "liveable", practiced = "practised", practicing = "practising", sizable = "sizeable" }
+examples = [["sizeable", "sizable"], ["practising", "practicing"]]
+
+# -ise and -yse
+
+[[spelling]]
+letters = { iz = "is", yz = "ys" }
+rest = ["e", "es", "ed", "ing", "er", "ers", "able", "ably", "ingly", "ement", "ation", "ations", "ational"]
+except = ["altiz", "analyzes", "baiz", "beliz", "bitesiz", "blaiz", "blayz", "breniz", "capsiz", "charliz", "delhaiz", "downsiz", "evilsiz", "heiz", "hulsiz", "keiz", "kyz", "lighthiz", "maiz", "midsiz", "miz", "outsiz", "oversiz", "pfiz", "piz", "priz", "schweiz", "seiz", "siz", "swayz", "undersiz", "upsiz", "waliz", "wickiz"]
+examples = [["realise", "realize"], ["recognisably", "recognizably"], ["organisation", "organization"], ["analyse", "analyze"], ["paralysed", "paralyzed"]]

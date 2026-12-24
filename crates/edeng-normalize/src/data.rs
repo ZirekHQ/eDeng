@@ -91,6 +91,18 @@ pub struct English {
     pub plurals: BTreeMap<String, String>,
     /// Written symbol to its word.
     pub symbols: BTreeMap<String, String>,
+    /// When set, values are read the British way, else the American way.
+    pub british: Option<British>,
+}
+
+/// The words that only the British reading of values says.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct British {
+    /// The word before the day of a date.
+    pub the: String,
+    /// The word between the day and the month of a date.
+    pub of: String,
 }
 
 impl English {

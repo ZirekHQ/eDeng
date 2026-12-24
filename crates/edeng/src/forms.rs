@@ -19,7 +19,8 @@ pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value,
         return None;
     }
     let (before, text) = (line.get(..at)?, line.get(at..)?);
-    let month_first = data.english.is_some();
+    let english = data.english.as_ref();
+    let month_first = english.is_some_and(|english| english.british.is_none());
     let (value, rest) = time(before, text).or_else(|| date(before, text, month_first))?;
     Some((value, text.len() - rest.len()))
 }

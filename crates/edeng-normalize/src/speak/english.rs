@@ -1,5 +1,5 @@
-//! English readings: American cardinals, ordinals, years, dates, times,
-//! fractions, ranges, money and units.
+//! English readings, American or British: cardinals, ordinals, years, dates,
+//! times, fractions, ranges, money and units.
 
 use super::Piece;
 use crate::{Amount, Digits, English, Meridiem, NumberData, Value};
@@ -112,6 +112,14 @@ impl Say<'_> {
         if number == 0 {
             return vec![item(&self.english.units, 0)];
         }
+        let mut out = self.thousands(number);
+        out.extend(self.british_and(number / 1000, number % 1000));
+        out.extend(self.below_thousand(number % 1000));
+        out
+    }
+
+    /// The groups of `number` from the thousands up.
+    fn thousands(&self, number: u64) -> Vec<String> {
         let english = self.english;
         let scales = [
             (1_000_000_000, &english.billion),
@@ -120,7 +128,15 @@ impl Say<'_> {
         ];
         let groups = scales.into_iter();
         let groups = groups.flat_map(|(size, word)| self.scaled(number / size % 1000, word));
-        groups.chain(self.below_thousand(number % 1000)).collect()
+        groups.collect()
+    }
+
+    /// The "and" that British English says before `low`, when `low` is from 1
+    /// to 99 and `high`, the count of hundreds or thousands above it, is not
+    /// zero.
+    fn british_and(&self, high: u64, low: u64) -> Option<String> {
+        let joined = self.english.british.is_some() && high > 0 && (1..100).contains(&low);
+        joined.then(|| self.english.and.clone())
     }
 
     fn scaled(&self, count: u64, scale: &str) -> Vec<String> {
@@ -140,6 +156,7 @@ impl Say<'_> {
                 self.english.hundred.clone(),
             ],
         };
+        out.extend(self.british_and(number / 100, number % 100));
         out.extend(self.below_hundred(number % 100));
         out
     }
@@ -226,10 +243,22 @@ impl Say<'_> {
         let Some(name) = name.filter(|_| (1..=31).contains(&day)) else {
             return Vec::new();
         };
-        let mut out = vec![name.clone()];
-        out.extend(self.ordinal(day.into()));
+        let mut out = self.day_of(day, name);
         out.extend(year.into_iter().flat_map(|year| self.year(year.into())));
         out
+    }
+
+    /// The month and its day, or the British day of its month.
+    fn day_of(&self, day: u8, month: &str) -> Vec<String> {
+        let day = self.ordinal(day.into());
+        let month = month.to_owned();
+        match &self.english.british {
+            Some(british) => {
+                let the = [british.the.clone()].into_iter();
+                the.chain(day).chain([british.of.clone(), month]).collect()
+            }
+            None => [month].into_iter().chain(day).collect(),
+        }
     }
 
     /// The hour as written, then the minutes, the half of the day and the
@@ -356,11 +385,22 @@ impl Say<'_> {
             }
             (false, false) => {
                 let mut out = self.measured(&whole, word);
-                out.push(Piece::Word(self.english.and.clone()));
-                out.extend(self.measured(&cents, minor));
+                out.extend(self.after_units(&cents, minor));
                 out
             }
         }
+    }
+
+    /// The hundredths of a sum after its units: "and" and the counted word, or
+    /// in British English the bare number from ten on, as in "three pounds
+    /// fifty".
+    fn after_units(&self, cents: &Amount, minor: &str) -> Vec<Piece> {
+        if self.english.british.is_some() && cents.integer.as_str().len() == 2 {
+            return words(self.amount(cents));
+        }
+        let mut out = vec![Piece::Word(self.english.and.clone())];
+        out.extend(self.measured(cents, minor));
+        out
     }
 }
 

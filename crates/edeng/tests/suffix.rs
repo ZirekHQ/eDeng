@@ -277,9 +277,7 @@ fn a_listed_word_does_not_count_as_read_by_a_suffix() -> Result<(), Box<dyn Erro
     Ok(())
 }
 
-#[test]
-fn a_whole_entry_that_a_caller_piece_vetoes_does_not_hide_a_suffix() -> Result<(), Box<dyn Error>> {
-    let camel = r#"[tokens]
+const CAMEL: &str = r#"[tokens]
 joiners = "'"
 comma = ","
 colon = ":"
@@ -295,12 +293,26 @@ minus_after = ""
 lowercase_continues = true
 camel_split = true
 "#;
-    let engine = with_sections(camel, "tabtabs\t/bat/\n", "tab\t/tib/\n")?;
+
+#[test]
+fn a_whole_entry_that_a_caller_piece_vetoes_does_not_hide_a_suffix() -> Result<(), Box<dyn Error>> {
+    let engine = with_sections(CAMEL, "tabtabs\t/bat/\n", "tab\t/tib/\n")?;
     assert!(!engine.sections("tabTabs").is_empty());
-    let listed = with_sections(camel, "tabtabs\t/bat/\n", "")?;
+    let listed = with_sections(CAMEL, "tabtabs\t/bat/\n", "")?;
     assert_eq!(listed.sections("tabTabs"), Vec::<usize>::new());
-    let stemmed = with_sections(camel, "tabit\t/bat/\n", "")?;
+    assert_eq!(listed.sections("tabTabs-a"), Vec::<usize>::new());
+    let stemmed = with_sections(CAMEL, "tabit\t/bat/\n", "")?;
     assert!(!stemmed.sections("tabiTs").is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_camel_case_hyphen_piece_takes_the_ending_of_its_listed_stem() -> Result<(), Box<dyn Error>> {
+    let hyphens = CAMEL.replace("joiners = \"'\"", "joiners = \"-'\"");
+    let hyphens = hyphens.replace("dashes = \"-\"", "dashes = \"\"");
+    let engine = with_sections(&hyphens, "tabit\t/bat/\n", "")?;
+    assert_eq!(read(&engine, "tabIts"), "bats");
+    assert_eq!(read(&engine, "tabIts-a"), "batsa");
     Ok(())
 }
 

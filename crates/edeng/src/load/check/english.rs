@@ -19,6 +19,9 @@ impl Checker<'_, '_> {
         let english = english.get_ref();
         self.english_lists(english)?;
         self.all_filled(&strings(english))?;
+        if let Some(british) = &english.british {
+            self.all_filled(&[(&british.the, "the"), (&british.of, "of")])?;
+        }
         english
             .plurals
             .iter()

@@ -460,10 +460,114 @@ fn a_rule_example_reads_a_listed_camel_case_word_whole() -> Outcome {
 }
 
 #[test]
+fn a_rule_example_reads_a_listed_camel_case_hyphen_piece_whole() -> Outcome {
+    let words = format!("{WORDS}katak\t/karo/\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    let output = engine.run_pass(1, "kaTak-a").output;
+    assert_eq!(output, "karoa");
+    assert_eq!(say(&engine, "kaTak-a"), format!("{output}."));
+    Ok(())
+}
+
+#[test]
 fn a_rule_example_rewrites_each_hyphen_piece_then_joins_them() -> Outcome {
     let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &more_words())?;
     assert_eq!(say(&engine, "kar-a"), "kaa.");
     assert_eq!(engine.run_pass(1, "kar-a").output, "kaa");
+    Ok(())
+}
+
+const RESPELLED: &str = "kosa\tkar-a\t\nkotar\tkar-tak\t\nkosak\tkar-a tar-o\t\n";
+
+fn respelling_pack() -> Result<Phonemizer, LoadError> {
+    let words = format!("{WORDS}{RESPELLED}");
+    load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)
+}
+
+#[test]
+fn a_respelled_hyphenated_word_reads_as_in_ordinary_text() -> Outcome {
+    let engine = respelling_pack()?;
+    assert_eq!(say(&engine, "kar-a"), "kaa.");
+    assert_eq!(say(&engine, "kosa"), "kaa.");
+    assert_eq!(say(&engine, "kosak"), "kaa tao.");
+    Ok(())
+}
+
+#[test]
+fn a_suffix_joins_the_last_hyphen_piece_of_a_respelled_stem() -> Outcome {
+    let engine = respelling_pack()?;
+    assert_eq!(say(&engine, "kar-taks"), "katas.");
+    assert_eq!(say(&engine, "kotars"), "katas.");
+    Ok(())
+}
+
+#[test]
+fn a_suffix_follows_a_respelled_stem_that_ends_in_a_lone_hyphen() -> Outcome {
+    let words = format!("{WORDS}kosat\tkar -\t\n");
+    let pack =
+        format!("{}{CAMEL}", manifest(SOUNDS)).replace("camel_split = true", "camel_split = false");
+    assert_eq!(say(&load_with(&pack, &words)?, "kosats"), "ka s.");
+    Ok(())
+}
+
+#[test]
+fn a_suffix_skips_a_lone_hyphen_of_a_respelled_stem_when_camel_case_splits() -> Outcome {
+    let words = format!("{WORDS}kosat\tkar -\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    assert_eq!(say(&engine, "kosats"), "kas.");
+    Ok(())
+}
+
+#[test]
+fn a_camel_case_word_in_a_respelling_takes_the_ending_of_its_listed_stem() -> Outcome {
+    let words = format!("{WORDS}katak\t/karo/\t\nkosat\tkaTaks\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    assert_eq!(say(&engine, "kaTaks"), "karos.");
+    assert_eq!(say(&engine, "kosat"), "karos.");
+    Ok(())
+}
+
+#[test]
+fn a_camel_case_word_in_a_respelling_takes_its_listed_stem_over_its_own_respelling() -> Outcome {
+    let words = format!("{WORDS}katak\t/karo/\t\nkaTaks\tkok\t\nkosat\tkaTaks\t\n");
+    let engine = load_with(&format!("{}{CAMEL}", manifest(SOUNDS)), &words)?;
+    assert_eq!(say(&engine, "kaTaks"), say(&engine, "kok"));
+    assert_eq!(say(&engine, "kok"), "kat.");
+    assert_eq!(say(&engine, "kosat"), "karos.");
+    Ok(())
+}
+
+#[test]
+fn a_suffix_form_follows_the_last_sound_before_a_silent_hyphen_piece() -> Outcome {
+    let silent = "rule = [\n  { match = \"h\", sounds = \"\", examples = [[\"h\", \"\"]] },";
+    let forms = "forms = [{ after = [\"k\", \"r\"], sounds = \"s\" }, { sounds = \"t\" }]";
+    let pack = format!("{}{CAMEL}", manifest(SOUNDS));
+    let pack = pack.replacen("rule = [", silent, 1);
+    let pack = pack.replacen("forms = [{ sounds = \"s\" }]", forms, 1);
+    let engine = load_with(&pack, &format!("{WORDS}kosat\tkak-h\t\n"))?;
+    assert_eq!(say(&engine, "kosats"), "kaks.");
+    Ok(())
+}
+
+#[test]
+fn a_caller_respelling_rewrites_each_hyphen_piece() -> Outcome {
+    let engine = respelling_pack()?;
+    let note = Note::Respell("kar-a".to_string());
+    let out = engine.phonemize(&Input::text("kat").with_note(Span::new(0, 3), note)?);
+    let noted: String = out.sentences.iter().map(Sentence::text).collect();
+    assert_eq!(noted, "kaa.");
+    let caller = engine.parse_lexicon("written\tsay\tnote\nkat\tkar-a\t\n");
+    let engine = engine.with_lexicon(caller.map_err(|e| format!("{e:?}"))?)?;
+    assert_eq!(say(&engine, "kat"), "kaa.");
+    Ok(())
+}
+
+#[test]
+fn a_rule_example_rewrites_each_hyphen_piece_of_a_respelled_word() -> Outcome {
+    let run = respelling_pack()?.run_pass(1, "kosa");
+    assert_eq!((run.output.as_str(), run.fired), ("kaa", vec![0]));
+    let run = respelling_pack()?.run_pass(1, "kosak");
+    assert_eq!((run.output.as_str(), run.fired), ("kaa tao", vec![0, 0]));
     Ok(())
 }
 

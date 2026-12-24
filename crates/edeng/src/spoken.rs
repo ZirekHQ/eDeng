@@ -60,7 +60,7 @@ fn reading(
 ) -> Vec<Piece> {
     let data = &format.numbers;
     match &token.kind {
-        TokenKind::Value(value) => number(last, value, next, data),
+        TokenKind::Value(value) => number(last, value, next, format),
         TokenKind::Ordinal { value, .. } => speak(value, data),
         TokenKind::Minus => vec![Piece::Word(data.words.minus.clone())],
         _ if !speaks(data) => Vec::new(),
@@ -129,10 +129,25 @@ fn number(
     last: Option<&Token<'_>>,
     value: &Value,
     next: Option<&Token<'_>>,
-    data: &NumberData,
+    format: &TokenFormat,
 ) -> Vec<Piece> {
+    let data = &format.numbers;
     let and = mixed_and(last, value, data);
-    and.into_iter().chain(amount(value, next, data)).collect()
+    let said = amount(value, next, data).into_iter();
+    let written = usize::from(the_is_written(last, value, format));
+    and.into_iter().chain(said.skip(written)).collect()
+}
+
+/// Whether the text already has the "the" that a British date starts with, as
+/// in `the 5 May`.
+fn the_is_written(last: Option<&Token<'_>>, value: &Value, format: &TokenFormat) -> bool {
+    let english = format.numbers.english.as_ref();
+    let british = english.and_then(|english| english.british.as_ref());
+    let (Some(british), Some(last), Value::Date { .. }) = (british, last, value) else {
+        return false;
+    };
+    let the = |word: &str| format.spoken(word).to_lowercase() == british.the.to_lowercase();
+    matches!(last.kind, TokenKind::Word(word) if the(word))
 }
 
 /// The "and" between a whole number and its fraction, as in `1 1/2`.

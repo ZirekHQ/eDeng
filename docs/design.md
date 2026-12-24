@@ -84,8 +84,8 @@ One repository, one package per part.
 
 1. Split text into tokens. Apply the caller's text notes.
 2. Normalize text: numbers, dates, clock times, money, units and symbols become words or sound fragments.
-3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not. Then look up the whole token in the pack's list, unless the caller's list names one of its parts.
-4. Split camel case into words and hyphenated words into parts.
+3. Look up the whole token in the caller's word list. Then test for an acronym. Date, time, ordinal, fraction and minus words from step 2 skip this step and the acronym letter count. Unit, currency and title words do not.
+4. Split a hyphenated word into pieces. Look up each whole piece in the caller's list, then in the pack's list, unless the caller's list names one of its camel-case parts. Split the camel case of a piece that no list has.
 5. Fold letters in each part: lowercase, NFC, per-language folding. Accents are stripped only outside the alphabet.
 6. Look up each part in the caller's list, then in the pack's list.
 7. Choose readings for homographs over the whole clause.
@@ -93,16 +93,26 @@ One repository, one package per part.
 9. Run the language's passes.
 10. Build sentences, clauses and words.
 
-Steps 3 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. Two parts are new: the caller's list also applies to parts, and the pack's list applies to the whole token. Without the second, a listed word written with inner capitals, such as `YouTube`, is split and misses its entry (#74). A caller entry for a part still wins. The engine owns the steps. The language pack owns their content.
+Steps 3, 4 and 6 match today's `dengjen` order for the caller's list before the acronym test and the pack's list per part. Two parts are new: the caller's list also applies to parts, and the pack's list applies to a whole hyphen piece. Without the second, a listed word written with inner capitals, such as `YouTube`, is split and misses its entry (#74). A caller entry for a part still wins. The engine owns the steps. The language pack owns their content.
+
+A word is split at hyphens first, and at camel case only in a piece that no list has, so `YouTube-like` says the entry of `YouTube` (#176). A caller entry for a camel-case part sets aside the pack entry of its own hyphen piece only. Alternative, split camel case first: rejected, because it cuts `YouTube-like` into `You` and `Tube-like` and misses the entry.
+
+A respelling is split in the same order, so a `say` of `YouTube-like` reads as the text does (#178). It uses pack entries in phonemes only. A camel-case word whose own entry is a respelling reads as its listed stem with the ending, if it has one, and is split into its parts otherwise. Alternative, follow the word's own respelling: rejected, because entries could then lead to each other without end.
 
 ### Passes
 
 A pack lists its passes in order. There are three types: `letters`, `stress`, `sounds`. `sounds` may appear more than once.
 
-- A `sounds` pass runs on each part of one reading, after stress, with `^` and `$` at the part ends (#165). Its symbols are inventory symbols, and its own `[sound_classes]` name sets of them, apart from the letter `[classes]`, because one name would otherwise mean letters in one pass and sounds in the next. Contexts that reach into the next word, such as linking `r`, need the whole clause. They are left for a later change, because clause-wide matching changes the reading of every word list and adds a second walk over the clause.
+- A `sounds` pass without `scope` runs on each part of one reading, after stress, with `^` and `$` at the part ends (#165). Its symbols are inventory symbols, and its own `[sound_classes]` name sets of them, apart from the letter `[classes]`, because one name would otherwise mean letters in one pass and sounds in the next. Contexts that reach into the next word need `scope = "clause"`.
+- A `sounds` pass with `scope = "clause"` reads the words of a clause as one row of sounds, with a boundary between two parts that `#` reads (#166). The scope belongs to the pass, not to a rule, because every rule of a pass reads the same input. Word passes come first, so a pack without a clause pass reads as before.
+  - No rule matches a boundary, so each word gets its own sounds back and its span stays true.
+  - Caller phonemes and fixed symbols are context but never rewritten, the same promise that word passes make.
+  - Unread input and a phrase break end the context. The engine cannot know what sound stands in the gap, and a speaker who pauses does not link. A joiner between spaces ends it too, because it stands for a dash (#177).
+  - Alternative, let `$` hold at each word end and add a mark that looks past it: rejected, because `$` would then mean two things in one context.
+  - Alternative, a `linking` key for the final `r` alone: rejected, because it fits one language.
 - A `sounds` rule writes no stress mark. The k-th vowel it writes takes the stress of the k-th vowel it matched. The rejected alternative lets a rule write marks, which would let a sounds pass undo the stress pass and give two places that decide stress.
 - Phonemes that the caller wrote are exact: a caller lexicon entry or a phoneme note skips the `sounds` passes. A caller respelling, or a caller stem with a suffix, is read by the rules and goes through them, because its sounds come from the pack. The pack word list goes through them too, so that its entries can keep the plain form that the source dictionary gives. The sounds of `[numbers.sounds]` go through them for the same reason: the pack wrote them. Fixed symbols skip them, as they skip every pass, so a symbol keeps the exact sounds that its table gives. The rejected alternative rewrites them too, which makes a fixed symbol the one pack table that a pass can change. The rejected alternative rewrites caller phonemes too, which takes away the one way to give a word exact sounds.
-- A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass. It reads the word as the chain does: the whole word list entry first, else each hyphen piece rewritten on its own and then joined, and it keeps the parts of a reading apart. The rejected alternative joins the parts, which lets a rule match across a part end that the chain never crosses.
+- A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass. It reads the word as the chain does: each hyphen piece from its whole word list entry first, else by its camel-case parts, and it keeps the parts of a reading apart. Each hyphen piece, also one of a respelling, is rewritten on its own and then joined, so a respelling reads as the same text does (#171). The rejected alternative joins the parts, which lets a rule match across a part end that the chain never crosses.
 - The `sounds` passes together may make a reading at most 16 times longer, the same bound as the 16 sounds of one rule. The loader multiplies, over the passes, the largest ratio of written to matched sounds. Without the bound, four passes that each write 16 sounds for one turn one sound into 65,536, and a short word can exhaust memory.
 - In a `letters` pass, the longest `match` among rules whose context holds wins. Equal length: the first rule in the file wins.
 - Each pass runs once, in one direction. It never re-reads its own output.
@@ -141,7 +151,8 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - Types are designed against all four languages before Kurmanji code starts. The design includes fixture tables for each language.
 - A currency sign between two amounts that touch it, as in `5€50`, reads as the whole amount, the currency word, the two-digit amount and the currency's `minor` word, but only when the pack gives the currency a `minor` word. Any other digit count keeps the rule that the sign belongs to the second number (`5€6` reads five, then six euro). Rejected: any digit count, because `5€6` would then change meaning (#55) and `5€500` has no hundredths; a built-in minor word, because the engine would then guess the language's names instead of reading them from the pack. The count of two digits is fixed in the engine. A currency with another count needs a new key when a pack needs it.
 - English reads each value as words, which the letter rules or the word list then read. A pack turns it on with `[numbers.english]`: the words are data, the grammar (pairs for a year, "and" between dollars and cents, month before day) is in `edeng-normalize`. Alternative, a grammar written in the pack: not taken, because no second language shares it yet. Alternative, `[numbers.words]` with extra keys: not taken, because its grammar is Kurmanji's, so most keys would be unused by one of the two (#45).
-- A written English number is ambiguous, so the engine guesses. A date written with slashes is month first. A bare four-digit number from 1000 to 2099 is a year, unless a unit, currency, percent or minus sign belongs to it, or `-`, `–`, `/`, `:` or `.` joins it to another number. The lower bound keeps `1066` a year, as the fixtures read it. A slash is a fraction only over 2 to 10, 16, 32 or 100, so `9/11` is two numbers. Three digits, `-` and four digits are a telephone number, not a range. A caller corrects a wrong guess with a note (#45).
+- British English shares `[numbers.english]` and its grammar with American English. The table `british`, with the words "the" and "of", turns on what differs: a slashed date is day first, a date reads as "the third of April", "and" comes before the last two digits of a number, and a sum ends in its bare hundredths from ten on, as in "three pounds fifty". `£3.05` keeps "and five pence", because a bare "five" does not say that it counts pence. The rules hold for every currency. Alternative, a key for each difference: not taken, because no pack needs only some of them. Alternative, a second section `[numbers.british]`: not taken, because all other words and rules are the same (#154).
+- A written English number is ambiguous, so the engine guesses. A date written with slashes is month first, or day first in a pack with `british`. A bare four-digit number from 1000 to 2099 is a year, unless a unit, currency, percent or minus sign belongs to it, or `-`, `–`, `/`, `:` or `.` joins it to another number. The lower bound keeps `1066` a year, as the fixtures read it. A slash is a fraction only over 2 to 10, 16, 32 or 100, so `9/11` is two numbers. Three digits, `-` and four digits are a telephone number, not a range. A caller corrects a wrong guess with a note (#45).
 - A title whose spoken form has several words needs its full stop. Without it the word list of `edeng-eng-words` may already hold the written word, as it holds `etc` (#45).
 - A reading that depends on the tokens around a number is applied after lexing, in one pass: a day after a month name, a sum with a magnitude such as `$5 million`, the unit of a mixed number and `pm` after a range. The alternative was a value type for each, which `edeng-normalize` would have to speak for every language (#45).
 - Roman numerals, URLs, code identifiers and mixed scripts are token classes. Their rules are not designed yet.
@@ -182,6 +193,7 @@ impl Phonemizer {
     pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>>;
     pub fn with_lexicon(self, lexicon: Lexicon) -> Result<Self, ForeignSymbol>;
     pub fn inventory(&self) -> Inventory<'_>;
+    pub fn notation(&self, name: &str) -> Option<Notation<'_>>;
     pub fn phonemize(&self, input: &Input) -> Phonemization;
 }
 ```
@@ -195,6 +207,10 @@ This is a sketch. All public data types are `#[non_exhaustive]`. A `Pack` holds 
 - **`skipped`:** byte ranges of characters the engine could not read. Punctuation that the engine drops on purpose is not listed.
 - **Streaming:** the caller can take one sentence at a time.
 - **Text form:** one string per sentence, as `dengjen` consumes today.
+- **Notations:** a pack may name other symbols to show its sounds in, one form for each symbol of the inventory (#169). `Phonemizer::notation(name)` finds a notation, and `Notation::text` writes a sentence with it. The output tree always holds inventory symbols, so a voice receives a notation only when the caller passes it the text of `Notation::text`.
+  - Alternative, a setting on `Phonemizer` or `Input` that changes the output tree: not taken, because a voice would then receive symbols it was not trained on.
+  - Alternative, a second pack: not taken, because its rules and word list would repeat the first pack's.
+  - Alternative, list only the symbols that differ: not taken, because a symbol added to the inventory later would show in the wrong notation without an error.
 - **IPA segmentation:** longest symbol first. The loader rejects stress before a consonant. Golden tests compare text.
 - **Threads:** `Phonemizer` is `Send + Sync`. A test checks this.
 
@@ -263,15 +279,28 @@ A pack lists `[[suffix]]` sections and named `[[repairs.<name>]]` lists. The fir
 
 ### British English sound set
 
-The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SSB) English. Version 1 has the 24 consonants of the American set and 21 vowels in traditional symbols: `iː ɪ ɛ æ ɑː ɒ ɔː ʊ uː ʌ ɜː ə i eɪ aɪ ɔɪ əʊ aʊ ɪə eə ʊə` (#167). Voices always receive these symbols: the engine maps them to no other set, and the pack may write only symbols of its own set.
+The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SSB) English. Version 1 has the 24 consonants of the American set and 21 vowels in traditional symbols: `iː ɪ ɛ æ ɑː ɒ ɔː ʊ uː ʌ ɜː ə i eɪ aɪ ɔɪ əʊ aʊ ɪə eə ʊə` (#167). Voices always receive these symbols: its rules and word list may write only symbols of its own set, and a notation changes only the text shown to readers.
 
 - happY `i` stays apart from FLEECE `iː`, and CURE `ʊə` from FORCE `ɔː`. A voice trained on this set can then learn each one, and a list that merges them can still be written with the set.
 - Alternative, the newer symbols of the 2020s dictionaries, such as `e` for DRESS and `ɛː` for SQUARE: not taken, because #167 asks for the traditional symbols.
+- The hyphen is a joiner of the pack, so a compound such as `far-away` is one word and its `r` links as in `far away` (#175). Each hyphen piece keeps its own entry and primary stress.
+  - Alternative, a hyphen that the engine reads as a word boundary: not taken, because joiners already give the linking and the Kurmanji pack reads compounds the same way.
+- A joiner between spaces separates the words around it, in every pack, because writers use a spaced hyphen as a dash (#177). So `far - away` drops its `r`, and a `prev` or `next` condition does not see past the hyphen. A run such as `--` counts too. A joiner that is also a bracket, such as `'`, does not, because it is then a quotation mark. A hyphen that touches a word, as in `pre- and`, separates nothing.
+  - Alternative, a comma break as for the marks in `dashes`: not taken, because it would add a pause and change the Kurmanji output of `a - b`, which the parity tables fix.
+- The notation `modern` shows the vowels in the symbols of Geoff Lindsey's article "The British English vowel system" (2012) (#169). The article gives no symbol for happY and no fixed one for STRUT, so `i` and `ʌ` stay. It writes GOOSE `ɵw` or `ʉw`, and the notation uses `ʉw`. CURE is `ɵː`, apart from FORCE `oː`, although many speakers merge them. Consonants stay as they are.
 - Alternative, the American vowels with British rules: not taken, because they have no `ɒ` and no centring diphthongs.
-- The letters pass writes every `r` as `ɹ`. A `sounds` pass then drops each `ɹ` before a consonant or at the end of a word. One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
-- Limit: `th` is always `θ`, so `the` and `this` are read wrong. Letters cannot tell them apart; the word list of #162 can.
-- Limit: linking and intrusive `r` between words need clause-wide sound contexts, which `sounds` passes lack (see Passes).
-- Limit: the pack has no word list, suffixes or number words, and it reads the BATH set with `æ`. Those come from #162 and the reviewer lists of #90.
+- The letters pass writes every `r` as `ɹ`. A `sounds` pass over the clause then drops each `ɹ` that no vowel follows, in the word or at the start of the next one. So `far away` keeps its `ɹ` and `far gone` does not (#166). One rule over sounds then covers every spelling of `r`, as in `car`, `care` and `carry`, and every reading from a word list too. Letter rules would need a context for each spelling.
+- Limit: in the letter rules `th` is always `θ`, so they alone read `the` and `this` wrong. Letters cannot tell them apart. The word list does, so only unlisted words are affected.
+- The same pass writes an intrusive `r` between two words, as in `law and order`: after a final `ə`, `ɑː` or `ɔː` when the next word of the phrase starts with a vowel (#152). Most SSB speakers say it there, by the same habit as the linking `r`.
+  - Alternative, no intrusive `r`: not taken, although some speakers avoid it and the spelling has none, because a gap between the two vowels sounds careful rather than natural.
+  - Alternative, only after `ə`: not taken, because it splits one habit in two.
+  - The other non-high vowels have no rule. No word of the pack ends in `ɪə`, `eə`, `ʊə` or `ɜː` without a written `r`, except the name `Apia`, and the few that end in `ɛ`, `æ`, `ʌ` or `ɒ` are mostly names and interjections.
+  - `the` and `a` never take it. A final `ðə` takes no `r` in any word, so that `state-of-the art` has none either. The cost is a few names, such as `Editha`, that take no `r`.
+- Limit: no intrusive `r` inside a word, as in `drawing`, or at a hyphen, as in `law-abiding`. The pass sees no boundary there.
+- `the` reads `ði` before a vowel sound in the same phrase, as in `the apple` and `the hour`, and `ðə` elsewhere (#179). A rule of the same pass changes `ðə` only when it is a whole word, so `Editha` keeps its `ə`.
+  - Alternative, a second row for `the` in the word list with a condition: not taken, because a condition names one written word or a word type, not the first sound of the next word.
+  - Limit: `the` keeps `ə` when a hyphen joins it to another word, as in `state-of-the art`. The pass sees no word boundary at that hyphen.
+- Limit: the pack has no suffixes. It keeps the American reading of a word that no rule can derive: the BATH set (`æ`) and single words such as `clerk`, `tomato`, `schedule` and `z`. Their British readings come from the reviewer lists of #90.
 
 ### Modern Standard Arabic sound set
 
@@ -379,6 +408,30 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 - Alternative, a statistical aligner trained on the list: not taken, because it links every row, also one whose sounds do not match its letters, and nobody can correct one link by hand.
 - Alternative, the letter rules of `edeng-eng` run backwards: not taken, because they choose one sound for each spelling in its context, and the list holds many words that they read wrong.
 
+### British word list
+
+`cargo xtask eng-gb-words` converts the American lists once into `pack/words.tsv` of `edeng-eng-gb`, and the build script compiles that file (#162). The rules are a data table over the links of the aligner. Each rule names a sound, its context and its letters, and carries example words that run as tests. A test compares the committed list with a new conversion, so the two lists cannot drift apart.
+- The rows keep every `ɹ`, and the `sounds` pass drops the silent ones at read time. The linking `r` in `far away` (#166) needs that sound.
+- `hurry` and `furry` have the same American vowel. A rule asks whether the word without its ending is listed and ends in that vowel, as `occur` in `occurring`. `fur` is listed, but so are `cur` and `slur`, and `curry` and `slurry` keep the vowel of `hurry`. So the rule covers verb endings, and names the few adjectives such as `furry`.
+- A row that is not aligned converts by the rules that need no letters.
+- Alternative, convert in the build script: not taken, because a reviewer could not see or correct a row, and each build would run the aligner.
+- Alternative, convert at read time with `sounds` passes: not taken, because a pass sees no letters, and `hot` and `father` need them.
+- Alternative, a second crate for the list, as `edeng-eng-words`: not taken, because the letter rules alone read too many words wrong to be used without it.
+- CMUdict writes the unstressed vowel of an ending as `ɪ` in one word and `ə` in the next, such as `visited` and `needed`. The rules write one vowel for each ending: `ə` in `-ity`, and `ɪ` in `-itary`, `-itor`, `-age`, `-ege`, `-edge`, `-ed`, `-es`, `-est`, `-it`, `-id` and `-ice` (#173). A further ending keeps the vowel, as in `officer` and `limitless`. A few words, such as `hundred` and `interest`, keep `ə`. The letters keep `roses` with `ɪ` apart from `Lisa's` with `ə`.
+  - Alternative, `ɪ` in `-ity` too: not taken, because younger speakers say `ə` there, and most rows already have it.
+- CMUdict writes some final `-a` and `-ah` with `ʌ`, such as `papa`, and some with `ɑ`, such as `Ottawa` and `Africa`. The rules write `ɑː` when that vowel has the main stress, as in `schwa`, and `ə` otherwise, as in `papa`, `Ottawa` and `Africa` (#180, #182). Possessives and plurals follow the singular. A named list of words where British speakers keep a full vowel gets `ɑː` in every case, such as `hoopla`, `Omaha` and `Utah`. So all of them take the intrusive `r`. The list follows the answers of one speaker born and raised in London (#183), who says `ə` in `grandma`, `Panama` and `brouhaha`; `kumbaya` was not asked.
+  - `Hezbullah` has a row with a note, because CMUdict puts the main stress on its last vowel, and `ə` cannot carry it. The row takes the stress of `Hezbullah's`.
+  - Alternative, `ɑː` in every such word: not taken, because `Ottawa` would differ from `Ottawa's` and `Okinawa`, which have `ə`.
+  - Alternative, `ɑː` wherever CMUdict marks a secondary stress: not taken, because it marks `chihuahua` and `feta`, where speakers say `ə`.
+  - Limit: a rare name that is not on the named list gets `ə`, also where its own speakers keep a full vowel.
+- CMUdict lacks most British spellings, such as `analyse` and `manoeuvre`. The same command adds them (#153). A second data table pairs American letters with British ones, and may limit what stands before and after them. The British spelling copies the rows of the American word, so an accent rule changes both. It also replaces a CMUdict row for the British spelling, because some of those are wrong: `mitre` had the vowel of `mitt`.
+  - A pair with open stems, such as `iz` and `is`, names the words that keep their letters, such as `prize`. `analyzes` is one, because `analyses` is also a noun with its own reading.
+  - A British spelling with a sense of its own has a row with a note, which the command keeps: `micrometre` is only the unit, while `micrometer` is read as the device.
+  - Alternative, a public list of spelling pairs: not taken, because the pairs must be CC0 or our own.
+  - Alternative, respelling at read time: not taken, because a row in the list can be seen and corrected, and the engine needs no new feature.
+  - Limit: a word with another sound in British English, such as `aluminium` or `aeroplane`, is not a spelling and has no pair.
+- Limit: the rules leave the other unstressed vowels as CMUdict has them, such as those of `market`, `cabin` and `possible`, where British speakers differ or the letters do not decide. Names get the rules of common words.
+
 ## 12. Licence and distribution
 
 - eDeng is MPL-2.0, except `edeng-kmr`, which is GPL-3.0-or-later. A program that includes `edeng-kmr` is distributed under GPL-3.0-or-later.
@@ -403,10 +456,11 @@ Licences were read from each source on 2026-12-16; #38 lists every source checke
 | Use | Source | Stated licence | Goes into |
 |---|---|---|---|
 | Word sounds, American English | [CMUdict](https://github.com/cmusphinx/cmudict) | BSD-2-Clause | The permissive pack |
+| Word sounds, British English | CMUdict, converted by our own rules | BSD-2-Clause | `edeng-eng-gb` |
 | Tagger training and test data | [Wikipedia homograph data](https://github.com/google-research-datasets/WikipediaHomographData) | Apache-2.0; its sentences come from Wikipedia | `edeng-eng-tagger` |
 
 - The permissive pack has no tagger. Apps that use it, such as App Store builds, read homographs with rules and hints.
-- British English has no chosen source for word sounds. The letter rules of `edeng-eng-gb` were written for eDeng and are under CC0 1.0, as #90 sets for new rules.
+- British English word sounds are derived from CMUdict, so the list stays under BSD-2-Clause. The conversion rules, the spelling pairs and the letter rules of `edeng-eng-gb` were written for eDeng and are under CC0 1.0, as #90 sets for new rules.
 - Alternative, our own CC0 sentences: not taken, because thousands of labelled sentences need volunteers and the tagger would wait for them.
 - Alternative, tagger data later: not taken, because tagger design (#48) needs it.
 
@@ -470,7 +524,6 @@ The English voice is trained after 0.1.
 
 ## 16. Open items
 
-- A source for British English word sounds.
 - Language pack format, versioning and hosting.
 - Whether `edeng-ssml` ships in 0.1.
 - Who retrains English, Spanish and Arabic voices.

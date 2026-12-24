@@ -8,7 +8,7 @@ eDeng replaces eSpeak NG's text-to-phoneme job. Its engine and packs hold nothin
 
 == Status
 
-Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals.
+Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals. The American and British English packs read numbers, dates, times, money and units.
 
 == Crates
 
@@ -38,7 +38,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 |A model that picks the reading of an English homograph, such as `read`, from the words around it. It is not on crates.io.
 
 |`edeng-eng-gb`
-|The Standard Southern British English pack. Its letter rules write the British sound set and drop an `r` that no vowel follows. It reads many words wrong. It is not on crates.io.
+|The Standard Southern British English pack, with a word list that rules made from the American one, British spellings included. It drops an `r` that no vowel follows, and adds the intrusive `r` of `law and order`. The notation `modern` shows its sounds in newer symbols. It reads numbers, dates and money the British way. It has no suffixes yet. It is not on crates.io.
 
 |`edeng-arb`
 |The Modern Standard Arabic pack. It reads text written with all its vowel marks, and marks stress by syllable weight. It is not on crates.io.

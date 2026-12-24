@@ -52,7 +52,7 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
 - `crates/edeng-eng-tagger`: the American English homograph tagger.
-- `crates/edeng-eng-gb`: the Standard Southern British English pack: its sound set, letter rules and a sounds pass that drops an `r` that no vowel follows.
+- `crates/edeng-eng-gb`: the Standard Southern British English pack: its sound set, word list, letter rules and a sounds pass that drops an `r` that no vowel follows, in the word or at the start of the next one, and adds the intrusive `r` of `law and order`.
 - `crates/edeng-arb`: the Modern Standard Arabic pack, for text written with its vowel marks. Its word lists come from the QCRI lexicon.
 - `crates/edeng-template`: the placeholder pack that `cargo xtask new-pack <code>` copies. See [Add a language pack](../docs/modules/ROOT/pages/new-language.adoc).
 - `xtask`: repository tasks.
@@ -85,6 +85,51 @@ links of one word:
 word. To add one, put it in `[spellings]`, or in `[rare]` when only a few words have it. A test
 fails when the example word does not use it, and another when more than 1% of the rows are not
 aligned. Do not add a spelling for a row whose sounds are wrong: correct the row instead.
+
+## British word list
+
+`cargo xtask eng-gb-words` writes `crates/edeng-eng-gb/pack/words.tsv` from the American lists. Run it
+after each change to those lists, the rules or the spellings; a test fails when the committed list differs.
+Do not edit `words.tsv` while the command runs. If the file changed, the command fails and leaves it as it is,
+but it checks just before it replaces the file, so a save after the check is lost. `cargo xtask eng-words` does the same.
+
+The engine takes the first row whose condition holds. The command puts the noted rows of a word with a condition
+first, in the order that you give them, and the row without a condition last.
+
+`xtask/src/eng_british/rules.toml` holds the rules. The first rule that fits a sound converts it, and
+a sound that no rule fits stays. Every condition reads the American sounds. Each rule has example
+words, and a test fails when the rule does not convert its examples. An example row keeps each `ɹ`,
+because the pack drops the silent ones when it reads. A rule may name:
+
+- `sound`: the sounds it converts.
+- `letters`: the letters that wrote the sound. `after_letters`: those that wrote the sound before it.
+- `after`: the sound before it. `before`: the sounds after it, one list for each; `$` is the word end.
+- `stress`: the stress marks that the sound may carry; `""` is none.
+- `begins`: how the word begins. `rest`: how it goes on after `letters`. In both, `$` is the word end.
+- `stem`: true when the word up to `letters`, or without a doubled last letter, is a listed word that
+  ends in the sound.
+- `say`: the British sounds, which take the stress mark, unless the list `reduced` at the top of the
+  file names them. `onset` comes before the mark.
+
+In `after` and `before`, `@<class>` stands for the sounds of that name under `[classes]`. `sound` takes
+no class.
+
+`xtask/src/eng_british/spellings.toml` holds the British spellings, such as `our` for `or` in
+`colour`. The British spelling gets the reading of the American word, also when the American lists
+have a row for the British one. Entries of one family apply together with those of another, so
+`colorize` gives `colourize`, `colorise` and `colourise`. An entry may name:
+
+- `letters`: each American run of letters and the British one.
+- `stems`: all that may stand before the letters, as whole texts; without it, anything.
+- `rest`: all that may follow the letters, as whole texts without a final `'s`; without it, anything.
+- `except`: how the American words begin that keep their spelling; `$` is the word end.
+
+Each example is a British spelling and its American word. To add a word, put its stem or its letters
+in the entry that fits. A test fails when an entry fits no listed word. Write the pairs yourself: do
+not copy a spelling list.
+
+To correct one word, edit its `say` and add a note in the third column. The command keeps every row
+with a note, also for a word that the American lists lack. Correct a wrong American sound in the American list instead.
 
 ## English homograph tagger
 
@@ -237,7 +282,16 @@ A pack may hold any number of `sounds` passes, after its stress pass. Each one r
     sounds = ""
     examples = [["kart", "kat"]]
 
-The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. The page "Language data" gives the full rules.
+The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. The passes rewrite every reading of the pack, but not phonemes that the caller wrote for a whole word. Add `scope = "clause"` to a pass to let its contexts see the next word: `#` reads the boundary between two words, and `^` and `$` hold at the ends of the clause, and at a phrase break, unread input or a hyphen between spaces. The page "Language data" gives the full rules.
+
+## Notations
+
+`[notation.<name>]` shows the sounds of a pack in other symbols, for readers. It has one entry for every symbol of `[inventory]`:
+
+    [notation.modern]
+    "əʊ" = "əw"
+
+Write everything else in the pack in inventory symbols. A change to a notation does not change `inventory_version`. The page "Language data" gives the full rules.
 
 ## Word lists
 
@@ -253,7 +307,7 @@ AB	Yekîtiya Ewropayê	a note is optional
 - `written` is one word of letters, at most 64 characters, listed once. With a capital it matches that spelling only. Otherwise it matches any case, by folded form.
 - Every letter of `written` must be one that folding keeps. A joiner of the pack that folding keeps, such as `'` or `’`, may stand between two letters. A hyphen may not. Joiners that fold to the same mark are the same spelling.
 - `say` has at most 128 characters. `/…/` is IPA from the inventory, and each space starts a new part. A `say` that starts with `/` must end with `/`. Anything else is a respelling. A respelling must not contain `/`. Folding must keep each of its letters and digits, and at least one letter.
-- A caller entry is looked up for the whole word, then for each hyphen and camel part. A pack entry is looked up for the whole word if it has no hyphen, then for each part. A caller entry wins: when the caller's list names a part, the pack entry for the whole word is not used.
+- A caller entry is looked up for the whole word, then for each hyphen piece, then for each camel part. A pack entry is looked up for each hyphen piece, then for each camel part, never for a whole word with a hyphen. A caller entry wins: when the caller's list names a camel part, the pack entry for its piece is not used.
 - A respelling uses pack entries that hold IPA. It uses no caller entry and no other respelling.
 
 A word may have several readings. Give the header a fourth column, `when`, and list the word once for each reading:
@@ -265,7 +319,7 @@ read	/ɹˈiːd/
 ```
 
 - `when` is empty, or terms joined by commas that must all hold: `prev=<word>`, `next=<word>`, `type=<name>`. A term appears once.
-- `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word.
+- `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word. A digit or sign that the pack does not read is unread input too, so in `has % read` the word before `read` is not `has`. A hyphen between spaces, as in `has - read`, separates two words in the same way.
 - The engine uses the first reading whose condition holds, in file order. A reading without a condition always holds, so it goes last, and a reading after it is an error. A condition is listed once for a word.
 - `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. A model added with `Phonemizer::with_model` supplies word types. `edeng-eng-tagger` is such a model for English. Without a model, a `type` reading is never used.
 - The pieces of a hyphenated or camel-case token use the neighbors and the type of the whole token.
@@ -298,7 +352,7 @@ A pack may hold one `[spelling]` section, with letter names in IPA:
 - A word longer than `max_unsplit` is cut into groups of `group` letters from the front, until at most `max_unsplit` letters remain. `group` is at least 1, and `max_unsplit` is at least `group`.
 - In each group, the last vowel gets primary stress and earlier vowels get secondary stress.
 - In `prefix'rest`, a prefix of two or more letters that can be spelled is spelled. The rest is read by the passes with default stress, without any word list.
-- A word is looked up in this order: caller word list, then acronym, then pack word list for the whole word. Otherwise, for each hyphen and camel part: caller word list, pack word list, spelling, spelled prefix, passes.
+- A word is looked up in this order: caller word list for the whole word, then acronym. Otherwise, for each hyphen piece: caller word list, then pack word list, unless the caller's list names a camel part of the piece. Otherwise, for each camel part: caller word list, pack word list, spelling, spelled prefix, passes.
 
 A pack with `[spelling]` may also hold one `[acronym]` section. `[acronym]` without `[spelling]` is a load error.
 

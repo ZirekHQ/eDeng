@@ -1,36 +1,54 @@
 use unicode_normalization::char::is_combining_mark;
 
-use crate::{Part, Span, Word};
+use crate::draft::{Draft, Sound};
+use crate::{Part, Phoneme, Span};
+
+/// The hyphen pieces of one part of a reading, not yet joined.
+pub(crate) type Pieces = Vec<Vec<Phoneme>>;
+
+/// Each of `parts` as a single piece.
+pub(crate) fn whole(parts: Vec<Part>) -> Vec<Pieces> {
+    parts.into_iter().map(|part| vec![part.phonemes]).collect()
+}
 
 /// A word read by `sounds`, which reads each hyphen piece.
 pub(crate) fn word(
     text: &str,
     span: Span,
     camel_split: bool,
-    sounds: impl Fn(&str) -> Vec<Part>,
-) -> Word {
+    sounds: impl Fn(&str) -> Vec<Vec<Sound>>,
+) -> Draft {
     of(span, read(text, camel_split, sounds))
 }
 
-pub(crate) fn of(span: Span, parts: Vec<Part>) -> Word {
-    Word {
+pub(crate) fn of(span: Span, parts: Vec<Vec<Sound>>) -> Draft {
+    Draft {
         span,
         parts,
         phrase_break: false,
         emphasis: false,
+        gap_after: false,
     }
 }
 
 /// One part per camel part, and more where a piece reads as several parts.
-pub(crate) fn read(text: &str, camel_split: bool, sounds: impl Fn(&str) -> Vec<Part>) -> Vec<Part> {
+pub(crate) fn read<S>(
+    text: &str,
+    camel_split: bool,
+    sounds: impl Fn(&str) -> Vec<Vec<S>>,
+) -> Vec<Vec<S>> {
     let parts = parts(text, camel_split).into_iter();
-    let glue = |last: &mut Part, first: Part| last.phonemes.extend(first.phonemes);
-    let empty = || Part {
-        phonemes: Vec::new(),
-    };
+    let glue = |last: &mut Vec<S>, first: Vec<S>| last.extend(first);
     parts
-        .flat_map(|pieces| join(empty(), pieces.into_iter().map(&sounds), glue))
+        .flat_map(|pieces| join(Vec::new(), pieces.into_iter().map(&sounds), glue))
         .collect()
+}
+
+/// The parts of `text` as `sounds` reads each hyphen piece, whose camel case
+/// is not split.
+pub(crate) fn by_hyphen<S>(text: &str, sounds: impl Fn(&str) -> Vec<Vec<S>>) -> Vec<Vec<S>> {
+    let pieces = hyphen_pieces(text).into_iter().map(sounds);
+    join(Vec::new(), pieces, Vec::extend)
 }
 
 /// Glues the first part of each piece to the last part before it, starting
@@ -70,7 +88,7 @@ pub(crate) fn split_parts(word: &str) -> Vec<Vec<&str>> {
     parts.filter(|pieces| !pieces.is_empty()).collect()
 }
 
-fn hyphen_pieces(part: &str) -> Vec<&str> {
+pub(crate) fn hyphen_pieces(part: &str) -> Vec<&str> {
     part.split('-').filter(|piece| !piece.is_empty()).collect()
 }
 

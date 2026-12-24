@@ -1,10 +1,47 @@
 The `edeng-eng-gb` crate is licensed under the Mozilla Public License 2.0 (MPL-2.0, see LICENSE),
 except `pack/language.toml`, which is dedicated to the public domain under CC0 1.0
-(https://creativecommons.org/publicdomain/zero/1.0/).
+(https://creativecommons.org/publicdomain/zero/1.0/), and `pack/words.tsv`, which is under the
+BSD-2-Clause licence below.
 
 The sound set is the Standard Southern British set in traditional symbols that issue #167 lists.
+The vowel symbols of the `modern` notation are those of Geoff Lindsey, "The British English vowel
+system" (2012), https://www.englishspeechservices.com/blog/british-vowels/.
 The letter rules in `pack/language.toml` were written for eDeng from common English spelling
-patterns. The golden words were written for eDeng. No text or data is copied from a dictionary,
-CMUdict, Britfone, Wiktionary or Wikipedia.
+patterns. The golden words were written for eDeng. For the letter rules and the golden words, no text
+or data is copied from a dictionary, Britfone, Wiktionary or Wikipedia.
+
+The word list `pack/words.tsv` is CMUdict (https://github.com/cmusphinx/cmudict), with the
+corrections of `crates/edeng-eng-words/`, converted to British sounds by rules written for eDeng.
+Its British spellings, such as `colour`, come from spelling pairs that were written for eDeng and are
+dedicated to the public domain under CC0 1.0 (`xtask/src/eng_british/spellings.toml`). Each one has the
+reading of its American word, except in the rows with a note, which were written for eDeng.
+CMUdict is under the BSD-2-Clause licence:
+
+    Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+       The contents of this file are deemed to be source code.
+
+    2. Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in
+       the documentation and/or other materials provided with the
+       distribution.
+
+    THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+    ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+    THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+    PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+    NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 No material comes from eSpeak NG, espeak-ng-rs or espeak-ng-oxide.

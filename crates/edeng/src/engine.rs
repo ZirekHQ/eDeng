@@ -3,11 +3,14 @@ use unicode_normalization::char::is_combining_mark;
 use crate::acronym::{clause_allows_acronyms, Acronym};
 use crate::boundary::{cut, Boundary};
 use crate::compiled::WordList;
+use crate::draft::{self, Draft, Sound};
 use crate::fold::{fold, Classes};
 use crate::letters::{apply_letters, joined, Applied, LettersPass};
 use crate::lexicon::{read_say, Lexicon, Say};
 use crate::load::format::{Manifest, PassKind};
 use crate::load::{self, LoadError, Pack};
+use crate::notation::{Notation, Notations};
+use crate::part::Pieces;
 use crate::sound_pass::{SoundClasses, SoundPass};
 use crate::spelling::{spell, spelled_prefix, Spelling};
 use crate::stress::{assign_stress, default_stress, StressPass, StressRule};
@@ -31,6 +34,7 @@ pub struct Phonemizer {
     inventory_version: u32,
     vowels: Vec<String>,
     consonants: Vec<String>,
+    notations: Notations,
     /// The word list of the pack.
     pub(crate) words: WordList,
     /// The word list of the caller.
@@ -119,26 +123,40 @@ impl Phonemizer {
     }
 
     /// The parts of a token that is an acronym, in a clause that allows them.
-    pub(crate) fn acronym(&self, token: &str) -> Option<Vec<Part>> {
+    pub(crate) fn acronym(&self, token: &str) -> Option<Vec<Vec<Sound>>> {
         self.acronym.as_ref().filter(|a| a.matches(token))?;
         self.lettered(token)
     }
 
     /// The letters of a word spelled by name, if the pack names them all.
-    pub(crate) fn lettered(&self, token: &str) -> Option<Vec<Part>> {
+    pub(crate) fn lettered(&self, token: &str) -> Option<Vec<Vec<Sound>>> {
         let letter = |c: &char| c.is_alphabetic() || is_combining_mark(*c);
         let letters: String = token.chars().filter(letter).collect();
         let word = fold(&letters, self.format.fold_table());
         let phonemes = spell(&word, self.spelling.as_ref()?, true)?;
-        Some(self.rewritten(vec![Part { phonemes }]))
+        Some(self.rewritten(vec![vec![phonemes]]))
     }
 
-    /// `parts` after every sounds pass, each part read alone.
-    pub(crate) fn rewritten(&self, parts: Vec<Part>) -> Vec<Part> {
-        let part = |part: Part| Part {
-            phonemes: self.sounds_run(part.phonemes, self.sound_passes.len()),
+    /// `parts` after every sounds pass that reads single words, each hyphen
+    /// piece read alone and then joined to the piece before it. A clause pass
+    /// may still rewrite them.
+    pub(crate) fn rewritten(&self, parts: Vec<Pieces>) -> Vec<Vec<Sound>> {
+        let mut passes = self.sound_passes.iter();
+        let clause = passes.position(|(_, pass)| pass.reads_clause());
+        let count = clause.unwrap_or(self.sound_passes.len());
+        let piece = |piece| self.sounds_run(piece, count);
+        let part = |pieces: Pieces| Part {
+            phonemes: pieces.into_iter().flat_map(piece).collect(),
         };
-        parts.into_iter().map(part).collect()
+        draft::open(parts.into_iter().map(part).collect())
+    }
+
+    /// Rewrites the words of one clause with each clause pass among the first
+    /// `count` sounds passes. Gives the rules that fired in the last of them.
+    pub(crate) fn rewrite_clause(&self, words: &mut [Draft], count: usize) -> Vec<usize> {
+        let passes = self.sound_passes.iter().take(count);
+        let passes = passes.map(|(_, pass)| pass);
+        draft::rewrite(words, passes.filter(|pass| pass.reads_clause()))
     }
 
     /// `phonemes` after the first `count` sounds passes.
@@ -163,7 +181,7 @@ impl Phonemizer {
             _ => return None,
         };
         let parts = self.say(&say, false);
-        let sounds = parts.iter().any(|part| !part.phonemes.is_empty());
+        let sounds = parts.iter().any(|part| !part.is_empty());
         sounds.then_some(say)
     }
 
@@ -245,6 +263,7 @@ impl Phonemizer {
             inventory_version: manifest.inventory_version,
             vowels: load::plain(&manifest.inventory.vowels),
             consonants: load::plain(&manifest.inventory.consonants),
+            notations: Notations::new(&manifest.notations),
             words: WordList::default(),
             caller: Lexicon::default(),
             model: None,
@@ -346,6 +365,12 @@ impl Phonemizer {
         let before = steps::total();
         self.phonemize(input);
         steps::total().wrapping_sub(before)
+    }
+
+    /// The notation that the pack names `name`, to show output in symbols other
+    /// than those of the inventory. `None` when the pack has no such notation.
+    pub fn notation(&self, name: &str) -> Option<Notation<'_>> {
+        self.notations.get(name)
     }
 
     /// The sounds this language can produce.

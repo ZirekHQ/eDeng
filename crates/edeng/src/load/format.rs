@@ -15,6 +15,9 @@ pub(crate) type List = Spanned<Vec<Spanned<String>>>;
 /// Names and their words.
 pub(crate) type Words = BTreeMap<String, Spanned<String>>;
 
+/// Notations by name.
+pub(crate) type Notations = BTreeMap<String, Spanned<Words>>;
+
 /// The version keys alone and of any type, so that a newer pack reports its
 /// version even when the rest does not parse.
 #[derive(Deserialize)]
@@ -47,6 +50,15 @@ pub(crate) struct Manifest {
     pub source: Spanned<String>,
     /// The sounds of the language.
     pub inventory: Symbols,
+    /// Other ways to show the sounds, by name. Each gives a written form for
+    /// every symbol of the inventory. A name is not empty. A form has 1 to 16
+    /// bytes of UTF-8, and no whitespace, stress mark or clause mark.
+    #[serde(default, rename = "notation")]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "BTreeMap<String, BTreeMap<String, String>>")
+    )]
+    pub notations: Notations,
     /// How letters are folded before the passes run.
     pub fold: Option<Fold>,
     /// Named sets of letters that rule contexts refer to as `@Name`.
@@ -97,10 +109,11 @@ pub(crate) struct Manifest {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Symbols {
     /// IPA symbols that can carry stress. A symbol has at most 16 bytes of
-    /// UTF-8.
+    /// UTF-8 and no `#`.
     #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
     pub vowels: Vec<Spanned<String>>,
-    /// All other IPA symbols. A symbol has at most 16 bytes of UTF-8.
+    /// All other IPA symbols. A symbol has at most 16 bytes of UTF-8 and no
+    /// `#`.
     #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
     pub consonants: Vec<Spanned<String>>,
 }
@@ -122,6 +135,8 @@ pub(crate) struct Fold {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Tokens {
+    /// Marks that join two letters into one word. Between spaces they separate
+    /// the words around them, except those that are also `brackets`.
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub joiners: Spanned<String>,
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
@@ -187,6 +202,9 @@ pub(crate) struct Pass {
     #[serde(default, rename = "rule")]
     #[cfg_attr(feature = "schema", schemars(with = "Vec<Rule>"))]
     pub rules: Vec<Spanned<Rule>>,
+    /// What a sounds pass reads at once. Without it, one word.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<PassScope>"))]
+    pub scope: Option<Spanned<PassScope>>,
     /// How a stress pass places stress.
     #[cfg_attr(feature = "schema", schemars(with = "Option<Strategy>"))]
     pub strategy: Option<Spanned<Strategy>>,
@@ -226,6 +244,16 @@ pub(crate) enum PassKind {
     Letters,
     Stress,
     Sounds,
+}
+
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum PassScope {
+    /// All words of the clause, with a boundary between two of them. A phrase
+    /// break, unread input or a joiner between spaces ends what a context sees,
+    /// as the clause end does.
+    Clause,
 }
 
 #[derive(Deserialize)]
@@ -392,7 +420,8 @@ pub(crate) enum Scope {
     Context,
 }
 
-/// A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. A
+/// A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. In a
+/// sounds pass over the clause, `#` is the boundary between two words. A
 /// literal has at most 16 characters, and a list at most 32 alternatives.
 #[derive(PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -520,7 +549,7 @@ pub(crate) struct Numbers {
 }
 
 /// `[numbers.english]`. A pack with it reads dates, times, years, fractions,
-/// ranges and amounts the American way.
+/// ranges and amounts the American way, or the British way with `british`.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -594,6 +623,21 @@ pub(crate) struct English {
         schemars(with = "Option<BTreeMap<String, String>>")
     )]
     pub symbols: Option<Words>,
+    /// Turns on the British reading.
+    pub british: Option<British>,
+}
+
+/// The words that only the British reading says, as in "the third of April".
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub(crate) struct British {
+    /// The word before the day of a date.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub the: Spanned<String>,
+    /// The word between the day and the month of a date.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub of: Spanned<String>,
 }
 
 #[derive(Deserialize)]

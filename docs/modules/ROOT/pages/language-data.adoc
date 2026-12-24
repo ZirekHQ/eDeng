@@ -29,13 +29,61 @@ sounds = ""
 examples = [["kart", "kat"]]
 ----
 
-* `match`, the literal context items and `sounds` are inventory symbols without stress marks. A context item `@Name` or `!@Name` names a set of `[sound_classes]`. `^` may stand in `left` only and `$` in `right` only. `scope` is for a letters rule only.
+* `match`, the literal context items and `sounds` are inventory symbols without stress marks. A context item `@Name` or `!@Name` names a set of `[sound_classes]`. `^` may stand in `left` only and `$` in `right` only. The `scope` key of a rule is for a letters rule only.
 * `!@Name` needs a sound that is not in the set, so it does not hold at the word edge. Write `[["!@V", "$"]]` to also hold at the end.
 * Contexts read the input of the pass. A sound that no rule matches is copied. The next `sounds` pass reads the output of the one before it.
 * The k-th vowel that a rule writes takes the stress of the k-th vowel it matched. A written vowel without a matched vowel has no stress.
-* The passes run on each part of a reading, after stress, with `^` and `$` at the ends of the part. They rewrite readings from the letter rules, the pack word list, a listed stem with its ending, respellings, spelled letters and the sounds of `[numbers.sounds]`. Fixed symbols skip them. Phonemes that the caller wrote, in a lexicon entry or a note, are never rewritten. A caller respelling, or a caller stem with an ending, is rewritten.
-* A rule example is a word and the output of the pass for it. The pass reads the pack's reading of the word after the `sounds` passes before it: the whole word list entry when the pack lists the word, else each hyphen piece on its own, joined to the piece before it after the pass, as the whole chain joins them. A reading with several parts, such as a camel-case word or a word list entry with a space, gives an output with its parts joined by a space.
+* A pass without `scope` runs on each part of a reading, after stress, with `^` and `$` at the ends of the part. When a part comes from a word with hyphens, in the text or in a respelling, the pass runs on each hyphen piece, with `^` and `$` at the ends of the piece. The pieces are joined after the pass. The passes rewrite readings from the letter rules, the pack word list, a listed stem with its ending, respellings, spelled letters and the sounds of `[numbers.sounds]`. No pass rewrites fixed symbols. Phonemes that the caller wrote, in a lexicon entry for the whole word or in a note, are never rewritten. A caller respelling, or a caller stem with an ending, is rewritten.
+* A rule example of a pass without `scope` is a word and the output of the pass for it. The pass reads the pack's reading of the word after the `sounds` passes before it: each hyphen piece on its own, from its whole word list entry when the pack lists it, else by its camel-case parts. Hyphen pieces, also those of a respelling in the entry, are joined after the pass, as the whole chain joins them. A reading with several parts, such as a camel-case word or a word list entry with a space, gives an output with its parts joined by a space.
 * Together the `sounds` passes can make a reading at most 16 times longer. For each pass, take the rule that writes the most sounds per sound it matches, rounded up, and at least 1 because a sound that no rule matches is copied. The product over all passes must be 16 or less. A larger product is a load error at that rule's `sounds`.
+
+=== Sounds passes over the clause
+
+A `sounds` pass with `scope = "clause"` reads the words of a clause together, so a context can see the next word or the one before. `#` in a context reads the boundary between two words. These rules drop an `r` before a consonant, also one that starts the next word, and at the end of the clause. An `r` before a vowel of the next word stays:
+
+[source,toml]
+----
+[[pass]]
+type = "sounds"
+scope = "clause"
+
+[[pass.rule]]
+match = "r"
+right = [["@C", "$"]]
+sounds = ""
+examples = [["kart", "kat"], ["kar", "ka"]]
+
+[[pass.rule]]
+match = "r"
+right = ["#", "@C"]
+sounds = ""
+examples = [["kar ta", "ka ta"]]
+----
+
+* A pass without `scope` reads one word at a time. All of those come before the first pass with `scope = "clause"`.
+* `#` is one context item. It stands alone or in a list of alternatives. Only a boundary matches it: a symbol, `@Name` and `!@Name` never do. `match` cannot read it, so a rule never joins two words. A symbol of the inventory cannot contain `#`.
+* `^` and `$` hold at the ends of the clause, not of each word. A phrase break note, input that the engine cannot read, or a joiner between spaces, as in `far - away`, counts as an end too: no context sees past it, and `^` and `$` hold there. A joiner that is also in `brackets` does not count.
+* The parts of a word, such as those of a camel-case word, have a boundary between them. Hyphen pieces are one part and have none. A word without sounds is not seen.
+* Between those ends a context sees every sound, also fixed symbols and phonemes that the caller wrote for a whole word. A rule never rewrites those two.
+* A rule example is a text. Punctuation cuts it into clauses as usual, and no clause runs over a line end. The pass reads it after all passes before it, and the output is the parts of all its words, joined by a space, without punctuation.
+
+[#notations]
+== Notations
+
+A notation is another way to show the sounds of a language to readers. Voices train on the symbols of `[inventory]`, and `phonemize` always gives those. A `[notation.<name>]` section gives the written form of each symbol:
+
+[source,toml]
+----
+[notation.modern]
+"əʊ" = "əw"
+"k" = "k"
+----
+
+* The name is not empty.
+* Every symbol of the inventory needs an entry, also one that keeps its form. A missing symbol is a load error at the line of the section. An entry for any other symbol is an error too.
+* A form has at most 16 bytes of UTF-8. It is not empty and has no space, no stress mark and none of `,` `.` `?` `!`. Two symbols may share a form, because no one reads a notation back into sounds.
+* A change to a notation leaves `inventory_version` as it is.
+* Word lists, notes, rules and examples are written in inventory symbols, never in a notation. The loader cannot always tell the two apart: in the British pack, `əw` in a word list reads as the two sounds `ə` and `w`, not as `əʊ`.
 
 == Examples
 
@@ -52,11 +100,11 @@ out = "..."
 
 == English numbers
 
-A pack with a `[numbers.english]` section reads numbers, dates, times, years, fractions, ranges and money the American way. The section holds the words; `[numbers.format]`, `[numbers.currencies]`, `[numbers.units]` and `[numbers.titles]` work as in other packs. A pack cannot also have `[numbers.words]`.
+A pack with a `[numbers.english]` section reads numbers, dates, times, years, fractions, ranges and money the American way, or the British way with the `british` key described below. The section holds the words; `[numbers.format]`, `[numbers.currencies]`, `[numbers.units]` and `[numbers.titles]` work as in other packs. A pack cannot also have `[numbers.words]`.
 
 The engine guesses what a written number means:
 
-* `3/2/2026` is March 2.
+* `3/2/2026` is March 2, or 3 February in a pack with `british`.
 * A bare number from 1000 to 2099 is a year: `1999 people` reads as "nineteen ninety nine people". `1,999` is a plain number.
 * `555-1234` is a telephone number, not a range.
 * `5-10`, `5–10`, `2024-25` and `1999-00` are ranges. A unit or currency after a range is plural.
@@ -66,6 +114,31 @@ The engine guesses what a written number means:
 * `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
 
 A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
+
+The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. It changes these readings:
+
+[cols="1,2,2"]
+|===
+|Written |American |British
+
+|`3/4/2025`
+|"March fourth, twenty twenty five"
+|"the third of April, twenty twenty five". A `the` directly before the date is not said twice, unless a comma or a line break stands between them.
+
+|`1,250`
+|"one thousand two hundred fifty"
+|"one thousand two hundred and fifty"
+
+|`in 2005`
+|"in two thousand five"
+|"in two thousand and five"
+
+|`£3.50`
+|"three pounds and fifty pence"
+|"three pounds fifty". Below ten pence, "and" and "pence" stay: `£3.05` is "three pounds and five pence".
+|===
+
+`May 5` is "May fifth" in both.
 
 [#word-lists]
 == Word lists

@@ -5,6 +5,9 @@ use crate::load::format::{self, List};
 use crate::load::Sounds;
 use crate::Phoneme;
 
+/// The context item that reads the boundary between two words.
+pub(crate) const BOUNDARY: &str = "#";
+
 /// The sets of the `[sound_classes]` section, built once and shared.
 #[derive(Debug, Default)]
 pub(crate) struct SoundClasses(HashMap<String, Arc<HashSet<String>>>);
@@ -25,12 +28,43 @@ impl SoundClasses {
     }
 }
 
+/// What a `sounds` pass reads.
+pub(crate) trait Heard: Clone {
+    /// The phoneme, or `None` for a word boundary.
+    fn phoneme(&self) -> Option<&Phoneme>;
+
+    /// Whether a rule may rewrite it. A context reads it either way.
+    fn is_open(&self) -> bool;
+
+    /// A phoneme that a rule wrote.
+    fn written(phoneme: Phoneme) -> Self;
+}
+
+impl Heard for Phoneme {
+    fn phoneme(&self) -> Option<&Phoneme> {
+        Some(self)
+    }
+
+    fn is_open(&self) -> bool {
+        true
+    }
+
+    fn written(phoneme: Phoneme) -> Self {
+        phoneme
+    }
+}
+
+fn symbol(heard: &impl Heard) -> Option<&String> {
+    heard.phoneme().map(|phoneme| &phoneme.symbol)
+}
+
 /// A `sounds` pass, compiled. Rules are indexed by their first symbol,
 /// longest match first and then in file order.
 #[derive(Debug)]
 pub(crate) struct SoundPass {
     rules: Vec<Rule>,
     by_first: HashMap<String, Vec<usize>>,
+    reads_clause: bool,
 }
 
 #[derive(Debug)]
@@ -52,6 +86,8 @@ enum Atom {
     In(Arc<HashSet<String>>),
     NotIn(Arc<HashSet<String>>),
     Edge,
+    /// The boundary between two words.
+    Boundary,
 }
 
 impl SoundPass {
@@ -59,13 +95,22 @@ impl SoundPass {
         let specs = pass.rules.iter().map(|spec| spec.get_ref());
         let rules: Vec<Rule> = specs.map(|spec| Rule::new(spec, classes, sounds)).collect();
         let by_first = index(&pass.rules, &rules);
-        Self { rules, by_first }
+        Self {
+            rules,
+            by_first,
+            reads_clause: pass.scope.is_some(),
+        }
+    }
+
+    /// Whether the pass reads the words of a clause together, not one by one.
+    pub(crate) fn reads_clause(&self) -> bool {
+        self.reads_clause
     }
 
     /// `phonemes` read once from left to right, and the rules that fired in
     /// order. Contexts read `phonemes`, never the output. A sound that no rule
     /// matches is copied.
-    pub(crate) fn run(&self, phonemes: &[Phoneme]) -> (Vec<Phoneme>, Vec<usize>) {
+    pub(crate) fn run<T: Heard>(&self, phonemes: &[T]) -> (Vec<T>, Vec<usize>) {
         let mut output = Vec::with_capacity(phonemes.len());
         let mut fired = Vec::new();
         let mut at = 0;
@@ -86,8 +131,8 @@ impl SoundPass {
     }
 
     /// The first rule that holds at `at`, and where its match ends.
-    fn matching(&self, phonemes: &[Phoneme], at: usize) -> Option<(usize, &Rule, usize)> {
-        let first = &phonemes.get(at)?.symbol;
+    fn matching<T: Heard>(&self, phonemes: &[T], at: usize) -> Option<(usize, &Rule, usize)> {
+        let first = symbol(phonemes.get(at)?)?;
         let mut ids = self.by_first.get(first)?.iter();
         ids.find_map(|&id| {
             crate::steps::add(1);
@@ -131,10 +176,10 @@ impl Rule {
     }
 
     /// Where the match ends, if the rule holds at `at`.
-    fn end(&self, phonemes: &[Phoneme], at: usize) -> Option<usize> {
+    fn end<T: Heard>(&self, phonemes: &[T], at: usize) -> Option<usize> {
         let end = at + self.pattern.len();
         let read = phonemes.get(at..end)?;
-        if !same(read, &self.pattern) {
+        if !same(read, &self.pattern) || !read.iter().all(T::is_open) {
             return None;
         }
         let left = walk(phonemes, at, self.left.iter().rev(), Atom::before);
@@ -143,15 +188,19 @@ impl Rule {
 
     /// The written sounds. The k-th written vowel takes the stress of the k-th
     /// vowel of `read`, or none when `read` has no k-th vowel.
-    fn written(&self, read: &[Phoneme]) -> Vec<Phoneme> {
+    fn written<T: Heard>(&self, read: &[T]) -> Vec<T> {
         let sounds = self.sounds.iter().zip(&self.stress_from);
-        let stress = |from: &Option<usize>| from.and_then(|i| read.get(i)?.stress);
+        let stress = |from: &Option<usize>| from.and_then(|i| read.get(i)?.phoneme()?.stress);
         let written = sounds.map(|(sound, from)| Phoneme {
             symbol: sound.symbol.clone(),
             stress: stress(from),
         });
-        written.collect()
+        written.map(T::written).collect()
     }
+}
+
+fn is_boundary(heard: &impl Heard) -> bool {
+    heard.phoneme().is_none()
 }
 
 fn symbols(text: &str, sounds: &Sounds<'_>) -> Vec<String> {
@@ -178,8 +227,8 @@ fn stress_sources(
     written.iter().map(source).collect()
 }
 
-fn same(read: &[Phoneme], symbols: &[String]) -> bool {
-    read.iter().map(|phoneme| &phoneme.symbol).eq(symbols)
+fn same(read: &[impl Heard], symbols: &[String]) -> bool {
+    read.iter().map(symbol).eq(symbols.iter().map(Some))
 }
 
 fn items(
@@ -198,6 +247,8 @@ fn items(
 fn atom(text: &str, classes: &SoundClasses, sounds: &Sounds<'_>) -> Atom {
     if matches!(text, "^" | "$") {
         Atom::Edge
+    } else if text == BOUNDARY {
+        Atom::Boundary
     } else if let Some(name) = text.strip_prefix("!@") {
         Atom::NotIn(classes.members(name))
     } else if let Some(name) = text.strip_prefix('@') {
@@ -207,15 +258,15 @@ fn atom(text: &str, classes: &SoundClasses, sounds: &Sounds<'_>) -> Atom {
     }
 }
 
-type Take = fn(&Atom, &[Phoneme], usize) -> Option<usize>;
+type Take<T> = fn(&Atom, &[T], usize) -> Option<usize>;
 
 /// Whether the items read `phonemes` one after another from `start`, in the
 /// direction that `take` reads.
-fn walk<'i>(
-    phonemes: &[Phoneme],
+fn walk<'i, T>(
+    phonemes: &[T],
     start: usize,
     items: impl IntoIterator<Item = &'i Item>,
-    take: Take,
+    take: Take<T>,
 ) -> bool {
     let mut items = items.into_iter();
     let ends = items.try_fold(vec![start], |ends, item| {
@@ -226,7 +277,7 @@ fn walk<'i>(
 }
 
 /// Each place where an alternative of `item` ends, read from any of `ends`.
-fn step(phonemes: &[Phoneme], ends: &[usize], item: &Item, take: Take) -> Vec<usize> {
+fn step<T>(phonemes: &[T], ends: &[usize], item: &Item, take: Take<T>) -> Vec<usize> {
     let next = |&end: &usize| {
         item.iter()
             .filter_map(move |atom| take(atom, phonemes, end))
@@ -239,8 +290,8 @@ fn step(phonemes: &[Phoneme], ends: &[usize], item: &Item, take: Take) -> Vec<us
 
 impl Atom {
     /// Where the atom ends when it reads forward from `at`.
-    fn after(&self, phonemes: &[Phoneme], at: usize) -> Option<usize> {
-        let next = phonemes.get(at).map(|phoneme| &phoneme.symbol);
+    fn after<T: Heard>(&self, phonemes: &[T], at: usize) -> Option<usize> {
+        let next = phonemes.get(at).and_then(symbol);
         match self {
             Self::Symbols(symbols) => {
                 let end = at + symbols.len();
@@ -249,15 +300,15 @@ impl Atom {
             Self::In(set) => set.contains(next?).then_some(at + 1),
             Self::NotIn(set) => (!set.contains(next?)).then_some(at + 1),
             Self::Edge => (at == phonemes.len()).then_some(at),
+            Self::Boundary => is_boundary(phonemes.get(at)?).then_some(at + 1),
         }
     }
 
     /// Where the atom starts when it reads back from `at`.
-    fn before(&self, phonemes: &[Phoneme], at: usize) -> Option<usize> {
+    fn before<T: Heard>(&self, phonemes: &[T], at: usize) -> Option<usize> {
         let start = at.checked_sub(1);
-        let last = start
-            .and_then(|i| phonemes.get(i))
-            .map(|phoneme| &phoneme.symbol);
+        let read = start.and_then(|i| phonemes.get(i));
+        let last = read.and_then(symbol);
         match self {
             Self::Symbols(symbols) => {
                 let start = at.checked_sub(symbols.len())?;
@@ -266,6 +317,7 @@ impl Atom {
             Self::In(set) => set.contains(last?).then_some(start?),
             Self::NotIn(set) => (!set.contains(last?)).then_some(start?),
             Self::Edge => (at == 0).then_some(at),
+            Self::Boundary => is_boundary(read?).then_some(start?),
         }
     }
 }

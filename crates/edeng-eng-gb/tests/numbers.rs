@@ -130,6 +130,9 @@ fn a_number_that_is_no_day_after_a_month_has_no_the() -> Result<(), Box<dyn Erro
         ("May 40th", "May fortieth"),
         ("May, 5th", "May, fifth"),
         ("May 1st-class", "May first class"),
+        ("May 1st-\u{200b}class", "May first class"),
+        ("May 5-year plan", "May five year plan"),
+        ("the May 5-year plan", "the May five year plan"),
         ("I may 5 times", "I may five times"),
         ("man 5th", "man fifth"),
     ];

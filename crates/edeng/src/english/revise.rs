@@ -7,6 +7,7 @@ use edeng_normalize::{is_year, Agreement, Digits, English, NumberData, Value};
 use super::PERIODS;
 use crate::forms::{follows, goes_on};
 use crate::token::{is_letter, Token, TokenKind};
+use crate::visible::is_invisible;
 
 /// Rewrites the tokens whose reading depends on their neighbours.
 pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
@@ -69,13 +70,7 @@ fn year(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Optio
 /// A day of 1 to 31 one space after the name of a month, as in `May 5`, or in
 /// the British reading also `May 5th`.
 fn month_day(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Option<Value> {
-    let suffixed = || {
-        english
-            .british
-            .as_ref()
-            .and_then(|_| ordinal(tokens, at, line))
-    };
-    let digits = bare(tokens, at, line, english).or_else(suffixed)?;
+    let digits = day(tokens, at, line, english)?;
     let month = before(tokens, at, 1)?;
     let TokenKind::Word(name) = month.kind else {
         return None;
@@ -87,19 +82,40 @@ fn month_day(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> 
     (spaced && named && (1..=31).contains(&day)).then(said)
 }
 
-/// The digits of a number that is written with an ordinal suffix and is no part
-/// of a compound, as `1st-class` is.
-fn ordinal<'t>(tokens: &'t [Token<'_>], at: usize, line: &str) -> Option<&'t Digits> {
+/// The digits of a bare number, or in the British reading of a bare or ordinal
+/// number that starts no compound.
+fn day<'t>(
+    tokens: &'t [Token<'_>],
+    at: usize,
+    line: &str,
+    english: &English,
+) -> Option<&'t Digits> {
+    let digits = bare(tokens, at, line, english);
+    if english.british.is_none() {
+        return digits;
+    }
     let token = tokens.get(at)?;
-    let TokenKind::Ordinal { value, .. } = &token.kind else {
-        return None;
-    };
-    let Value::Ordinal { value, .. } = value else {
-        return None;
-    };
-    let after = line.get(token.span.end..)?.strip_prefix('-');
-    let compound = after.is_some_and(|rest| rest.starts_with(is_letter));
-    (!compound).then_some(value)
+    let digits = digits.or_else(|| ordinal(token));
+    digits.filter(|_| !starts_compound(line, token))
+}
+
+/// The digits of a number that is written with an ordinal suffix.
+fn ordinal<'t>(token: &'t Token<'_>) -> Option<&'t Digits> {
+    match &token.kind {
+        TokenKind::Ordinal {
+            value: Value::Ordinal { value, .. },
+            ..
+        } => Some(value),
+        _ => None,
+    }
+}
+
+/// Whether a hyphen joins the token to a word after it, as in `1st-class` and
+/// `5-year`.
+fn starts_compound(line: &str, token: &Token<'_>) -> bool {
+    let after = line.get(token.span.end..).unwrap_or_default();
+    let mut seen = after.chars().filter(|c| !is_invisible(*c));
+    seen.next() == Some('-') && seen.next().is_some_and(is_letter)
 }
 
 /// Whether the token names what the number before it counts.

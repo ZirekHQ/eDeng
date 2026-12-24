@@ -50,7 +50,8 @@ fn each_rule_converts_its_example_words() -> Outcome {
 
 #[test]
 fn the_committed_list_is_what_the_american_list_makes() -> Outcome {
-    let (made, committed) = (current_list()?, read(LIST)?);
+    let committed = read(LIST)?;
+    let made = remade(&committed)?;
     let mut rows = made.lines().zip(committed.lines());
     assert_eq!(rows.find(|(made, committed)| made != committed), None);
     assert_eq!(made.len(), committed.len(), "run cargo xtask eng-gb-words");

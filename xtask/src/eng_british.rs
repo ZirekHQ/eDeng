@@ -12,7 +12,7 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use crate::eng_align::{self, unstressed, Aligner, LISTS};
-use crate::eng_words::{refusals, replace};
+use crate::eng_words::{refusals, Current};
 use crate::schema::root;
 
 mod spelling;
@@ -427,22 +427,20 @@ fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(root().join(path)).map_err(|e| format!("{path}: {e}"))
 }
 
-/// The British list as the American lists and its own noted rows make it.
-fn current_list() -> Result<String, Box<dyn Error>> {
+/// The British list as the American lists and the noted rows of `current` make
+/// it.
+fn remade(current: &str) -> Result<String, Box<dyn Error>> {
     let engine = Phonemizer::from_toml_named(MANIFEST, &read(MANIFEST)?)?;
-    let current = match fs::read_to_string(root().join(LIST)) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-        read => read.map_err(|e| format!("{LIST}: {e}"))?,
-    };
-    Ok(converted(&engine, &eng_align::lists()?, &current)?)
+    Ok(converted(&engine, &eng_align::lists()?, current)?)
 }
 
 pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
     if !args.is_empty() {
         return Err("usage: cargo xtask eng-gb-words".into());
     }
-    let list = current_list()?;
-    replace(&root().join(LIST), &list)?;
+    let current = Current::read(root().join(LIST))?;
+    let list = remade(&current.text)?;
+    current.replace(&list)?;
     writeln!(io::stdout(), "{} rows", list.lines().count() - 1)?;
     Ok(())
 }

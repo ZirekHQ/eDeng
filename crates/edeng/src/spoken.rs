@@ -1,6 +1,6 @@
 //! The tokens that are read in words or fixed sounds in place of their text.
 
-use edeng_normalize::{speak, Agreement, Amount, English, NumberData, Piece, Value};
+use edeng_normalize::{speak, Agreement, Amount, British, English, NumberData, Piece, Value};
 
 use crate::english::is_magnitude;
 use crate::expand::key;
@@ -17,8 +17,8 @@ pub(crate) fn speaks(data: &NumberData) -> bool {
 pub(crate) fn readings(tokens: &[Token<'_>], format: &TokenFormat) -> Vec<Vec<Piece>> {
     let each = tokens.iter().enumerate();
     let said = each.map(|(at, token)| {
-        let last = at.checked_sub(1).and_then(|at| tokens.get(at));
-        let mut said = reading(last, token, tokens.get(at + 1), format);
+        let before = tokens.get(..at).unwrap_or_default();
+        let mut said = reading(before, token, tokens.get(at + 1), format);
         said.retain(filled);
         said
     });
@@ -53,18 +53,18 @@ fn filled(piece: &Piece) -> bool {
 }
 
 fn reading(
-    last: Option<&Token<'_>>,
+    before: &[Token<'_>],
     token: &Token<'_>,
     next: Option<&Token<'_>>,
     format: &TokenFormat,
 ) -> Vec<Piece> {
     let data = &format.numbers;
     match &token.kind {
-        TokenKind::Value(value) => number(last, value, next, format),
+        TokenKind::Value(value) => number(before, value, next, format),
         TokenKind::Ordinal { value, .. } => speak(value, data),
         TokenKind::Minus => vec![Piece::Word(data.words.minus.clone())],
         _ if !speaks(data) => Vec::new(),
-        kind => listed(last, kind, format),
+        kind => listed(before.last(), kind, format),
     }
 }
 
@@ -126,25 +126,28 @@ fn ends(value: &Value, english: &English, data: &NumberData) -> Option<Vec<Piece
 /// What is said for a number, after "and" if it is the fraction of a mixed
 /// number, or after "the" if it is a British day after its month.
 fn number(
-    last: Option<&Token<'_>>,
+    before: &[Token<'_>],
     value: &Value,
     next: Option<&Token<'_>>,
     format: &TokenFormat,
 ) -> Vec<Piece> {
     let data = &format.numbers;
-    let joint = mixed_and(last, value, data).or_else(|| month_the(value, data));
+    let last = before.last();
+    let joint = mixed_and(last, value, data).or_else(|| month_the(before, value, format));
     let said = amount(value, next, data).into_iter();
     let written = usize::from(the_is_written(last, value, format));
     joint.into_iter().chain(said.skip(written)).collect()
 }
 
-/// The "the" between a month and its day in the British reading, as in `May 5`.
+/// The "the" between a month and its day in the British reading, as in `May 5`,
+/// unless a "the" is directly before the month, as in `the May 5 election`.
 /// [`revise`](crate::english::revise) makes an ordinal value only for such a
 /// day: other ordinals are [`TokenKind::Ordinal`].
-fn month_the(value: &Value, data: &NumberData) -> Option<Piece> {
-    let british = data.english.as_ref()?.british.as_ref()?;
+fn month_the(before: &[Token<'_>], value: &Value, format: &TokenFormat) -> Option<Piece> {
+    let british = format.numbers.english.as_ref()?.british.as_ref()?;
     let day = matches!(value, Value::Ordinal { .. });
-    day.then(|| Piece::Word(british.the.clone()))
+    let written = is_the(before.iter().nth_back(1), british, format);
+    (day && !written).then(|| Piece::Word(british.the.clone()))
 }
 
 /// Whether the text already has the "the" that a British date starts with, as
@@ -152,11 +155,14 @@ fn month_the(value: &Value, data: &NumberData) -> Option<Piece> {
 fn the_is_written(last: Option<&Token<'_>>, value: &Value, format: &TokenFormat) -> bool {
     let english = format.numbers.english.as_ref();
     let british = english.and_then(|english| english.british.as_ref());
-    let (Some(british), Some(last), Value::Date { .. }) = (british, last, value) else {
-        return false;
-    };
+    let date = matches!(value, Value::Date { .. });
+    date && british.is_some_and(|british| is_the(last, british, format))
+}
+
+/// Whether the token is the word "the" of the pack, in any case.
+fn is_the(token: Option<&Token<'_>>, british: &British, format: &TokenFormat) -> bool {
     let the = |word: &str| format.spoken(word).to_lowercase() == british.the.to_lowercase();
-    matches!(last.kind, TokenKind::Word(word) if the(word))
+    token.is_some_and(|token| matches!(token.kind, TokenKind::Word(word) if the(word)))
 }
 
 /// The "and" between a whole number and its fraction, as in `1 1/2`.

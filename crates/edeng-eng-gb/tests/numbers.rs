@@ -97,6 +97,33 @@ fn a_month_before_its_day_has_the_between_them() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_month_after_the_has_no_second_the_before_its_day() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the May 5 election", "the May fifth election"),
+        ("The May 5 election", "The May fifth election"),
+        ("the May 5th election", "the May fifth election"),
+        (
+            "the May 5, 2025 election",
+            "the May fifth, twenty twenty five election",
+        ),
+        ("t\u{ad}he May 5 election", "the May fifth election"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_the_farther_before_the_month_leaves_the_day_its_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the, May 5", "the, May the fifth"),
+        ("the\nMay 5", "the\nMay the fifth"),
+        ("the vote on May 5", "the vote on May the fifth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_number_that_is_no_day_after_a_month_has_no_the() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("May 40", "May forty"),

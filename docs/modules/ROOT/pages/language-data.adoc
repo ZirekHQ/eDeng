@@ -131,7 +131,7 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 
 |`May 5`
 |"May fifth"
-|"May the fifth", also for `May 5th`.
+|"May the fifth", also for `May 5th`. A `the` directly before the month is not said twice: `the May 5 election` is "the May fifth election".
 
 |`1,250`
 |"one thousand two hundred fifty"

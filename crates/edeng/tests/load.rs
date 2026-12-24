@@ -1,8 +1,7 @@
 //! Loading language packs.
 
-use std::time::{Duration, Instant};
-
 use edeng::{LoadError, Pack, Phonemizer};
+use edeng_testkit::{check_linear, Superlinear};
 
 const MINIMAL: &str = r#"schema = 1
 min_engine = "0.1.0"
@@ -116,18 +115,15 @@ fn a_symbol_may_have_16_bytes_and_no_more() {
 }
 
 #[test]
-fn a_large_inventory_loads_in_linear_time() -> Result<(), LoadError> {
-    let symbols: Vec<String> = (0..40_000).map(|i| format!("\"s{i}\"")).collect();
-    let toml = MINIMAL.replace("\"p\", \"pʰ\"", &symbols.join(", "));
-    let start = Instant::now();
-    let p = Phonemizer::from_toml_named("t.toml", &toml)?;
-    assert_eq!(p.inventory().consonants.len(), 40_000);
-    assert!(
-        start.elapsed() < Duration::from_secs(5),
-        "{:?}",
-        start.elapsed()
-    );
-    Ok(())
+fn a_large_inventory_loads_in_linear_time() -> Result<(), Superlinear> {
+    let toml = |size: usize| {
+        let symbols: Vec<String> = (0..size).map(|i| format!("\"s{i}\"")).collect();
+        (size, MINIMAL.replace("\"p\", \"pʰ\"", &symbols.join(", ")))
+    };
+    check_linear(16_000, toml, |(size, toml)| {
+        let p = Phonemizer::from_toml_named("t.toml", toml);
+        assert!(p.is_ok_and(|p| p.inventory().consonants.len() == *size));
+    })
 }
 
 #[test]
@@ -356,16 +352,10 @@ fn number_sounds_are_checked_against_the_inventory() {
 }
 
 #[test]
-fn many_rules_load_in_linear_time() {
+fn many_rules_load_in_linear_time() -> Result<(), Superlinear> {
     let rule = "[[pass.rule]]\nmatch = \"p\"\nright = [\"@V\"]\nsounds = \"p\"\nexamples = [[\"p\", \"p\"]]\n";
-    let toml = with_rules("", "") + &rule.repeat(20_000);
-    let start = Instant::now();
-    assert_eq!(rejected_line(&toml), None);
-    assert!(
-        start.elapsed() < Duration::from_secs(5),
-        "{:?}",
-        start.elapsed()
-    );
+    let toml = |size| with_rules("", "") + &rule.repeat(size);
+    check_linear(8_000, toml, |toml| assert_eq!(rejected_line(toml), None))
 }
 
 /// A class of `size` letters and one rule per letter that reads the class.
@@ -383,15 +373,10 @@ fn large_class_pack(size: usize) -> String {
 }
 
 #[test]
-fn a_large_class_used_by_many_rules_loads_in_linear_time() {
-    let toml = large_class_pack(8000);
-    let start = Instant::now();
-    assert_eq!(rejected_line(&toml), None);
-    assert!(
-        start.elapsed() < Duration::from_secs(5),
-        "{:?}",
-        start.elapsed()
-    );
+fn a_large_class_used_by_many_rules_loads_in_linear_time() -> Result<(), Superlinear> {
+    check_linear(4_800, large_class_pack, |toml| {
+        assert_eq!(rejected_line(toml), None);
+    })
 }
 
 /// The first line of `rule` is line 14.

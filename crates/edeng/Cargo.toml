@@ -25,4 +25,5 @@ unicode-normalization = "0.1.25"
 
 [dev-dependencies]
 dhat = "0.3"
+edeng-testkit = { path = "../edeng-testkit" }
 proptest = { version = "1", default-features = false, features = ["std"] }

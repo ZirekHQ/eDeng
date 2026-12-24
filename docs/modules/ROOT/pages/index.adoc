@@ -23,7 +23,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 |Number types and number reading.
 
 |`edeng-testkit`
-|Runs the examples and golden tests of language packs.
+|Runs the examples and golden tests of language packs, and checks that work is linear.
 
 |`edeng-kmr`
 |The Kurmanji pack.

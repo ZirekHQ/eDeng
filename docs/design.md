@@ -66,13 +66,13 @@ One repository, one package per part.
 | `edeng` | Engine: output tree, passes, word list, text notes, model interface. No language data |
 | `edeng-normalize` | Number, date, money and unit types, filled from language data |
 | `edeng-ssml` | Translates SSML into text notes |
-| `edeng-testkit` | Test runners for language files |
+| `edeng-testkit` | Test runners for language files, and a check that work is linear |
 | Model packages | Homograph tagger, Arabic vowel marks |
 | `edeng-kmr`, `edeng-eng`, `edeng-spa`, `edeng-ara` | One language each |
 | Word list packages | Large compiled lists |
 
 - `edeng` depends on `edeng-normalize`. `edeng-normalize` depends on no eDeng package.
-- `edeng-testkit` is a development-only dependency of language packages.
+- `edeng-testkit` is a development-only dependency of `edeng` and of language packages.
 - A language ships as a **language pack**: TOML data and compiled lists. A pack holds no program code, so an app can download it.
 - A language package such as `edeng-kmr` is a thin Rust crate. It depends on `edeng`, wraps one pack and exports a constructor.
 - A pack states `schema` and `min_engine`. An older engine rejects a newer pack with a clear error.
@@ -379,7 +379,10 @@ All levels exist before release 0.1.
 
 Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 
-- **Linear time:** tests count engine steps at two input sizes and fail when the count grows faster than the input. Other tests read long inputs and fail above a fixed clock-time limit. The test of every input shape runs in release builds only.
+- **Linear time:** tests count engine steps at two input sizes and fail when the count grows faster than the input. Other tests time long inputs with `edeng_testkit::check_linear`. It compares one run on an input with 16 runs on an input 16 times smaller, and fails when the one run takes more than 4 times as long. Each side counts the fastest of at least 3 rounds. The test of every input shape runs in release builds only.
+  - Alternative: a fixed clock-time limit. Rejected: linear code fails it on a busy machine, and quadratic code passes it on a fast one.
+  - Alternative: one run at each size, compared by ratio. Rejected: the short run can finish between two interruptions, so load slows only the long one.
+  - Alternative: engine steps only. Rejected: they miss work that the engine does not count.
 - **Held-out list:** TSV with word, sounds, reviewer and date, and optionally source. A word is reviewed when it has a reviewer.
 - **A drop:** a higher word error rate than the main branch on the same list.
 - **Consumer test in step 3:** `dengjen` returns today's sentence strings for the word and stress golden inputs.

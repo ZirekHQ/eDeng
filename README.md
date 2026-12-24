@@ -18,7 +18,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 | --- | --- |
 | `edeng` | The engine. |
 | `edeng-normalize` | Number types and number reading. |
-| `edeng-testkit` | Runs the examples and golden tests of language packs. |
+| `edeng-testkit` | Runs the examples and golden tests of language packs, and checks that work is linear. |
 | `edeng-kmr` | The Kurmanji pack. |
 | `edeng-eng` | The American English pack. It reads the golden words, but reads many other words wrong. It is not on crates.io. |
 | `edeng-eng-words` | The American English pack with a word list from CMUdict, for about 124,000 words. It is not on crates.io. |

@@ -1,9 +1,9 @@
 //! Text notes, with a synthetic pack.
 
 use std::error::Error;
-use std::time::{Duration, Instant};
 
 use edeng::{Input, Note, Phonemization, Phonemizer, ReadAs, Sentence, Span, Word};
+use edeng_testkit::check_linear;
 
 const PACK: &str = r#"schema = 1
 min_engine = "0.1.0-alpha.1"
@@ -289,14 +289,16 @@ fn notes_count_bytes_across_lines() -> Outcome {
 
 #[test]
 fn many_notes_are_added_and_read_in_linear_time() -> Outcome {
-    let started = Instant::now();
-    for text in ["ba ".repeat(100_000), "ba\n".repeat(100_000)] {
-        let notes: Vec<_> = (0..100_000)
-            .map(|i| (i * 3, i * 3 + 2, respell("o")))
-            .collect();
-        let out = noted(&text, &notes)?;
-        assert_eq!(words(&out).len(), 100_000);
+    for unit in ["ba ", "ba\n"] {
+        let input = |size: usize| {
+            let notes = (0..size).map(|i| (i * 3, i * 3 + 2, respell("o")));
+            (unit.repeat(size), notes.collect::<Vec<_>>())
+        };
+        let read = |(text, notes): &(String, Vec<_>)| {
+            let out = noted(text, notes);
+            assert!(out.is_ok_and(|out| words(&out).len() == notes.len()));
+        };
+        check_linear(16_000, input, read).map_err(|error| format!("{unit:?}: {error}"))?;
     }
-    assert!(started.elapsed() < Duration::from_secs(20));
     Ok(())
 }

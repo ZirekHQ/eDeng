@@ -2,9 +2,9 @@
 
 use std::collections::HashMap;
 use std::error::Error;
-use std::time::{Duration, Instant};
 
 use edeng::{Input, Phonemizer, Sentence};
+use edeng_testkit::check_linear;
 
 const PARITY: &str = include_str!("parity_words.tsv");
 
@@ -101,10 +101,13 @@ fn parity_words_match() -> Outcome {
 #[test]
 fn a_very_long_word_is_stressed_in_linear_time() -> Outcome {
     let engine = edeng_kmr::phonemizer()?;
-    let start = Instant::now();
-    for text in ["a".repeat(300_000), "nan".repeat(100_000)] {
-        assert_eq!(say(&engine, &text).len(), 1);
+    for unit in ["a", "nan"] {
+        check_linear(
+            16_000,
+            |size| unit.repeat(size),
+            |text| assert_eq!(say(&engine, text).len(), 1),
+        )
+        .map_err(|error| format!("{unit:?}: {error}"))?;
     }
-    assert!(start.elapsed() < Duration::from_secs(10));
     Ok(())
 }

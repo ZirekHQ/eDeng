@@ -47,7 +47,7 @@ minimum supported Rust version is 1.85.
 
 - `crates/edeng`: the engine.
 - `crates/edeng-normalize`: number types and number reading.
-- `crates/edeng-testkit`: runs the examples and golden tests of language packs.
+- `crates/edeng-testkit`: runs the examples and golden tests of language packs, and checks that work is linear.
 - `crates/edeng-kmr`: the Kurmanji pack.
 - `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
@@ -391,7 +391,9 @@ Add a test with every fix, named for the behaviour. Never edit a test to make it
 Reading must take work in proportion to the input. `crates/edeng-kmr/tests/linear.rs` checks this
 with `Phonemizer::step_count`, which sees only the scans and rules that the engine counts. Count a
 new scan with `steps::add`, and add input that reaches it to the test. The same file times
-`phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run it.
+`phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run every shape.
+Time a new test with `edeng_testkit::check_linear`, never against a fixed limit: it compares two input
+sizes, so a busy machine does not fail it.
 
 `fuzz/` holds two fuzz targets. `phonemize` reads arbitrary text, notes and caller word lists
 with the Kurmanji pack. `compiled` reads arbitrary `words.bin` files with a small pack. The `Fuzz` workflow

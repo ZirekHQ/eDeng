@@ -172,6 +172,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "dhat",
  "edeng-normalize",
+ "edeng-testkit",
  "proptest",
  "schemars",
  "serde",

@@ -1,9 +1,9 @@
 //! Caller and pack word lists, on a synthetic pack.
 
 use std::error::Error;
-use std::time::{Duration, Instant};
 
 use edeng::{Input, LoadError, Pack, Phonemizer, Sentence};
+use edeng_testkit::check_linear;
 
 const PACK: &str = r#"schema = 1
 min_engine = "0.1.0"
@@ -394,11 +394,11 @@ fn a_faulty_list_fails_the_helper() {
 
 #[test]
 fn many_listed_words_are_read_in_linear_time() -> Result<(), Box<dyn Error>> {
-    let start = Instant::now();
     let rows = format!("a\t{}\n", "ka ".repeat(42));
-    with(&rows, &"a ".repeat(10_000))?;
-    with(&rows, &"a-".repeat(10_000))?;
-    with(&rows, &"aA".repeat(10_000))?;
-    assert!(start.elapsed() < Duration::from_secs(60));
+    let read = |text: &String| assert!(with(&rows, text).is_ok());
+    for unit in ["a ", "a-", "aA"] {
+        check_linear(4_800, |size| unit.repeat(size), read)
+            .map_err(|error| format!("{unit:?}: {error}"))?;
+    }
     Ok(())
 }

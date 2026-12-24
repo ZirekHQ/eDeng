@@ -1,0 +1,1026 @@
+{
+  "$defs": {
+    "Acronym": {
+      "additionalProperties": false,
+      "description": "A word of capitals in a clause of lowercase text is spelled, with the names\nof `[spelling]`.",
+      "properties": {
+        "lowercase_over": {
+          "description": "A clause allows acronyms when it has more lowercase letters than this,\nand no more capitals than lowercase letters.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max": {
+          "description": "Most letters of an acronym, at least `min`.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "min": {
+          "description": "Fewest letters of an acronym, at least 1.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "lowercase_over"
+      ],
+      "type": "object"
+    },
+    "Boundaries": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Boundary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Limits the right context of rules."
+        },
+        "stress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Boundary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Removed before stress is placed."
+        }
+      },
+      "type": "object"
+    },
+    "Boundary": {
+      "additionalProperties": false,
+      "properties": {
+        "min_vowels": {
+          "description": "Vowels the whole word needs before a suffix is removed. The vowels are\nthe members of the class `V`.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "repeat": {
+          "description": "Removes more than one suffix.",
+          "type": "boolean"
+        },
+        "suffixes": {
+          "description": "Endings that can be removed. None is empty.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "suffixes",
+        "min_vowels",
+        "repeat"
+      ],
+      "type": "object"
+    },
+    "BoundaryName": {
+      "description": "A suffix set of `[boundary]`.",
+      "enum": [
+        "context",
+        "stress"
+      ],
+      "type": "string"
+    },
+    "Calendar": {
+      "additionalProperties": false,
+      "properties": {
+        "months": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 12,
+          "type": "array"
+        }
+      },
+      "required": [
+        "months"
+      ],
+      "type": "object"
+    },
+    "Clock": {
+      "additionalProperties": false,
+      "properties": {
+        "half": {
+          "type": "string"
+        },
+        "hour": {
+          "type": "string"
+        },
+        "minute": {
+          "type": "string"
+        },
+        "quarter": {
+          "type": "string"
+        },
+        "second": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hour",
+        "quarter",
+        "half",
+        "to",
+        "minute",
+        "second"
+      ],
+      "type": "object"
+    },
+    "Currency": {
+      "additionalProperties": false,
+      "properties": {
+        "minor": {
+          "description": "The word for one hundredth of the currency, read after a two-digit\namount that the sign stands before, as in `5€50`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sign": {
+          "type": "string"
+        },
+        "word": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sign",
+        "word"
+      ],
+      "type": "object"
+    },
+    "DataFile": {
+      "additionalProperties": false,
+      "description": "A file of the pack and its provenance.",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "licence",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Example": {
+      "additionalProperties": false,
+      "description": "A text and what the whole chain reads in it.",
+      "properties": {
+        "out": {
+          "description": "The text of each sentence, joined with a space.",
+          "type": "string"
+        },
+        "text": {
+          "description": "Text to read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "out"
+      ],
+      "type": "object"
+    },
+    "Fold": {
+      "additionalProperties": false,
+      "properties": {
+        "alphabet": {
+          "description": "Letters that are kept as written.",
+          "type": "string"
+        },
+        "map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Letters that are read as another letter. A value has at most 16\ncharacters.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "alphabet",
+        "map"
+      ],
+      "type": "object"
+    },
+    "Item": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "type": "array"
+        }
+      ],
+      "description": "A literal, `@Class`, `!@Class`, `^`, `$`, or a list of alternatives. A\nliteral has at most 16 characters, and a list at most 32 alternatives."
+    },
+    "NumberFormat": {
+      "additionalProperties": false,
+      "properties": {
+        "decimal": {
+          "description": "Decimal mark.",
+          "type": "string"
+        },
+        "group": {
+          "description": "Mark between groups of three digits.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "decimal"
+      ],
+      "type": "object"
+    },
+    "NumberSounds": {
+      "additionalProperties": false,
+      "properties": {
+        "and": {
+          "type": "string"
+        },
+        "decimal_word": {
+          "description": "The written word for the decimal mark, not IPA.",
+          "type": "string"
+        },
+        "hundred": {
+          "type": "string"
+        },
+        "million": {
+          "type": "string"
+        },
+        "teens": {
+          "description": "10 to 19.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 10,
+          "type": "array"
+        },
+        "tens": {
+          "description": "20 to 90.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 8,
+          "type": "array"
+        },
+        "thousand": {
+          "type": "string"
+        },
+        "units": {
+          "description": "0 to 9.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 10,
+          "type": "array"
+        }
+      },
+      "required": [
+        "units",
+        "teens",
+        "tens",
+        "and",
+        "hundred",
+        "thousand",
+        "million",
+        "decimal_word"
+      ],
+      "type": "object"
+    },
+    "NumberWords": {
+      "additionalProperties": false,
+      "properties": {
+        "and": {
+          "type": "string"
+        },
+        "date_linking": {
+          "description": "Ending of a day or month of a date, after a consonant and after a\nvowel.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "hundred": {
+          "type": "string"
+        },
+        "million": {
+          "type": "string"
+        },
+        "minus": {
+          "description": "The word for a minus sign.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tens": {
+          "description": "20 to 90.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 8,
+          "type": "array"
+        },
+        "thousand": {
+          "type": "string"
+        },
+        "units": {
+          "description": "0 to 19.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 20,
+          "type": "array"
+        },
+        "vowels": {
+          "description": "Letters that are vowels at the end of a word.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "units",
+        "tens",
+        "hundred",
+        "thousand",
+        "million",
+        "and"
+      ],
+      "type": "object"
+    },
+    "Numbers": {
+      "additionalProperties": false,
+      "description": "How numbers, units, titles and symbols are read. Each word and reading has\nat most 128 characters.",
+      "properties": {
+        "calendar": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Calendar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Clock"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currencies": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Currency"
+          },
+          "description": "Currency code to sign and word.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "fixed": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Symbol to IPA.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "format": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NumberFormat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ordinal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ordinal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sounds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NumberSounds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sound readings, in IPA."
+        },
+        "titles": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Abbreviated title to word.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "units": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Unit symbol to word.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "words": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NumberWords"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Word readings. Setting `minus`, `vowels` or `date_linking` requires all\nthree, and also `calendar`, `clock` and `ordinal`. Without those three\nkeys the words are not read."
+        }
+      },
+      "type": "object"
+    },
+    "Ordinal": {
+      "additionalProperties": false,
+      "properties": {
+        "formal": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "plain": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "plain",
+        "formal"
+      ],
+      "type": "object"
+    },
+    "Pass": {
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundaryName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The suffix set a stress pass removes before it counts vowels."
+        },
+        "example": {
+          "description": "Examples of a stress pass.",
+          "items": {
+            "$ref": "#/$defs/StressExample"
+          },
+          "type": "array"
+        },
+        "initial": {
+          "description": "Stems that are stressed on their first vowel.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "plural": {
+          "description": "The plural ending.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rule": {
+          "items": {
+            "$ref": "#/$defs/Rule"
+          },
+          "type": "array"
+        },
+        "strategy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Strategy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a stress pass places stress."
+        },
+        "type": {
+          "$ref": "#/$defs/PassKind"
+        },
+        "unless_final": {
+          "description": "Words that carry no stress unless they end a clause.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unstressed": {
+          "description": "Words that carry no stress.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "PassKind": {
+      "enum": [
+        "letters",
+        "stress"
+      ],
+      "type": "string"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "description": "Turns letters into sounds where its context holds.",
+      "properties": {
+        "examples": {
+          "description": "Pairs of a word and the output of this pass for it.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "left": {
+          "description": "Context before `match`, in text order. At most 8 items.",
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
+        "match": {
+          "description": "Letters the rule reads, at most 16 characters.",
+          "maxLength": 16,
+          "minLength": 1,
+          "type": "string"
+        },
+        "right": {
+          "description": "Context after `match`, in text order. At most 8 items.",
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the right context stops at the context boundary."
+        },
+        "sounds": {
+          "description": "IPA the rule writes, at most 16 phonemes. Empty for a silent letter.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "match",
+        "sounds",
+        "examples"
+      ],
+      "type": "object"
+    },
+    "Scope": {
+      "enum": [
+        "context"
+      ],
+      "type": "string"
+    },
+    "Spelling": {
+      "additionalProperties": false,
+      "description": "A word whose every letter has a name is spelled.",
+      "properties": {
+        "group": {
+          "description": "Letters in a group of a long word, at least 1.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_unsplit": {
+          "description": "Most letters that stay one group, at least `group`.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "names": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Letter to name. A name is `[onset]` or `[onset, vowel]`.",
+          "type": "object"
+        },
+        "vowel_names": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default": {},
+          "description": "Names of the vowel letters, which do not make a word spelled.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "group",
+        "max_unsplit",
+        "names"
+      ],
+      "type": "object"
+    },
+    "Strategy": {
+      "enum": [
+        "suffix-final"
+      ],
+      "type": "string"
+    },
+    "StressExample": {
+      "additionalProperties": false,
+      "description": "A word, the output of the stress pass for it, and the branch that places\nthe stress. The word is read alone, so it ends its clause.",
+      "properties": {
+        "out": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/StressRule"
+        },
+        "word": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "word",
+        "out",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "StressRule": {
+      "description": "The branch that placed the stress of a word, in the order they are tried.",
+      "enum": [
+        "unstressed",
+        "listed-suffix",
+        "listed-plural",
+        "initial",
+        "default"
+      ],
+      "type": "string"
+    },
+    "Symbols": {
+      "additionalProperties": false,
+      "properties": {
+        "consonants": {
+          "description": "All other IPA symbols. A symbol has at most 16 bytes of UTF-8.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "vowels": {
+          "description": "IPA symbols that can carry stress. A symbol has at most 16 bytes of\nUTF-8.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "vowels",
+        "consonants"
+      ],
+      "type": "object"
+    },
+    "Tokens": {
+      "additionalProperties": false,
+      "properties": {
+        "brackets": {
+          "type": "string"
+        },
+        "camel_split": {
+          "description": "Camel case is split into words.",
+          "type": "boolean"
+        },
+        "colon": {
+          "type": "string"
+        },
+        "comma": {
+          "type": "string"
+        },
+        "dashes": {
+          "type": "string"
+        },
+        "ellipsis": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclamation": {
+          "type": "string"
+        },
+        "full_stop": {
+          "type": "string"
+        },
+        "hyphen_minus": {
+          "type": "string"
+        },
+        "joiners": {
+          "type": "string"
+        },
+        "lowercase_continues": {
+          "description": "A full stop before a lowercase word does not end a sentence.",
+          "type": "boolean"
+        },
+        "minus": {
+          "type": "string"
+        },
+        "minus_after": {
+          "description": "Marks after which a hyphen-minus is a minus sign.",
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "joiners",
+        "comma",
+        "colon",
+        "question",
+        "exclamation",
+        "full_stop",
+        "ellipsis",
+        "dashes",
+        "brackets",
+        "minus",
+        "hyphen_minus",
+        "minus_after",
+        "lowercase_continues",
+        "camel_split"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The `language.toml` file of an eDeng language pack.",
+  "properties": {
+    "acronym": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Acronym"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Which capital words are spelled."
+    },
+    "boundary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Boundaries"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Suffix sets that mark boundaries."
+    },
+    "classes": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "description": "Named sets of letters that rule contexts refer to as `@Name`.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "data": {
+      "description": "Every other file of the pack.",
+      "items": {
+        "$ref": "#/$defs/DataFile"
+      },
+      "type": "array"
+    },
+    "example": {
+      "description": "Examples that run the whole chain.",
+      "items": {
+        "$ref": "#/$defs/Example"
+      },
+      "type": "array"
+    },
+    "fold": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Fold"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How letters are folded before the passes run."
+    },
+    "inventory": {
+      "$ref": "#/$defs/Symbols",
+      "description": "The sounds of the language."
+    },
+    "inventory_version": {
+      "description": "Changes when a symbol of the inventory changes.",
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "language": {
+      "description": "Language code.",
+      "type": "string"
+    },
+    "licence": {
+      "description": "Licence of the pack.",
+      "type": "string"
+    },
+    "min_engine": {
+      "description": "Oldest engine version that reads the pack.",
+      "type": "string"
+    },
+    "numbers": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Numbers"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Number, date, unit and title readings."
+    },
+    "pass": {
+      "description": "Passes in the order they run.",
+      "items": {
+        "$ref": "#/$defs/Pass"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "description": "Version of this file format.",
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "source": {
+      "description": "Where the pack comes from.",
+      "type": "string"
+    },
+    "spelling": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Spelling"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Letter names, for words that are spelled."
+    },
+    "tokens": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tokens"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The mark sets of the tokenizer."
+    }
+  },
+  "required": [
+    "schema",
+    "min_engine",
+    "language",
+    "inventory_version",
+    "licence",
+    "source",
+    "inventory"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

@@ -43,6 +43,17 @@ jobs:
             jq --exit-status --arg tag "$TAG" \
               '[.packages[] | select(.publish != []) | "v" + .version] | unique == [$tag]'
 
+      - name: Check that the release keeps its pack format
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          numbers="${TAG#v}"
+          released="schema/released/${numbers%%[-+]*}.schema.json"
+          cmp schema/language.schema.json "$released" || {
+            echo "::error::$released is not a copy of schema/language.schema.json."
+            exit 1
+          }
+
       - name: cargo xtask check
         run: cargo xtask check
 

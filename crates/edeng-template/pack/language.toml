@@ -1,5 +1,5 @@
 schema = 1
-min_engine = "0.1.0"
+min_engine = "0.2.0-alpha.1"
 language = "zxx"
 inventory_version = 1
 licence = "MPL-2.0"

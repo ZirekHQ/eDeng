@@ -3,7 +3,7 @@ members = ["crates/*", "xtask"]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 edition = "2021"
 rust-version = "1.85"
 license = "MPL-2.0"
@@ -12,10 +12,10 @@ homepage = "https://zirekhq.github.io/"
 readme = "README.md"
 
 [workspace.dependencies]
-edeng = { version = "=0.1.0-alpha.1", path = "crates/edeng" }
-edeng-kmr = { version = "=0.1.0-alpha.1", path = "crates/edeng-kmr" }
-edeng-normalize = { version = "=0.1.0-alpha.1", path = "crates/edeng-normalize" }
-edeng-testkit = { version = "=0.1.0-alpha.1", path = "crates/edeng-testkit" }
+edeng = { version = "=0.2.0-alpha.1", path = "crates/edeng" }
+edeng-kmr = { version = "=0.2.0-alpha.1", path = "crates/edeng-kmr" }
+edeng-normalize = { version = "=0.2.0-alpha.1", path = "crates/edeng-normalize" }
+edeng-testkit = { version = "=0.2.0-alpha.1", path = "crates/edeng-testkit" }
 
 # Tests and build scripts read word lists of over 100,000 rows.
 [profile.dev.package.edeng]

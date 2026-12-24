@@ -76,6 +76,8 @@ One repository, one package per part.
 - A language ships as a **language pack**: TOML data and compiled lists. A pack holds no program code, so an app can download it.
 - A language package such as `edeng-kmr` is a thin Rust crate. It depends on `edeng`, wraps one pack and exports a constructor.
 - A pack states `schema` and `min_engine`. An older engine rejects a newer pack with a clear error.
+- An engine compares only the three release numbers of `min_engine`. A release whose pack format has new keys therefore takes a new release number, and each pack that uses such a key names it.
+  - Alternative: compare the pre-release parts too. Rejected: the published `0.1.0-alpha.1` engine cannot change, so it would still report an unknown field.
 - `cargo xtask new-pack <code>` starts a pack by copying `edeng-template`, a real crate that every check builds and tests, so it cannot go stale. The code is three lowercase letters (ISO 639-3).
   - Alternative: template files under `xtask/templates/`. Rejected: nothing compiles them without a slow test that builds a generated pack.
   - Alternative: write the files from Rust strings. Rejected: they are harder to read and edit.

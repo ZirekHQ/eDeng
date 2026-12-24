@@ -43,6 +43,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The version is now `0.2.0-alpha.1`, and `edeng-eng`, `edeng-eng-gb`, `edeng-arb` and the pack template need that engine. The `0.1.0-alpha.1` engine now rejects them with `pack needs engine 0.2.0-alpha.1` instead of an unknown field. A test compares every pack with the format of the engine that its `min_engine` names. `schema/released/` keeps the format of each released engine (#191).
 - The design note drops the planned formant synthesizer (#91).
 - The design note ranks replacing eSpeak NG first, with nothing derived from eSpeak, and drops the planned export of rules and corrected words to eSpeak NG (#77).
 - The `NOTICE` of the MPL-2.0 crates no longer credits eSpeak NG, `espeak-ng-rs` or `dengjen`. Those credits are in the `NOTICE` of `edeng-kmr`, the only crate that holds material from them (#86).

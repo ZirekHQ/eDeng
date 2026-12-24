@@ -162,6 +162,12 @@ only and needs `bash`, `jq` and GNU `base64`.
 Run `cargo xtask schema` after you change the pack format. It rewrites `schema/language.schema.json`
 from the loader types. Commit the rewritten file with the format change.
 
+`min_engine` in a pack names the oldest engine that can load it. An engine compares only the three
+release numbers, so `0.2.0-alpha.1` and `0.2.0` count as the same engine. `schema/released/` holds the
+pack format of each released engine. A test fails when a pack uses a key that its `min_engine` does not
+know. Set `min_engine` to the version in `Cargo.toml` then. When `schema/released/` already has a file
+for that version, first raise a release number in `Cargo.toml`, as step 1 of [Cut a release](#cut-a-release) describes.
+
 ## Trace a word
 
 `cargo xtask trace kmr <word>` prints one line for each pass rule that fires, in order:
@@ -532,16 +538,17 @@ If Claude Code does not find a short command name below, add the plugin prefix, 
 
 The four crates share one version. Maintainers release them together.
 
-1. Set the new version in `Cargo.toml`, in `[workspace.package]` and in each `[workspace.dependencies]` entry. Each entry pins the exact version, so keep its `=` prefix. Update the version in the `cargo add` line of `README.md`.
+1. Set the new version in `Cargo.toml`, in `[workspace.package]` and in each `[workspace.dependencies]` entry. Each entry pins the exact version, so keep its `=` prefix. Update the version in the `cargo add` lines of `README.md` and `docs/modules/ROOT/pages/installation.adoc`.
+   When `schema/language.schema.json` changed since the last release, or the engine accepts something in a pack that the last release rejects, raise one of the three release numbers. A new pre-release suffix is not enough, because an engine does not compare it.
 2. Run `cargo check`, then `cargo check --manifest-path fuzz/Cargo.toml`, so both lock files take the new version.
 3. In `CHANGELOG.md`, move the `[Unreleased]` entries under a heading for the new version and date.
-4. Run `cargo xtask check`, then commit the change.
+4. Copy `schema/language.schema.json` to `schema/released/<release numbers>.schema.json`, for example `0.2.0.schema.json` for `0.2.0-alpha.1`. Never change an existing file there: when it differs, go back to step 1 and raise a release number. Run `cargo xtask check`, then commit the change.
 5. Run `cargo publish --workspace --locked --dry-run`. Commit first, because the dry run refuses uncommitted changes. Merge the change to `main`.
 6. Tag that commit on `main` as `v<version>`, for example `v0.1.0-alpha.1`, and push the tag. Finish the [setup](#release-setup) before the first tag.
 7. Approve the `publish` job of the `Release` workflow. A published version cannot be replaced or deleted.
 8. Check that crates.io lists the new version of all four crates.
 
-The workflow stops before publishing when the tag does not match the crate versions, or when the tagged commit is not on `main`.
+The workflow stops before publishing when the tag does not match the crate versions, when the tagged commit is not on `main`, or when `schema/released/` lacks a copy of the current schema for the release.
 
 If the workflow fails before it publishes anything, do not move or reuse the tag. Fix the cause on `main`, then release the next version.
 

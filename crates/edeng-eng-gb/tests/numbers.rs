@@ -64,6 +64,23 @@ fn an_invisible_character_in_the_adds_no_second_the() -> Result<(), Box<dyn Erro
 }
 
 #[test]
+fn a_date_after_the_adds_no_second_the_when_the_data_capitalises_it() -> Result<(), Box<dyn Error>>
+{
+    let pack = include_str!("../pack/language.toml");
+    let capitalised = pack.replace("british = { the = \"the\"", "british = { the = \"The\"");
+    assert_ne!(capitalised, pack);
+    let engine = Phonemizer::from_toml_named("language.toml", &capitalised)?;
+    for text in ["the 5 May", "The 5 May"] {
+        assert_eq!(
+            say(&engine, text),
+            say(&engine, "the fifth of May"),
+            "{text}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn a_date_after_the_and_a_break_keeps_its_own_the() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (

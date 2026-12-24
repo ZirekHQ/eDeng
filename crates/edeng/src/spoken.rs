@@ -146,7 +146,7 @@ fn the_is_written(last: Option<&Token<'_>>, value: &Value, format: &TokenFormat)
     let (Some(british), Some(last), Value::Date { .. }) = (british, last, value) else {
         return false;
     };
-    let the = |word: &str| format.spoken(word).to_lowercase() == british.the;
+    let the = |word: &str| format.spoken(word).to_lowercase() == british.the.to_lowercase();
     matches!(last.kind, TokenKind::Word(word) if the(word))
 }
 

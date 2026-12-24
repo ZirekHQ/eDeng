@@ -105,7 +105,8 @@ pub(crate) fn form(data: &NumberData, line: &str, at: usize) -> Option<(Value, u
 }
 
 /// A day, the name of a month and perhaps a year, as in `9 May 2026`. The
-/// British reading also takes a day with an ordinal suffix, as in `9th May`.
+/// British reading also takes a day with an ordinal suffix, as in `9th May` but
+/// not `9th May's`.
 fn named_date<'a>(data: &NumberData, english: &English, text: &'a str) -> Option<(Value, &'a str)> {
     let (day, rest) = field(text, 1..=2, 1..=31)?;
     let british = english.british.as_ref();
@@ -115,6 +116,9 @@ fn named_date<'a>(data: &NumberData, english: &English, text: &'a str) -> Option
     let rest = rest.strip_prefix(' ')?;
     let mut months = (1u8..).zip(&english.months);
     let (month, rest) = months.find_map(|(month, name)| Some((month, word(rest, name)?)))?;
+    if unsuffixed.is_some() && goes_on_after_apostrophe(rest) {
+        return None;
+    }
     let year = rest.strip_prefix(' ');
     let year = year.and_then(|rest| field(rest, 4..=4, 1000..=2999));
     let (year, rest) = year.map_or((None, rest), |(year, rest)| (Some(year), rest));
@@ -131,6 +135,13 @@ fn after_suffix<'a>(data: &NumberData, text: &'a str) -> Option<&'a str> {
 fn word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     let rest = text.strip_prefix(word).filter(|_| !word.is_empty())?;
     (!rest.starts_with(is_letter)).then_some(rest)
+}
+
+/// Whether `text` starts with an apostrophe and a letter, as after `May` in
+/// `May's`.
+fn goes_on_after_apostrophe(text: &str) -> bool {
+    let rest = text.strip_prefix(['\'', '’']);
+    rest.is_some_and(|rest| rest.starts_with(is_letter))
 }
 
 /// A time and the half of the day after it, as in `3:30 pm`.

@@ -399,7 +399,7 @@ with `Phonemizer::step_count`, which sees only the scans and rules that the engi
 new scan with `steps::add`, and add input that reaches it to the test. The same file times
 `phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run every shape.
 Time a new test with `edeng_testkit::check_linear`, never against a fixed limit: it compares two input
-sizes, so a busy machine does not fail it.
+sizes, so a busy machine is less likely to fail it.
 
 `fuzz/` holds two fuzz targets. `phonemize` reads arbitrary text, notes and caller word lists
 with the Kurmanji pack. `compiled` reads arbitrary `words.bin` files with a small pack. The `Fuzz` workflow

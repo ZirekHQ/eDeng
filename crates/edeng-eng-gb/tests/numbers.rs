@@ -77,6 +77,9 @@ fn an_ordinal_that_is_no_day_of_a_month_stays_an_ordinal() -> Result<(), Box<dyn
         ("the 5th Mayor", "the fifth Mayor"),
         ("the 5th, May", "the fifth, May"),
         ("the 5th man", "the fifth man"),
+        ("the 5th May's vote", "the fifth May's vote"),
+        ("the 5th May’s vote", "the fifth May’s vote"),
+        ("the 5th May\u{ad}'\u{ad}s vote", "the fifth May's vote"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
@@ -165,6 +168,33 @@ fn an_invisible_character_does_not_hide_a_date_or_a_year() -> Result<(), Box<dyn
         ("Ma\u{ad}y, 5th", "May, fifth"),
         ("May\u{ad}5", "May five"),
         ("in 19\u{ad}66", "in nineteen sixty six"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_invisible_character_does_not_hide_a_mark_between_numbers() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1966:1", "one thousand nine hundred and sixty six one"),
+        (
+            "19\u{ad}66:\u{ad}1",
+            "one thousand nine hundred and sixty six one",
+        ),
+        (
+            "1:\u{ad}1966",
+            "one one thousand nine hundred and sixty six",
+        ),
+        (
+            "1\u{ad}:1966",
+            "one one thousand nine hundred and sixty six",
+        ),
+        (
+            "1966-\u{ad}1-1",
+            "one thousand nine hundred and sixty six one one",
+        ),
+        ("19\u{ad}66:\u{ad}", "nineteen sixty six"),
+        ("1966:\u{ad} 1", "nineteen sixty six: one"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())

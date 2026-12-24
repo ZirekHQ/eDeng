@@ -166,6 +166,27 @@ fn an_invisible_character_does_not_hide_a_date_or_a_year() -> Result<(), Box<dyn
 }
 
 #[test]
+fn an_invisible_character_does_not_hide_a_mark_between_numbers() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1966:1", "one thousand nine hundred sixty six one"),
+        (
+            "19\u{ad}66:\u{ad}1",
+            "one thousand nine hundred sixty six one",
+        ),
+        ("1:\u{ad}1966", "one one thousand nine hundred sixty six"),
+        ("1\u{ad}:1966", "one one thousand nine hundred sixty six"),
+        (
+            "1966-\u{ad}1-1",
+            "one thousand nine hundred sixty six one one",
+        ),
+        ("19\u{ad}66:\u{ad}", "nineteen sixty six"),
+        ("1966:\u{ad} 1", "nineteen sixty six: one"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_list_of_numbers_is_no_decimal() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1,2,3", "one, two, three"),

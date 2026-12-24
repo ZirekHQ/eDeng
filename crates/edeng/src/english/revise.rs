@@ -5,9 +5,8 @@
 use edeng_normalize::{is_year, Agreement, Digits, English, NumberData, Value};
 
 use super::PERIODS;
-use crate::forms::{follows, goes_on};
 use crate::token::{is_letter, Token, TokenKind};
-use crate::visible::{is_invisible, shows};
+use crate::visible::{shows, visible_chars};
 
 /// Rewrites the tokens whose reading depends on their neighbours.
 pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
@@ -115,7 +114,7 @@ fn ordinal<'t>(token: &'t Token<'_>) -> Option<&'t Digits> {
 /// `5-year`.
 fn starts_compound(line: &str, token: &Token<'_>) -> bool {
     let after = line.get(token.span.end..).unwrap_or_default();
-    let mut seen = after.chars().filter(|c| !is_invisible(*c));
+    let mut seen = visible_chars(after);
     seen.next() == Some('-') && seen.next().is_some_and(is_letter)
 }
 
@@ -128,12 +127,18 @@ fn counts(token: &Token<'_>) -> bool {
     }
 }
 
-/// Whether a mark joins the token to another number.
+/// Whether a mark joins the token to another number. Invisible characters do
+/// not count.
 fn joined(line: &str, token: &Token<'_>) -> bool {
     let before = line.get(..token.span.start).unwrap_or_default();
     let after = line.get(token.span.end..).unwrap_or_default();
-    let mut marks = ['-', '–', '/', ':', '.'].into_iter();
-    marks.any(|mark| follows(before, mark) || goes_on(after, mark))
+    joins(visible_chars(before).rev()) || joins(visible_chars(after))
+}
+
+/// Whether `chars` starts with a mark that joins numbers, then a digit.
+fn joins(mut chars: impl Iterator<Item = char>) -> bool {
+    let mark = |c| matches!(c, '-' | '–' | '/' | ':' | '.');
+    chars.next().is_some_and(mark) && chars.next().is_some_and(|c| c.is_ascii_digit())
 }
 
 /// Puts the currency of a sum after its magnitude, as in `$5 million`.

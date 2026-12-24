@@ -20,7 +20,7 @@ impl<'a> Visible<'a> {
                 gaps: Vec::new(),
             };
         }
-        let text = line.chars().filter(|c| !is_invisible(*c)).collect();
+        let text = visible_chars(line).collect();
         Self {
             text: Cow::Owned(text),
             gaps: gaps(line),
@@ -54,8 +54,12 @@ fn gaps(line: &str) -> Vec<(usize, usize)> {
 
 /// Whether `written` is `text` once its invisible characters are removed.
 pub(crate) fn shows(written: &str, text: &str) -> bool {
-    let visible = written.chars().filter(|c| !is_invisible(*c));
-    visible.eq(text.chars())
+    visible_chars(written).eq(text.chars())
+}
+
+/// The characters of `text` without its invisible ones.
+pub(crate) fn visible_chars(text: &str) -> impl DoubleEndedIterator<Item = char> + '_ {
+    text.chars().filter(|c| !is_invisible(*c))
 }
 
 /// Whether `c` is one of U+00AD, U+034F, U+061C, U+180E, U+200B to U+200F,

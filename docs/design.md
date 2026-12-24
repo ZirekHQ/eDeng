@@ -370,7 +370,7 @@ Alternatives considered for the compiled list:
 
 ## 11. Testing
 
-All levels exist before release 0.1.
+All levels exist before release 0.2.
 
 | Level | Checks | Blocks a merge |
 |---|---|---|

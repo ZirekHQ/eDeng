@@ -151,6 +151,26 @@ fn an_invisible_character_in_the_adds_no_second_the() -> Result<(), Box<dyn Erro
 }
 
 #[test]
+fn an_invisible_character_does_not_hide_a_date_or_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("Ma\u{ad}y 5th", "May the fifth"),
+        ("May \u{ad}5th", "May the fifth"),
+        ("May\u{200b} 5th", "May the fifth"),
+        ("May 5\u{ad}th", "May the fifth"),
+        ("Ma\u{ad}y 5", "May the fifth"),
+        ("May \u{ad}5", "May the fifth"),
+        ("May 5\u{ad}", "May the fifth"),
+        ("May 2\u{ad}1", "May the twenty first"),
+        ("the Ma\u{ad}y 5th election", "the May fifth election"),
+        ("Ma\u{ad}y, 5th", "May, fifth"),
+        ("May\u{ad}5", "May five"),
+        ("in 19\u{ad}66", "in nineteen sixty six"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_date_after_the_adds_no_second_the_when_the_data_capitalises_it() -> Result<(), Box<dyn Error>>
 {
     let pack = include_str!("../pack/language.toml");

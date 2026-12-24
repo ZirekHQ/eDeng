@@ -153,6 +153,19 @@ fn a_month_before_its_day_is_a_date() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn an_invisible_character_does_not_hide_a_date_or_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("Ma\u{ad}y 5", "May fifth"),
+        ("May \u{ad}5", "May fifth"),
+        ("May 5\u{ad}, 2026", "May fifth, twenty twenty six"),
+        ("in 19\u{ad}66", "in nineteen sixty six"),
+        ("in 1966\u{200b}", "in nineteen sixty six"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_list_of_numbers_is_no_decimal() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1,2,3", "one, two, three"),

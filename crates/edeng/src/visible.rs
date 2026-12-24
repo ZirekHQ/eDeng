@@ -52,6 +52,12 @@ fn gaps(line: &str) -> Vec<(usize, usize)> {
         .collect()
 }
 
+/// Whether `written` is `text` once its invisible characters are removed.
+pub(crate) fn shows(written: &str, text: &str) -> bool {
+    let visible = written.chars().filter(|c| !is_invisible(*c));
+    visible.eq(text.chars())
+}
+
 /// Whether `c` is one of U+00AD, U+034F, U+061C, U+180E, U+200B to U+200F,
 /// U+202A to U+202E, U+2060 to U+2064, U+2066 to U+206F and U+FEFF.
 pub(crate) fn is_invisible(c: char) -> bool {

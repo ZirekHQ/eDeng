@@ -7,7 +7,7 @@ use edeng_normalize::{is_year, Agreement, Digits, English, NumberData, Value};
 use super::PERIODS;
 use crate::forms::{follows, goes_on};
 use crate::token::{is_letter, Token, TokenKind};
-use crate::visible::is_invisible;
+use crate::visible::{is_invisible, shows};
 
 /// Rewrites the tokens whose reading depends on their neighbours.
 pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
@@ -34,7 +34,7 @@ fn before<'t, 'a>(tokens: &'t [Token<'a>], at: usize, back: usize) -> Option<&'t
 
 /// The digits of a number that is written as bare digits, with no sign, no mark
 /// that joins it to another number, and no unit, currency, `%`, magnitude word
-/// or fraction after it.
+/// or fraction after it. Invisible characters in the number do not count.
 fn bare<'t>(
     tokens: &'t [Token<'_>],
     at: usize,
@@ -46,7 +46,7 @@ fn bare<'t>(
         return None;
     };
     let written = line.get(token.span.start..token.span.end)?;
-    let plain = written == amount.integer.as_str() && !amount.negative;
+    let plain = shows(written, amount.integer.as_str()) && !amount.negative;
     let signed = before(tokens, at, 1).is_some_and(|last| last.kind == TokenKind::Minus);
     let next = tokens.get(at + 1);
     let counted = next.is_some_and(|next| {
@@ -75,8 +75,9 @@ fn month_day(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> 
     let TokenKind::Word(name) = month.kind else {
         return None;
     };
-    let spaced = line.get(month.span.end..tokens.get(at)?.span.start) == Some(" ");
-    let named = english.months.iter().any(|month| month == name);
+    let gap = line.get(month.span.end..tokens.get(at)?.span.start)?;
+    let spaced = shows(gap, " ");
+    let named = english.months.iter().any(|month| shows(name, month));
     let day = digits.as_str().parse::<u8>().ok()?;
     let said = || Value::ordinal(digits.clone(), "", Agreement::default());
     (spaced && named && (1..=31).contains(&day)).then(said)

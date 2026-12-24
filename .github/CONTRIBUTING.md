@@ -90,7 +90,11 @@ aligned. Do not add a spelling for a row whose sounds are wrong: correct the row
 
 `cargo xtask eng-gb-words` writes `crates/edeng-eng-gb/pack/words.tsv` from the American lists. Run it
 after each change to those lists, the rules or the spellings; a test fails when the committed list differs.
-If you save `words.tsv` while the command runs, it fails and writes nothing. `cargo xtask eng-words` does the same.
+Do not edit `words.tsv` while the command runs. If the file changed, the command fails and leaves it as it is,
+but it checks just before it replaces the file, so a save after the check is lost. `cargo xtask eng-words` does the same.
+
+The engine takes the first row whose condition holds. The command puts the noted rows of a word with a condition
+first, in the order that you give them, and the row without a condition last.
 
 `xtask/src/eng_british/rules.toml` holds the rules. The first rule that fits a sound converts it, and
 a sound that no rule fits stays. Every condition reads the American sounds. Each rule has example

@@ -70,7 +70,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `edeng-eng` cuts `'s` as a suffix, so `Kate's` has the vowel of `Kate`, and reads `skied` and `taxied` with the vowel of `ski` and `taxi`. An `i` at the end of a word reads as in `taxi`, unless an earlier rule reads it (#49).
 - A year range that ends in `00` of the next century, such as `1999-00`, is read as years. `$1/2 million` reads as "one half million dollars", and `01/2 km` keeps its unit singular (#49).
 - A build of `edeng-eng-words` names the file and line of a fault in the manifest. `cargo xtask eng-words` fails instead of sharing its staging file with another run. It also keeps the old list when a new row repeats an unconditional reading of `homographs.tsv`, which would fail the build (#49).
-- `cargo xtask eng-words` and `cargo xtask eng-gb-words` fail when their word list changes during the run, so a correction saved in that time is kept (#162).
+- `cargo xtask eng-words` and `cargo xtask eng-gb-words` fail when their word list changes during the run, so they do not overwrite a correction saved in that time. The check runs just before the command replaces the file, so a save after the check is lost (#162).
 - `Phonemizer::sections` lists the suffix of a part when a caller entry for another part sets the whole-word entry aside. It also lists the suffix of a camel-case word that is read from the entry of its whole stem (#49).
 
 ## [0.1.0-alpha.1] - 2026-12-15

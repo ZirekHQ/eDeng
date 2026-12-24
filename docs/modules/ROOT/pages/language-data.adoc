@@ -109,7 +109,7 @@ The engine guesses what a written number means:
 * `555-1234` is a telephone number, not a range.
 * `5-10`, `5–10`, `2024-25` and `1999-00` are ranges. A unit or currency after a range is plural.
 * A slash is a fraction over 2 to 10, 16, 32 or 100: `3/4` is "three quarters", and `9/11` is two numbers. After a currency sign it is a fraction only before a magnitude, as in `$1/2 million`.
-* `May 5` is "May fifth", and `3pm` is "three p m".
+* `May 5` is "May fifth", or "May the fifth" in a pack with `british`, and `3pm` is "three p m".
 * `$5 million` is "five million dollars", and `$.99` is "ninety nine cents".
 * `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
 
@@ -125,6 +125,14 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 |"March fourth, twenty twenty five"
 |"the third of April, twenty twenty five". A `the` directly before the date is not said twice, unless a comma or a line break stands between them.
 
+|`5th May 2025`
+|"fifth May twenty twenty five"
+|"the fifth of May twenty twenty five". `5th of May` is read as written, with no added "the".
+
+|`May 5`
+|"May fifth"
+|"May the fifth", also for `May 5th`.
+
 |`1,250`
 |"one thousand two hundred fifty"
 |"one thousand two hundred and fifty"
@@ -137,8 +145,6 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 |"three pounds and fifty pence"
 |"three pounds fifty". Below ten pence, "and" and "pence" stay: `£3.05` is "three pounds and five pence".
 |===
-
-`May 5` is "May fifth" in both.
 
 [#word-lists]
 == Word lists

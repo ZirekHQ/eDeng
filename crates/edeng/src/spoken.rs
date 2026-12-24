@@ -124,7 +124,7 @@ fn ends(value: &Value, english: &English, data: &NumberData) -> Option<Vec<Piece
 }
 
 /// What is said for a number, after "and" if it is the fraction of a mixed
-/// number.
+/// number, or after "the" if it is a British day after its month.
 fn number(
     last: Option<&Token<'_>>,
     value: &Value,
@@ -132,10 +132,19 @@ fn number(
     format: &TokenFormat,
 ) -> Vec<Piece> {
     let data = &format.numbers;
-    let and = mixed_and(last, value, data);
+    let joint = mixed_and(last, value, data).or_else(|| month_the(value, data));
     let said = amount(value, next, data).into_iter();
     let written = usize::from(the_is_written(last, value, format));
-    and.into_iter().chain(said.skip(written)).collect()
+    joint.into_iter().chain(said.skip(written)).collect()
+}
+
+/// The "the" between a month and its day in the British reading, as in `May 5`.
+/// [`revise`](crate::english::revise) makes an ordinal value only for such a
+/// day: other ordinals are [`TokenKind::Ordinal`].
+fn month_the(value: &Value, data: &NumberData) -> Option<Piece> {
+    let british = data.english.as_ref()?.british.as_ref()?;
+    let day = matches!(value, Value::Ordinal { .. });
+    day.then(|| Piece::Word(british.the.clone()))
 }
 
 /// Whether the text already has the "the" that a British date starts with, as

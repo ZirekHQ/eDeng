@@ -96,7 +96,7 @@ fn map(list: Option<&Words>) -> BTreeMap<String, String> {
 pub(crate) fn form(data: &NumberData, line: &str, at: usize) -> Option<(Value, usize)> {
     let english = data.english.as_ref()?;
     let (before, text) = (line.get(..at)?, line.get(at..)?);
-    let found = named_date(english, text)
+    let found = named_date(data, english, text)
         .or_else(|| half_day(data, line, at))
         .or_else(|| fraction(data, before, text))
         .or_else(|| range(data, before, text));
@@ -104,9 +104,14 @@ pub(crate) fn form(data: &NumberData, line: &str, at: usize) -> Option<(Value, u
     Some((value, text.len() - rest.len()))
 }
 
-/// A day, the name of a month and perhaps a year, as in `9 May 2026`.
-fn named_date<'a>(english: &English, text: &'a str) -> Option<(Value, &'a str)> {
+/// A day, the name of a month and perhaps a year, as in `9 May 2026`. The
+/// British reading also takes a day with an ordinal suffix, as in `9th May`.
+fn named_date<'a>(data: &NumberData, english: &English, text: &'a str) -> Option<(Value, &'a str)> {
     let (day, rest) = field(text, 1..=2, 1..=31)?;
+    let british = english.british.as_ref();
+    let suffix = rest.strip_prefix('-').unwrap_or(rest);
+    let unsuffixed = british.and_then(|_| after_suffix(data, suffix));
+    let rest = unsuffixed.unwrap_or(rest);
     let rest = rest.strip_prefix(' ')?;
     let mut months = (1u8..).zip(&english.months);
     let (month, rest) = months.find_map(|(month, name)| Some((month, word(rest, name)?)))?;
@@ -114,6 +119,12 @@ fn named_date<'a>(english: &English, text: &'a str) -> Option<(Value, &'a str)> 
     let year = year.and_then(|rest| field(rest, 4..=4, 1000..=2999));
     let (year, rest) = year.map_or((None, rest), |(year, rest)| (Some(year), rest));
     Some((Value::date(day, month, year), rest))
+}
+
+/// The text after an ordinal suffix of the pack, if `text` starts with one.
+fn after_suffix<'a>(data: &NumberData, text: &'a str) -> Option<&'a str> {
+    let mut suffixes = data.ordinals.iter();
+    suffixes.find_map(|suffix| word(text, suffix))
 }
 
 /// The text after `word`, if `text` starts with it and no letter follows.
@@ -218,8 +229,7 @@ fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &
 
 /// Whether `rest` makes the number before it a time or an ordinal.
 fn continues(data: &NumberData, rest: &str) -> bool {
-    let mut ordinals = data.ordinals.iter();
-    goes_on(rest, ':') || ordinals.any(|suffix| word(rest, suffix).is_some())
+    goes_on(rest, ':') || after_suffix(data, rest).is_some()
 }
 
 /// One end of a range: its size, its amount and the text after it.

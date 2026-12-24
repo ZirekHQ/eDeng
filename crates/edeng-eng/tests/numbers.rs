@@ -142,6 +142,9 @@ fn a_month_before_its_day_is_a_date() -> Result<(), Box<dyn Error>> {
         ("May 5, 2026", "May fifth, twenty twenty six"),
         ("on May 21", "on May twenty first"),
         ("May 40", "May forty"),
+        ("on May 21st", "on May twenty first"),
+        ("5th May 2025", "fifth May twenty twenty five"),
+        ("the 5th of May 2025", "the fifth of May twenty twenty five"),
         ("I may 5 times", "I may five times"),
     ];
     assert_eq!(differences(&pairs)?, "");

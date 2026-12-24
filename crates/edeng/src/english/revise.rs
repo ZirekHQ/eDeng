@@ -6,7 +6,7 @@ use edeng_normalize::{is_year, Agreement, Digits, English, NumberData, Value};
 
 use super::PERIODS;
 use crate::forms::{follows, goes_on};
-use crate::token::{Token, TokenKind};
+use crate::token::{is_letter, Token, TokenKind};
 
 /// Rewrites the tokens whose reading depends on their neighbours.
 pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
@@ -66,9 +66,16 @@ fn year(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Optio
     is_year(amount).then(|| Value::year(digits.clone()))
 }
 
-/// A day of 1 to 31 one space after the name of a month, as in `May 5`.
+/// A day of 1 to 31 one space after the name of a month, as in `May 5`, or in
+/// the British reading also `May 5th`.
 fn month_day(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Option<Value> {
-    let digits = bare(tokens, at, line, english)?;
+    let suffixed = || {
+        english
+            .british
+            .as_ref()
+            .and_then(|_| ordinal(tokens, at, line))
+    };
+    let digits = bare(tokens, at, line, english).or_else(suffixed)?;
     let month = before(tokens, at, 1)?;
     let TokenKind::Word(name) = month.kind else {
         return None;
@@ -76,8 +83,23 @@ fn month_day(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> 
     let spaced = line.get(month.span.end..tokens.get(at)?.span.start) == Some(" ");
     let named = english.months.iter().any(|month| month == name);
     let day = digits.as_str().parse::<u8>().ok()?;
-    let ordinal = || Value::ordinal(digits.clone(), "", Agreement::default());
-    (spaced && named && (1..=31).contains(&day)).then(ordinal)
+    let said = || Value::ordinal(digits.clone(), "", Agreement::default());
+    (spaced && named && (1..=31).contains(&day)).then(said)
+}
+
+/// The digits of a number that is written with an ordinal suffix and is no part
+/// of a compound, as `1st-class` is.
+fn ordinal<'t>(tokens: &'t [Token<'_>], at: usize, line: &str) -> Option<&'t Digits> {
+    let token = tokens.get(at)?;
+    let TokenKind::Ordinal { value, .. } = &token.kind else {
+        return None;
+    };
+    let Value::Ordinal { value, .. } = value else {
+        return None;
+    };
+    let after = line.get(token.span.end..)?.strip_prefix('-');
+    let compound = after.is_some_and(|rest| rest.starts_with(is_letter));
+    (!compound).then_some(value)
 }
 
 /// Whether the token names what the number before it counts.

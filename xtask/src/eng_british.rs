@@ -3,14 +3,15 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
+use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 
-use edeng::Phonemizer;
+use edeng::{LexiconError, Phonemizer};
 use serde::Deserialize;
 use toml::Spanned;
 
-use crate::eng_align::{self, unstressed, Aligner};
+use crate::eng_align::{self, unstressed, Aligner, LISTS};
 use crate::eng_words::{refusals, replace};
 use crate::schema::root;
 
@@ -90,9 +91,36 @@ struct Converter<'l> {
     listed: Listed<'l>,
 }
 
-/// A row by its word, whether it has no condition, and its condition, so that
+type Rows = BTreeMap<Key, Row>;
+/// The word of a row, whether it has no condition, and its condition, so that
 /// the rows of a word with a condition come first.
-type Rows = BTreeMap<(String, bool, String), String>;
+type Key = (String, bool, String);
+
+/// A row of the British list and the row of a committed list that it comes from.
+#[derive(Clone)]
+struct Row {
+    text: String,
+    place: Place,
+}
+
+impl Row {
+    fn with_text(&self, text: String) -> Self {
+        Self { text, ..*self }
+    }
+}
+
+/// A line of a file, counted from 1.
+#[derive(Clone, Copy)]
+struct Place {
+    path: &'static str,
+    line: usize,
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.path, self.line)
+    }
+}
 
 impl File {
     /// The rules with each `@<class>` replaced by its sounds, and the `reduced`
@@ -114,6 +142,9 @@ impl Rule {
         self.after = expand(&self.after, classes)?;
         let before = self.before.iter().map(|sounds| expand(sounds, classes));
         self.before = before.collect::<Result<_, _>>()?;
+        if let Some(class) = self.sound.iter().find(|sound| sound.starts_with('@')) {
+            return Err(format!("`sound` takes no class, but has `{class}`"));
+        }
         if self.examples.is_empty() {
             return Err("the rule has no example".to_string());
         }
@@ -294,21 +325,27 @@ impl<'l> Converter<'l> {
         rules.find(|rule| rule.fits(word, at, &self.listed))
     }
 
-    /// The British row of each American one.
+    /// The British row of each American one. `lists` holds the text of each of
+    /// `LISTS`, in that order.
     fn rows(&self, lists: &[String]) -> Result<Rows, String> {
-        let lines = lists.iter().flat_map(|list| list.lines().skip(1));
-        lines.map(|line| self.row(line)).collect()
+        let lists = LISTS.into_iter().zip(lists);
+        let lines = lists.flat_map(|(path, list)| placed(path, list));
+        lines.map(|(place, line)| self.row(place, line)).collect()
     }
 
-    fn row(&self, line: &str) -> Result<((String, bool, String), String), String> {
+    fn row(&self, place: Place, line: &str) -> Result<(Key, Row), String> {
         let (word, say, _, when) = cells(line);
         let said = self.convert(word, say);
-        let said = said.ok_or_else(|| format!("`{word}`: {say} is not American phonemes"))?;
-        Ok((
-            key(word, when),
-            self::line(word, &format!("/{said}/"), when),
-        ))
+        let fault = || format!("{place}: `{word}`: {say} is not American phonemes");
+        let text = self::line(word, &format!("/{}/", said.ok_or_else(fault)?), when);
+        Ok((key(word, when), Row { text, place }))
     }
+}
+
+/// The lines of `list` after its header, with their places in the file at `path`.
+fn placed<'l>(path: &'static str, list: &'l str) -> impl Iterator<Item = (Place, &'l str)> {
+    let lines = (1..).zip(list.lines()).skip(1);
+    lines.map(move |(line, text)| (Place { path, line }, text))
 }
 
 fn cells(line: &str) -> (&str, &str, &str, &str) {
@@ -323,38 +360,67 @@ fn line(word: &str, say: &str, when: &str) -> String {
     text.trim_end_matches('\t').to_string()
 }
 
-fn key(word: &str, when: &str) -> (String, bool, String) {
-    (word.to_string(), when.is_empty(), when.to_string())
+fn key(word: &str, when: &str) -> Key {
+    let when = condition(when);
+    (word.to_string(), when.is_empty(), when)
+}
+
+/// The normal form of `when`: the same text for any order, case and spacing of
+/// its terms.
+fn condition(when: &str) -> String {
+    let when = when.to_lowercase();
+    let term = |term: &str| term.split('=').map(str::trim).collect::<Vec<_>>().join("=");
+    let mut terms: Vec<_> = when.split(',').map(term).collect();
+    terms.sort();
+    terms.join(",")
 }
 
 /// The rows of the British list that have a note, also those of words that the
-/// American lists lack.
+/// American lists lack. Two such rows of one word with the same condition are an
+/// error.
 fn noted(current: &str) -> Result<Rows, String> {
-    let mut lines = current.lines();
-    if lines.next().is_some_and(|header| header != HEADER) {
+    if current.lines().next().is_some_and(|first| first != HEADER) {
         return Err(format!("{LIST}:1: the header is not `{HEADER}`"));
     }
-    let rows = lines.map(|line| (cells(line), line));
-    let noted = rows.filter(|((_, _, note, _), _)| !note.is_empty());
-    Ok(noted
-        .map(|((word, _, _, when), line)| (key(word, when), line.to_string()))
-        .collect())
+    let mut noted = Rows::new();
+    let rows = placed(LIST, current).map(|(place, text)| (place, text, cells(text)));
+    for (place, text, (word, _, _, when)) in rows.filter(|(.., cells)| !cells.2.is_empty()) {
+        let text = text.to_string();
+        if let Some(first) = noted.insert(key(word, when), Row { text, place }) {
+            return Err(repeated(word, place, first.place));
+        }
+    }
+    Ok(noted)
+}
+
+fn repeated(word: &str, place: Place, first: Place) -> String {
+    let line = first.line;
+    format!("{place}: `{word}` has a noted row with the same condition on line {line}")
 }
 
 /// The British list of the American `lists`, with British spellings and with the
-/// noted rows of `current` in place of theirs. A row that `engine` refuses is an error.
+/// noted rows of `current` in place of theirs. A row that `engine` refuses is an
+/// error, which names the committed row that it comes from.
 fn converted(engine: &Phonemizer, lists: &[String], current: &str) -> Result<String, String> {
     let mut rows = Converter::new(RULES, lists)?.rows(lists)?;
     let noted = noted(current)?;
     rows.extend(noted.clone());
     let mut rows = Spellings::new()?.add(rows)?;
     rows.extend(noted);
-    let lines = std::iter::once(HEADER).chain(rows.values().map(String::as_str));
+    let lines = std::iter::once(HEADER).chain(rows.values().map(|row| row.text.as_str()));
     let list: String = lines.flat_map(|line| [line, "\n"]).collect();
     match refusals(engine, &list).first() {
-        Some((word, why)) => Err(format!("`{word}`: {}", why.message)),
+        Some((word, why)) => Err(refused(&rows, word, why)),
         None => Ok(list),
     }
+}
+
+/// The error for the `word` that the engine refuses on a line of the list that
+/// `rows` make.
+fn refused(rows: &Rows, word: &str, why: &LexiconError) -> String {
+    let row = why.line.checked_sub(2).and_then(|at| rows.values().nth(at));
+    let place = row.map_or_else(|| LIST.to_string(), |row| row.place.to_string());
+    format!("{place}: `{word}`: {}", why.message)
 }
 
 fn read(path: &str) -> Result<String, String> {

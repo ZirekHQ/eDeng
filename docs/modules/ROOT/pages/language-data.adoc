@@ -123,7 +123,7 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 
 |`3/4/2025`
 |"March fourth, twenty twenty five"
-|"the third of April, twenty twenty five". A `the` in the text before the date is not said twice.
+|"the third of April, twenty twenty five". A `the` directly before the date is not said twice, unless a comma or a line break stands between them.
 
 |`1,250`
 |"one thousand two hundred fifty"

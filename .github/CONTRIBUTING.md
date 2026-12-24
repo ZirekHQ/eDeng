@@ -106,7 +106,8 @@ because the pack drops the silent ones when it reads. A rule may name:
 - `say`: the British sounds, which take the stress mark, unless the list `reduced` at the top of the
   file names them. `onset` comes before the mark.
 
-In `after` and `before`, `@<class>` stands for the sounds of that name under `[classes]`.
+In `after` and `before`, `@<class>` stands for the sounds of that name under `[classes]`. `sound` takes
+no class.
 
 `xtask/src/eng_british/spellings.toml` holds the British spellings, such as `our` for `or` in
 `colour`. The British spelling gets the reading of the American word, also when the American lists

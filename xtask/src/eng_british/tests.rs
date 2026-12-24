@@ -108,15 +108,66 @@ fn a_row_that_the_british_pack_refuses_is_an_error() -> Outcome {
     let current = "written\tsay\tnote\twhen\ngo\t/ɡˈoʊ/\tAmerican\n";
     let made = converted(&engine()?, &list("a\t/ə/\n"), current);
     let error = made.err().unwrap_or_default();
-    assert!(error.starts_with("`go`: "), "{error}");
+    assert!(error.starts_with(&format!("{LIST}:2: `go`: ")), "{error}");
     Ok(())
 }
 
 #[test]
-fn a_say_that_is_not_american_phonemes_is_an_error() -> Outcome {
-    let made = converted(&engine()?, &list("cat\t/kyt/\n"), "");
+fn a_refused_british_spelling_names_the_row_it_comes_from() -> Outcome {
+    let current = format!("{HEADER}\nold\t/ˈəʊld/\nanalyze\t/kˈoʊ/\tAmerican\n");
+    let made = converted(&engine()?, &list("a\t/ə/\n"), &current);
     let error = made.err().unwrap_or_default();
-    assert!(error.starts_with("`cat`: "), "{error}");
+    let want = format!("{LIST}:3: `analyse`: ");
+    assert!(error.starts_with(&want), "{error}");
+    Ok(())
+}
+
+#[test]
+fn a_british_spelling_keeps_the_place_of_its_row() -> Outcome {
+    let current = format!("{HEADER}\nfavor\t/oʊ/\tAmerican\nfavor\t/ə/\tby hand\ttype=verb\n");
+    let rows = Spellings::new()?.add(noted(&current)?)?;
+    let places = rows.values().map(|row| (row.text.as_str(), row.place.line));
+    let want = [
+        ("favor\t/ə/\tby hand\ttype=verb", 3),
+        ("favor\t/oʊ/\tAmerican", 2),
+        ("favour\t/ə/\t\ttype=verb", 3),
+        ("favour\t/oʊ/", 2),
+    ];
+    assert_eq!(places.collect::<Vec<_>>(), want);
+    Ok(())
+}
+
+#[test]
+fn a_second_noted_row_with_the_same_condition_is_an_error() -> Outcome {
+    let first = "use\t/jˈuː/\tby hand\n";
+    let other = "use\t/jˈuːz/\tby hand\ttype=verb\n";
+    assert_eq!(noted(&format!("{HEADER}\n{first}{other}"))?.len(), 2);
+    let error = noted(&format!("{HEADER}\n{first}{other}use\t/jˈuːs/\tagain\n")).err();
+    let want = format!("{LIST}:4: `use` has a noted row with the same condition on line 2");
+    assert_eq!(error, Some(want));
+    Ok(())
+}
+
+#[test]
+fn a_condition_is_the_same_in_another_order_case_or_spacing() {
+    let first = "use\t/jˈuː/\tby hand\ttype=verb,next=a\n";
+    let want = format!("{LIST}:3: `use` has a noted row with the same condition on line 2");
+    for when in [
+        "next=a,type=verb",
+        "type=verb,next=A",
+        " type = verb, next=a",
+    ] {
+        let error = noted(&format!("{HEADER}\n{first}use\t/jˈuːs/\tagain\t{when}\n")).err();
+        assert_eq!(error.as_ref(), Some(&want), "{when}");
+    }
+}
+
+#[test]
+fn a_say_that_is_not_american_phonemes_is_an_error() -> Outcome {
+    let first = eng_align::LISTS[0];
+    let made = converted(&engine()?, &list("a\t/ə/\ncat\t/kyt/\n"), "");
+    let error = made.err().unwrap_or_default();
+    assert!(error.starts_with(&format!("{first}:3: `cat`: ")), "{error}");
     Ok(())
 }
 
@@ -128,6 +179,15 @@ fn a_rule_error_names_the_file_and_the_line() {
     assert_eq!(error, Some(want));
     let error = File::read(&format!("{HEAD}[[rule]]\nsounds = 1\n")).err();
     assert!(error.is_some_and(|e| e.contains(RULES_PATH) && e.contains("line 6")));
+}
+
+#[test]
+fn a_class_in_the_sounds_of_a_rule_is_an_error() {
+    let rule =
+        "X = [\"a\"]\n[[rule]]\nsound = [\"@X\"]\nsay = \"a\"\nexamples = [[\"a\", \"a\"]]\n";
+    let error = File::read(&format!("{HEAD}{rule}")).err();
+    let want = format!("{RULES_PATH}:6: `sound` takes no class, but has `@X`");
+    assert_eq!(error, Some(want));
 }
 
 #[test]

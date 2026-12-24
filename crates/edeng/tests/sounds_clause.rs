@@ -181,6 +181,31 @@ fn caller_phonemes_are_context_but_are_never_rewritten() -> Outcome {
     Ok(())
 }
 
+fn with_fixed(symbol: &str) -> Result<Phonemizer, LoadError> {
+    let a = |count| vec!["\"a\""; count].join(", ");
+    load(&format!(
+        "{LINKING}\n[numbers.fixed]\n{symbol}\n[numbers.words]\nunits = [{twenty}]\n\
+         tens = [{eight}]\nhundred = \"a\"\nthousand = \"a\"\nmillion = \"a\"\nand = \"a\"\n\
+         minus = \"a\"\nvowels = \"ao\"\ndate_linking = [\"a\", \"a\"]\n\
+         [numbers.calendar]\nmonths = [{twelve}]\n[numbers.clock]\nhour = \"a\"\nquarter = \"a\"\n\
+         half = \"a\"\nto = \"a\"\nminute = \"a\"\nsecond = \"a\"\n\
+         [numbers.ordinal]\nplain = [\"a\", \"a\"]\nformal = [\"a\", \"a\"]\n",
+        twenty = a(20),
+        eight = a(8),
+        twelve = a(12)
+    ))
+}
+
+#[test]
+fn a_fixed_symbol_is_context_but_is_never_rewritten() -> Outcome {
+    let engine = with_fixed("\"%\" = \"kar\"")?;
+    assert_eq!(say(&engine, "% ta"), "kar ta.");
+    assert_eq!(say(&engine, "kar %"), "ka kar.");
+    let engine = with_fixed("\"%\" = \"a\"")?;
+    assert_eq!(say(&engine, "kar %"), "kar a.");
+    Ok(())
+}
+
 #[test]
 fn a_match_does_not_reach_into_caller_phonemes() -> Outcome {
     let engine = load(&rules(

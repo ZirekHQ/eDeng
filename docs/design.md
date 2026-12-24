@@ -300,7 +300,7 @@ The `edeng-eng-gb` pack, language `eng-GB`, writes Standard Southern British (SS
 - `the` reads `ði` before a vowel sound in the same phrase, as in `the apple` and `the hour`, and `ðə` elsewhere (#179). A rule of the same pass changes `ðə` only when it is a whole word, so `Editha` keeps its `ə`.
   - Alternative, a second row for `the` in the word list with a condition: not taken, because a condition names one written word or a word type, not the first sound of the next word.
   - Limit: `the` keeps `ə` when a hyphen joins it to another word, as in `state-of-the art`. The pass sees no word boundary at that hyphen.
-- Limit: the pack has no suffixes, and it reads the BATH set with `æ`. The BATH words come from the reviewer lists of #90.
+- Limit: the pack has no suffixes. It keeps the American reading of a word that no rule can derive: the BATH set (`æ`) and single words such as `clerk`, `tomato`, `schedule` and `z`. Their British readings come from the reviewer lists of #90.
 
 ### Modern Standard Arabic sound set
 

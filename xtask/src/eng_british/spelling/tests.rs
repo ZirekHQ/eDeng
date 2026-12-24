@@ -1,5 +1,6 @@
 use super::*;
 use crate::eng_align;
+use crate::eng_british::{Place, Row};
 
 type Outcome = Result<(), String>;
 
@@ -21,14 +22,15 @@ fn listed(lists: &[String]) -> Vec<&str> {
 fn rows(lines: &[&str]) -> Rows {
     let row = |line: &&str| {
         let (word, _, _, when) = cells(line);
-        (key(word, when), (*line).to_string())
+        let (text, place) = ((*line).to_string(), Place { path: "", line: 0 });
+        (key(word, when), Row { text, place })
     };
     lines.iter().map(row).collect()
 }
 
 fn added(lines: &[&str]) -> Result<Vec<String>, String> {
     let rows = spellings()?.add(rows(lines))?;
-    Ok(rows.into_values().collect())
+    Ok(rows.into_values().map(|row| row.text).collect())
 }
 
 #[test]

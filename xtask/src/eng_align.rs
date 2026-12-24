@@ -17,7 +17,7 @@ const SYMBOLS: &str = include_str!("../../crates/edeng-eng/arpabet.tsv");
 const SYMBOLS_PATH: &str = "crates/edeng-eng/arpabet.tsv";
 const SPELLINGS: &str = include_str!("eng_align/spellings.toml");
 const SPELLINGS_PATH: &str = "xtask/src/eng_align/spellings.toml";
-const LISTS: [&str; 2] = [
+pub(crate) const LISTS: [&str; 2] = [
     "crates/edeng-eng-words/list/homographs.tsv",
     "crates/edeng-eng-words/list/words.tsv",
 ];

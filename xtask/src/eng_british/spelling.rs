@@ -137,11 +137,11 @@ impl Spellings {
     fn made(&self, rows: &Rows) -> Result<Rows, String> {
         let mut made = Rows::new();
         for row in rows.values() {
-            let (word, say, _, when) = cells(row);
+            let (word, say, _, when) = cells(&row.text);
             for (british, at) in self.british(word) {
                 let text = line(&british, say, when);
-                let old = made.insert(key(&british, when), text.clone());
-                if old.is_some_and(|old| old != text) {
+                let old = made.insert(key(&british, when), row.with_text(text.clone()));
+                if old.is_some_and(|old| old.text != text) {
                     let error = format!("`{british}` gets two readings");
                     return Err(format!("{SPELLINGS_PATH}:{at}: {error}"));
                 }

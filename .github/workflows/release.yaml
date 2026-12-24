@@ -54,6 +54,29 @@ jobs:
             exit 1
           }
 
+      - name: Check that the published pack format is unchanged
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          numbers="${TAG#v}"
+          numbers="${numbers%%[-+]*}"
+          released="schema/released/$numbers.schema.json"
+          index="$(curl --fail --silent --show-error --retry 3 https://index.crates.io/ed/en/edeng)"
+          versions="$(jq --slurp --raw-output --arg numbers "$numbers" '
+            if length == 0 then error("crates.io lists no version of edeng") else . end
+            | .[].vers | select(sub("[-+].*"; "") == $numbers)' <<<"$index")"
+          current="$(git rev-parse "HEAD:$released")"
+          for version in $versions; do
+            published="$(git rev-parse "v$version:schema/language.schema.json")" || {
+              echo "::error::The pack format of v$version, which is published, cannot be read from its tag."
+              exit 1
+            }
+            [ "$published" = "$current" ] || {
+              echo "::error::$released differs from the pack format of v$version, which is published."
+              exit 1
+            }
+          done
+
       - name: cargo xtask check
         run: cargo xtask check
 

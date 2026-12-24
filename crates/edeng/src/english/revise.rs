@@ -157,7 +157,7 @@ fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
 
 pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
     let scales = [&english.thousand, &english.million, &english.billion];
-    matches!(token.kind, TokenKind::Word(word) if scales.iter().any(|scale| *scale == word))
+    matches!(token.kind, TokenKind::Word(word) if scales.iter().any(|scale| shows(word, scale)))
 }
 
 /// The unit or currency after a fraction whose numerator is not 1, or after a
@@ -198,7 +198,7 @@ fn half_of_range<'a>(tokens: &[Token<'a>], at: usize, english: &English) -> Opti
     if !matches!(last, TokenKind::Value(Value::Range { .. })) {
         return None;
     }
-    let (_, period) = PERIODS.iter().find(|(name, _)| *name == written)?;
+    let (_, period) = PERIODS.iter().find(|(name, _)| shows(written, name))?;
     let word = english.period(*period).to_owned();
     let stop = None;
     Some(TokenKind::Title {

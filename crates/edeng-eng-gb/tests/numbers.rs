@@ -234,6 +234,7 @@ fn a_sum_ends_in_its_bare_pence() -> Result<(), Box<dyn Error>> {
             "one thousand two hundred and fifty pounds fifty",
         ),
         ("£2.5 million", "two point five million pounds"),
+        ("£2.5 mil\u{ad}lion", "two point five million pounds"),
         ("$3.50", "three dollars fifty"),
     ];
     assert_eq!(differences(&pairs)?, "");

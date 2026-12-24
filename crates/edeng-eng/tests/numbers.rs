@@ -188,6 +188,23 @@ fn a_bare_hour_takes_its_half_of_the_day() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn an_invisible_character_does_not_hide_a_magnitude_or_a_half_of_the_day(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$5 mil\u{ad}lion", "five million dollars"),
+        ("$5 million\u{200b}", "five million dollars"),
+        (
+            "1200-1500 mil\u{ad}lion",
+            "one thousand two hundred to one thousand five hundred million",
+        ),
+        ("4-5p\u{ad}m", "four to five p m"),
+        ("4-5 pm\u{200b}", "four to five p m"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn ranges_are_read_with_to() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1914–1918", "nineteen fourteen to nineteen eighteen"),

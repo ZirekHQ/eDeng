@@ -407,7 +407,8 @@ fn converted(engine: &Phonemizer, lists: &[String], current: &str) -> Result<Str
     rows.extend(noted.clone());
     let mut rows = Spellings::new()?.add(rows)?;
     rows.extend(noted);
-    let lines = std::iter::once(HEADER).chain(rows.values().map(|row| row.text.as_str()));
+    let rows = ordered(&rows);
+    let lines = std::iter::once(HEADER).chain(rows.iter().map(|row| row.text.as_str()));
     let list: String = lines.flat_map(|line| [line, "\n"]).collect();
     match refusals(engine, &list).first() {
         Some((word, why)) => Err(refused(&rows, word, why)),
@@ -415,10 +416,28 @@ fn converted(engine: &Phonemizer, lists: &[String], current: &str) -> Result<Str
     }
 }
 
+/// The rows in the order of the list. Of the rows of a word with a condition, the
+/// noted ones come first, then those made from noted rows, both in the order of
+/// the committed list. The others follow in the order of their conditions, and the
+/// row without a condition comes last.
+fn ordered(rows: &Rows) -> Vec<&Row> {
+    let mut ordered: Vec<_> = rows.iter().collect();
+    ordered.sort_by_key(|((word, last, _), Row { text, place })| {
+        let (_, _, note, _) = cells(text);
+        let line = if place.path == LIST {
+            place.line
+        } else {
+            usize::MAX
+        };
+        (word, *last, note.is_empty(), line)
+    });
+    ordered.into_iter().map(|(_, row)| row).collect()
+}
+
 /// The error for the `word` that the engine refuses on a line of the list that
 /// `rows` make.
-fn refused(rows: &Rows, word: &str, why: &LexiconError) -> String {
-    let row = why.line.checked_sub(2).and_then(|at| rows.values().nth(at));
+fn refused(rows: &[&Row], word: &str, why: &LexiconError) -> String {
+    let row = why.line.checked_sub(2).and_then(|at| rows.get(at));
     let place = row.map_or_else(|| LIST.to_string(), |row| row.place.to_string());
     format!("{place}: `{word}`: {}", why.message)
 }

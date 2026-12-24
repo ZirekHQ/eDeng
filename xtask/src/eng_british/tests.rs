@@ -97,6 +97,35 @@ fn a_noted_row_also_holds_for_a_british_spelling_without_its_own() -> Outcome {
 }
 
 #[test]
+fn noted_rows_with_a_condition_keep_their_order_and_come_first() -> Outcome {
+    let rows = "read\t/ɹˈɛd/\t\tnext=a\nread\t/ɹˈid/\n";
+    let has = "read\t/ɹˈɛd/\tby hand\tprev=has\n";
+    let it = "read\t/ɹˈiːd/\tby hand\tnext=it\n";
+    let rest = "read\t/ɹˈɛd/\t\tnext=a\nread\t/ɹˈiːd/\n";
+    for noted in [format!("{has}{it}"), format!("{it}{has}")] {
+        let want = format!("{HEADER}\n{noted}{rest}");
+        for current in [format!("{HEADER}\n{rest}{noted}"), want.clone()] {
+            assert_eq!(converted(&engine()?, &list(rows), &current)?, want);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_british_spelling_keeps_the_order_of_its_noted_rows() -> Outcome {
+    let has = "favor\t/fˈiːvə/\tby hand\tprev=has\n";
+    let it = "favor\t/fˈeɪvə/\tby hand\tnext=it\n";
+    let own = "favour\t/fˈɒvə/\tby hand\tprev=my\n";
+    let current = format!("{HEADER}\n{has}{it}{own}");
+    let made = converted(&engine()?, &list("favor\t/fˈeɪvɚ/\n"), &current)?;
+    let of_favor = format!("{has}{it}favor\t/fˈeɪvəɹ/\n");
+    let made_of_it = "favour\t/fˈiːvə/\t\tprev=has\nfavour\t/fˈeɪvə/\t\tnext=it\n";
+    let want = format!("{HEADER}\n{of_favor}{own}{made_of_it}favour\t/fˈeɪvəɹ/\n");
+    assert_eq!(made, want);
+    Ok(())
+}
+
+#[test]
 fn a_list_with_another_header_is_not_overwritten() -> Outcome {
     let made = converted(&engine()?, &list("a\t/ə/\n"), "written\tsay\n");
     let error = made.err().unwrap_or_default();

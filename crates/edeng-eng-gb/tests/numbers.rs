@@ -54,6 +54,16 @@ fn a_date_after_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn an_invisible_character_in_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("t\u{200b}he 5 May", "the fifth of May"),
+        ("\u{feff}The 5 May", "The fifth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_date_after_the_and_a_break_keeps_its_own_the() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (

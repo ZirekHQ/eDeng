@@ -87,6 +87,9 @@ fn a_british_spelling_says_the_reading_of_the_american_one() -> Result<(), Box<d
         ("travelling", "traveling", "tɹˈævəlɪŋ"),
         ("mitre", "miter", "mˈaɪtə"),
         ("jewellery", "jewelry", "dʒˈuːəlɹi"),
+        ("manoeuvre", "maneuver", "mənˈuːvə"),
+        ("manoeuvrable", "maneuverable", "mənˈuːvəɹəbəl"),
+        ("outmanoeuvred", "outmaneuvered", "aʊtmənˈuːvəd"),
     ] {
         assert_eq!(read(&engine, american), want, "{american}");
         assert_eq!(read(&engine, british), want, "{british}");

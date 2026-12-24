@@ -546,6 +546,14 @@ before = [["$"]]
 say = "uː"
 examples = [["bantu", "bˈæntuː"]]
 
+# This eu is a French vowel, which takes no yod.
+[[rule]]
+sound = ["u"]
+letters = ["eu"]
+begins = ["maneuv", "outmaneuv"]
+say = "uː"
+examples = [["maneuver", "mənˈuːvəɹ"], ["outmaneuvered", "aʊtmənˈuːvəɹd"]]
+
 [[rule]]
 sound = ["u"]
 letters = ["u", "ue", "ui", "eu", "ew"]

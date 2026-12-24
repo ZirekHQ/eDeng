@@ -15,6 +15,13 @@ use crate::Span;
 /// apply it if it cuts a word, its content reads as no sound, or its phonemes do
 /// not split into inventory symbols. It then ignores the note, reads the text as
 /// if it had none, and lists the span in `ignored_notes`.
+///
+/// A `sounds` pass over the clause can also leave a [`Note::Respell`] without a
+/// sound. The engine ignores such a note too, and every other note that has no
+/// sound at the same time. The text of an ignored note can change the sounds
+/// beside it, so that another [`Note::Respell`] reads as no sound. If this goes on
+/// for long in one line, the engine ignores every [`Note::Respell`] of that line
+/// that a rule can rewrite.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Note {

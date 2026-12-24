@@ -59,6 +59,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A respelling note that a `sounds` pass over the clause leaves without a sound is now ignored: the engine reads the original text and lists the span in `ignored_notes`. Before, the text was lost without a report. The other notes of the clause still apply, unless more than a few notes of one line empty one after another (#190).
 - The linear-time tests no longer fail on a busy machine. `edeng_testkit::check_linear` compares the times of two input sizes instead of using a fixed limit, and names both times when it fails (#189).
 - `maneuver` and `manoeuvre` in `edeng-eng-gb` have no `j` after the `n`: they read `mənˈuːvə`. The same holds for forms such as `maneuvered` and for `outmaneuver` and `outmanoeuvre`. This corrects 22 rows of the word list (#181). `Villeneuve` has no `j` either.
 - `aw` before `i` in `edeng-eng-gb` is the vowel of `thought` and a separate `ɪ`, as in `drawing` `/dɹˈɔːɪŋ/`, instead of the vowel of `boy`. This corrects 16 rows of the word list.

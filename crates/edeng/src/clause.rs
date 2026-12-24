@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::iter::{once, Peekable};
 use std::mem;
 use std::vec::IntoIter;
@@ -15,6 +15,12 @@ use crate::token::{lone_joiners, strays, Token, TokenFormat, TokenKind};
 use crate::visible::is_invisible;
 use crate::when::Around;
 use crate::{Break, Clause, Note, Part, Phonemizer, ReadAs, Sentence, Span, Word};
+
+/// How often a line is read again without the respellings that ended with no
+/// sound. The last time drops every respelling of the line that a rule can
+/// rewrite, so a chain of notes that empty one another cannot make reading
+/// quadratic.
+const MAX_REREADS: usize = 8;
 
 /// The input of one stretch of text that was not used.
 #[derive(Default)]
@@ -107,6 +113,12 @@ struct Builder<'e> {
     /// Where each run of lone joiners starts.
     lone_joiners: Vec<usize>,
     ignored: VecDeque<Span>,
+    /// Where each note starts that this read ignores because of an earlier read.
+    dropped: BTreeSet<usize>,
+    /// Where each respelling that applies starts, in rising order.
+    respelled: Vec<usize>,
+    /// The members of `respelled` that ended with no sound.
+    emptied: Vec<usize>,
     words: Vec<Word>,
     clause: Vec<(Held<'e>, Span)>,
     /// The words of the open clause that a note replaced.
@@ -161,9 +173,27 @@ fn unnoted(engine: &Phonemizer, token: Written<'_>) -> Draft {
     part::of(span, parts.unwrap_or_else(|| part::by_hyphen(text, sounds)))
 }
 
+fn respelling_starts(said: &[Said]) -> Vec<usize> {
+    said.iter()
+        .filter(|(_, say)| matches!(say, Say::Respelling(_)))
+        .map(|(span, _)| span.start)
+        .collect()
+}
+
 /// Cuts one line at its breaks. The line end is a break too.
 pub(crate) fn pieces(line: &str, at: usize, engine: &Phonemizer, notes: &Notes) -> Vec<Piece> {
-    read_line(line, Builder::new(at, engine, notes)).pieces
+    let read = |dropped| {
+        let builder = Builder::new(at, engine, notes);
+        read_line(line, Builder { dropped, ..builder })
+    };
+    let mut last = read(BTreeSet::new());
+    for left in (0..MAX_REREADS).rev() {
+        if last.emptied.is_empty() {
+            break;
+        }
+        last = read(last.unusable(left == 0));
+    }
+    last.pieces
 }
 
 /// The parts of `line` after the first `count` sounds passes, the last of
@@ -319,6 +349,9 @@ impl<'e> Builder<'e> {
             strays: VecDeque::new(),
             lone_joiners: Vec::new(),
             ignored: VecDeque::new(),
+            dropped: BTreeSet::new(),
+            respelled: Vec::new(),
+            emptied: Vec::new(),
             words: Vec::new(),
             clause: Vec::new(),
             covered: Vec::new(),
@@ -331,19 +364,28 @@ impl<'e> Builder<'e> {
         }
     }
 
+    /// The notes to drop in the next read: with `all`, every respelling, else
+    /// those that ended with no sound.
+    fn unusable(mut self, all: bool) -> BTreeSet<usize> {
+        let more = if all { self.respelled } else { self.emptied };
+        self.dropped.extend(more);
+        self.dropped
+    }
+
     /// Splits the replacing notes of the line into those that apply, which are
     /// returned, and those to report as ignored.
     fn judge(&mut self, len: usize, wholes: &[Span]) -> Vec<Said> {
         let mut said = Vec::new();
         let line = Span::new(self.at, self.at + len);
         for (span, note) in self.notes.replacing(line) {
-            let cut = cuts(wholes, self.at, span);
-            let say = (!cut).then(|| self.engine.replacement(note));
+            let unusable = self.dropped.contains(&span.start) || cuts(wholes, self.at, span);
+            let say = (!unusable).then(|| self.engine.replacement(note));
             match say.flatten() {
                 Some(say) => said.push((span, say)),
                 None => self.ignored.push_back(span),
             }
         }
+        self.respelled = respelling_starts(&said);
         said
     }
 
@@ -538,6 +580,11 @@ impl<'e> Builder<'e> {
         if let Some(all) = &mut self.fired {
             all.extend(fired);
         }
+        let silent = words.iter().filter(|word| word.is_silent());
+        let starts = silent.map(|word| word.span.start);
+        let respelled = &self.respelled;
+        self.emptied
+            .extend(starts.filter(|start| respelled.binary_search(start).is_ok()));
         self.words.extend(words.into_iter().map(Word::from));
     }
 

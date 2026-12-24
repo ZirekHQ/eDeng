@@ -1,17 +1,4 @@
-# How a sound of the American word list becomes a Standard Southern British one.
-# The first rule that fits a sound converts it, and a sound that no rule fits
-# stays. Every condition reads the American sounds. A rule may name:
-#   sound          the sounds it converts
-#   letters        the letters that wrote the sound
-#   after_letters  the letters that wrote the sound before it
-#   after          the sound before it
-#   before         the sounds after it, one list for each; `$` is the word end
-#   stress         the stress marks that the sound may carry; "" is none
-#   begins, rest   how the word begins, and how it goes on after `letters`
-#   stem           true when the word up to `letters`, or without a doubled last
-#                  letter, is a listed word that ends in the sound
-# `say` takes the stress mark. `onset` comes before the mark. Each example is a
-# word and its British row, with every `ɹ` that the pack drops at read time.
+# The fields are described in `.github/CONTRIBUTING.md`, under "British word list".
 licence = "CC0-1.0"
 source = "Rules and example words written for eDeng from the known differences between American and Standard Southern British English; nothing is copied from a dictionary, Britfone, Wiktionary, Wikipedia or eSpeak NG"
 

@@ -1,13 +1,4 @@
-# How the British spelling of a word differs from its American one. The British
-# spelling gets the reading of the American word. Entries of one family apply
-# together with those of another, so `colorize` gives `colourize`, `colorise`
-# and `colourise`. An entry may name:
-#   letters   each American run of letters and the British one
-#   stems     what may stand before the letters; without it, anything
-#   rest      what may follow the letters, not counting a final `'s`; without
-#             it, anything
-#   except    how the American words begin that keep their spelling
-# Each example is a British spelling and its American word.
+# The fields are described in `.github/CONTRIBUTING.md`, under "British word list".
 licence = "CC0-1.0"
 source = "Spelling pairs and example words written for eDeng from the known differences between American and British spelling; nothing is copied from a dictionary, a spelling list, Britfone, Wiktionary, Wikipedia or eSpeak NG"
 

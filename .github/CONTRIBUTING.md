@@ -91,15 +91,33 @@ aligned. Do not add a spelling for a row whose sounds are wrong: correct the row
 `cargo xtask eng-gb-words` writes `crates/edeng-eng-gb/pack/words.tsv` from the American lists. Run it
 after each change to those lists, the rules or the spellings; a test fails when the committed list differs.
 
-`xtask/src/eng_british/rules.toml` holds the rules. The first rule that fits a sound converts it. A
-rule can name the sounds around it, the letters that wrote it and the letters that follow. Each rule
-has example words, and a test fails when the rule does not convert its examples. An example row keeps
-each `ɹ`, because the pack drops the silent ones when it reads.
+`xtask/src/eng_british/rules.toml` holds the rules. The first rule that fits a sound converts it, and
+a sound that no rule fits stays. Every condition reads the American sounds. Each rule has example
+words, and a test fails when the rule does not convert its examples. An example row keeps each `ɹ`,
+because the pack drops the silent ones when it reads. A rule may name:
+
+- `sound`: the sounds it converts.
+- `letters`: the letters that wrote the sound. `after_letters`: those that wrote the sound before it.
+- `after`: the sound before it. `before`: the sounds after it, one list for each; `$` is the word end.
+- `stress`: the stress marks that the sound may carry; `""` is none.
+- `begins`: how the word begins. `rest`: how it goes on after `letters`.
+- `stem`: true when the word up to `letters`, or without a doubled last letter, is a listed word that
+  ends in the sound.
+- `say`: the British sounds, which take the stress mark. `onset` comes before the mark.
 
 `xtask/src/eng_british/spellings.toml` holds the British spellings, such as `our` for `or` in
 `colour`. The British spelling gets the reading of the American word, also when the American lists
-have a row for the British one. To add a word, put its stem or its letters in the entry that fits. A
-test fails when an entry fits no listed word. Write the pairs yourself: do not copy a spelling list.
+have a row for the British one. Entries of one family apply together with those of another, so
+`colorize` gives `colourize`, `colorise` and `colourise`. An entry may name:
+
+- `letters`: each American run of letters and the British one.
+- `stems`: what may stand before the letters; without it, anything.
+- `rest`: what may follow the letters, not counting a final `'s`; without it, anything.
+- `except`: how the American words begin that keep their spelling.
+
+Each example is a British spelling and its American word. To add a word, put its stem or its letters
+in the entry that fits. A test fails when an entry fits no listed word. Write the pairs yourself: do
+not copy a spelling list.
 
 To correct one word, edit its `say` and add a note in the third column. The command keeps every row
 with a note, also for a word that the American lists lack. Correct a wrong American sound in the American list instead.

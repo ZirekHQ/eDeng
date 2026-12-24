@@ -542,7 +542,11 @@ The four crates share one version. Maintainers release them together.
    When `schema/language.schema.json` changed since the last release, or the engine accepts something in a pack that the last release rejects, raise one of the three release numbers. A new pre-release suffix is not enough, because an engine does not compare it.
 2. Run `cargo check`, then `cargo check --manifest-path fuzz/Cargo.toml`, so both lock files take the new version.
 3. In `CHANGELOG.md`, move the `[Unreleased]` entries under a heading for the new version and date.
-4. Copy `schema/language.schema.json` to `schema/released/<release numbers>.schema.json`, for example `0.2.0.schema.json` for `0.2.0-alpha.1`. Never change an existing file there: when it differs, go back to step 1 and raise a release number. Run `cargo xtask check`, then commit the change.
+4. Look for `schema/released/<release numbers>.schema.json`, for example `0.2.0.schema.json` for `0.2.0-alpha.1`.
+   - If the file exists, compare it with `cmp schema/language.schema.json schema/released/<release numbers>.schema.json`. When they differ, do not overwrite the file: go back to step 1 and raise a release number.
+   - If the file does not exist, copy `schema/language.schema.json` there.
+
+   Run `cargo xtask check`, then commit the change.
 5. Run `cargo publish --workspace --locked --dry-run`. Commit first, because the dry run refuses uncommitted changes. Merge the change to `main`.
 6. Tag that commit on `main` as `v<version>`, for example `v0.1.0-alpha.1`, and push the tag. Finish the [setup](#release-setup) before the first tag.
 7. Approve the `publish` job of the `Release` workflow. A published version cannot be replaced or deleted.

@@ -2,6 +2,8 @@ use super::*;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
+const HEAD: &str = "licence = \"x\"\nsource = \"x\"\nreduced = []\n[classes]\n";
+
 fn engine() -> Result<Phonemizer, Box<dyn Error>> {
     Ok(Phonemizer::from_toml_named(MANIFEST, &read(MANIFEST)?)?)
 }
@@ -120,22 +122,41 @@ fn a_say_that_is_not_american_phonemes_is_an_error() -> Outcome {
 
 #[test]
 fn a_rule_error_names_the_file_and_the_line() {
-    let head = "reduced = []\n[classes]\n";
     let rule = "[[rule]]\nsound = [\"a\"]\nafter = [\"@X\"]\nsay = \"a\"\nexamples = []\n";
-    let error = File::read(&format!("{head}{rule}")).err();
-    let want = format!("{RULES_PATH}:3: no class `X`");
+    let error = File::read(&format!("{HEAD}{rule}")).err();
+    let want = format!("{RULES_PATH}:5: no class `X`");
     assert_eq!(error, Some(want));
-    let error = File::read(&format!("{head}[[rule]]\nsounds = 1\n")).err();
-    assert!(error.is_some_and(|e| e.contains(RULES_PATH) && e.contains("line 4")));
+    let error = File::read(&format!("{HEAD}[[rule]]\nsounds = 1\n")).err();
+    assert!(error.is_some_and(|e| e.contains(RULES_PATH) && e.contains("line 6")));
 }
 
 #[test]
 fn a_rule_without_an_example_is_an_error() {
-    let head = "reduced = []\n[classes]\n";
     let rule = "[[rule]]\nsound = [\"a\"]\nsay = \"a\"\nexamples = []\n";
-    let error = File::read(&format!("{head}{rule}")).err();
-    let want = format!("{RULES_PATH}:3: the rule has no example");
+    let error = File::read(&format!("{HEAD}{rule}")).err();
+    let want = format!("{RULES_PATH}:5: the rule has no example");
     assert_eq!(error, Some(want));
+}
+
+#[test]
+fn a_rule_file_without_a_licence_or_source_is_an_error() {
+    let rule = "[[rule]]\nsound = [\"a\"]\nsay = \"a\"\nexamples = [[\"a\", \"a\"]]\n";
+    let text = format!("{HEAD}{rule}");
+    assert!(File::read(&text).is_ok());
+    for (line, key) in [(1, "licence"), (2, "source")] {
+        let entry = format!("{key} = \"x\"\n");
+        let blank = text.replace(&entry, &format!("{key} = \" \"\n"));
+        let want = format!("{RULES_PATH}:{line}: `{key}` is empty");
+        assert_eq!(File::read(&blank).err(), Some(want));
+        let error = File::read(&text.replace(&entry, "")).err();
+        assert!(error.is_some_and(|e| e.contains(RULES_PATH) && e.contains(key)));
+    }
+}
+
+#[test]
+fn an_unknown_key_of_a_rule_file_is_an_error() {
+    let error = File::read(&format!("license = \"x\"\n{HEAD}rule = []\n")).err();
+    assert!(error.is_some_and(|e| e.contains("line 1") && e.contains("`license`")));
 }
 
 #[test]

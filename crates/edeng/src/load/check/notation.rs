@@ -16,6 +16,9 @@ impl Checker<'_, '_> {
         let mut notations: Vec<_> = manifest.notations.iter().collect();
         notations.sort_by_key(|(_, notation)| notation.span().start);
         notations.into_iter().try_for_each(|(name, notation)| {
+            if name.trim().is_empty() {
+                return Err(self.source.reject(notation, "a notation has an empty name"));
+            }
             self.written_forms(name, notation.get_ref())?;
             self.complete(name, notation, &symbols)
         })

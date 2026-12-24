@@ -387,6 +387,17 @@ fn a_word_pass_after_a_clause_pass_is_an_error() {
 }
 
 #[test]
+fn a_symbol_cannot_hold_the_boundary_mark() {
+    for symbol in ["#", "t#"] {
+        let pack = HEAD.replacen("\"s\", \"t\"]", &format!("\"s\", \"t\", \"{symbol}\"]"), 1);
+        let error = Phonemizer::from_toml_named("t.toml", &pack).err();
+        let found = error.map(|e| (e.file, e.line, e.message));
+        let message = format!("bad symbol `{symbol}`: `#` marks a word boundary in a rule");
+        assert_eq!(found, Some(("t.toml".into(), 10, message)));
+    }
+}
+
+#[test]
 fn a_boundary_mark_needs_a_clause_pass() {
     let sounds = LINKING.replace("scope = \"clause\"\n", "");
     let got = fault(&sounds, "[\"#\", \"@C\"]");

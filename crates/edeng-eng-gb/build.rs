@@ -1,4 +1,5 @@
-//! Compiles the British word list, so that loading the pack parses no text.
+//! Compiles the British word list, so that loading the pack parses no
+//! word list text.
 
 use std::error::Error;
 use std::path::PathBuf;

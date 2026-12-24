@@ -7,8 +7,8 @@ The sound set is the Standard Southern British set in traditional symbols that i
 The vowel symbols of the `modern` notation are those of Geoff Lindsey, "The British English vowel
 system" (2012), https://www.englishspeechservices.com/blog/british-vowels/.
 The letter rules in `pack/language.toml` were written for eDeng from common English spelling
-patterns. The golden words were written for eDeng. No text or data is copied from a dictionary,
-Britfone, Wiktionary or Wikipedia.
+patterns. The golden words were written for eDeng. For the letter rules and the golden words, no text
+or data is copied from a dictionary, Britfone, Wiktionary or Wikipedia.
 
 The word list `pack/words.tsv` is CMUdict (https://github.com/cmusphinx/cmudict), with the
 corrections of `crates/edeng-eng-words/`, converted to British sounds by rules written for eDeng.

@@ -13,6 +13,7 @@ pub(crate) use format::{Fold, Tokens};
 use format::{Head, Manifest, Symbols};
 
 use crate::lexicon::WORD_LIST;
+use crate::sound_pass::BOUNDARY;
 use crate::{Inventory, Phoneme, Stress};
 
 const SCHEMA: u32 = 1;
@@ -265,6 +266,9 @@ fn symbol_fault(text: &str, sounds: &Sounds<'_>) -> Option<String> {
     }
     if text.contains(['ˈ', 'ˌ']) {
         return Some("it has a stress mark".to_string());
+    }
+    if text.contains(BOUNDARY) {
+        return Some(format!("`{BOUNDARY}` marks a word boundary in a rule"));
     }
     match sounds.segment(text) {
         Ok(read) if matches!(read.as_slice(), [one] if one.symbol == text) => None,

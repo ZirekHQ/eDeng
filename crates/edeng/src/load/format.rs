@@ -51,8 +51,8 @@ pub(crate) struct Manifest {
     /// The sounds of the language.
     pub inventory: Symbols,
     /// Other ways to show the sounds, by name. Each gives a written form for
-    /// every symbol of the inventory. A form has 1 to 16 bytes of UTF-8, and no
-    /// whitespace, stress mark or clause mark.
+    /// every symbol of the inventory. A name is not empty. A form has 1 to 16
+    /// bytes of UTF-8, and no whitespace, stress mark or clause mark.
     #[serde(default, rename = "notation")]
     #[cfg_attr(
         feature = "schema",
@@ -109,10 +109,11 @@ pub(crate) struct Manifest {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Symbols {
     /// IPA symbols that can carry stress. A symbol has at most 16 bytes of
-    /// UTF-8.
+    /// UTF-8 and no `#`.
     #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
     pub vowels: Vec<Spanned<String>>,
-    /// All other IPA symbols. A symbol has at most 16 bytes of UTF-8.
+    /// All other IPA symbols. A symbol has at most 16 bytes of UTF-8 and no
+    /// `#`.
     #[cfg_attr(feature = "schema", schemars(with = "Vec<String>"))]
     pub consonants: Vec<Spanned<String>>,
 }

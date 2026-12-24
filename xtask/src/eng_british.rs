@@ -26,7 +26,10 @@ const HEADER: &str = "written\tsay\tnote\twhen";
 const END: &str = "$";
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct File {
+    licence: Spanned<String>,
+    source: Spanned<String>,
     /// Each `say` that takes no stress mark.
     reduced: Vec<String>,
     /// Sets of American sounds that a rule names as `@<class>`.
@@ -96,9 +99,9 @@ impl File {
     /// list. An error names the line of the rule.
     fn read(text: &str) -> Result<(Vec<Rule>, Vec<String>), String> {
         let file: Self = toml::from_str(text).map_err(|e| format!("{RULES_PATH}: {e}"))?;
+        credited(RULES_PATH, text, &file.licence, &file.source)?;
         let rules = file.rule.into_iter().map(|rule| {
-            let start = text.get(..rule.span().start).unwrap_or_default();
-            let line = start.matches('\n').count() + 1;
+            let line = line_of(text, &rule);
             let rule = rule.into_inner().expanded(&file.classes);
             rule.map_err(|e| format!("{RULES_PATH}:{line}: {e}"))
         });
@@ -158,6 +161,27 @@ impl Rule {
         let mark = if holds(reduced, &self.say) { "" } else { mark };
         format!("{}{mark}{}", self.onset, self.say)
     }
+}
+
+/// The line of `text` on which `value` starts, counted from 1.
+fn line_of<T>(text: &str, value: &Spanned<T>) -> usize {
+    let start = text.get(..value.span().start).unwrap_or_default();
+    start.matches('\n').count() + 1
+}
+
+/// An error that names the line of a blank licence or source of a data file.
+fn credited(
+    path: &str,
+    text: &str,
+    licence: &Spanned<String>,
+    source: &Spanned<String>,
+) -> Result<(), String> {
+    let mut keys = [("licence", licence), ("source", source)].into_iter();
+    let blank = keys.find(|(_, value)| value.get_ref().trim().is_empty());
+    blank.map_or(Ok(()), |(key, value)| {
+        let line = line_of(text, value);
+        Err(format!("{path}:{line}: `{key}` is empty"))
+    })
 }
 
 fn expand(

@@ -5,13 +5,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::{allows, cells, key, line, Rows, END};
+use super::{allows, cells, credited, key, line, line_of, Rows, END};
 
 const SPELLINGS: &str = include_str!("spellings.toml");
 const SPELLINGS_PATH: &str = "xtask/src/eng_british/spellings.toml";
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct File {
+    licence: Spanned<String>,
+    source: Spanned<String>,
     spelling: Vec<Spanned<Spelling>>,
 }
 
@@ -101,9 +104,9 @@ impl Spellings {
     /// An error names the line of the spelling.
     fn read(text: &str) -> Result<Self, String> {
         let file: File = toml::from_str(text).map_err(|e| format!("{SPELLINGS_PATH}: {e}"))?;
+        credited(SPELLINGS_PATH, text, &file.licence, &file.source)?;
         let spellings = file.spelling.into_iter().map(|spelling| {
-            let start = text.get(..spelling.span().start).unwrap_or_default();
-            let line = start.matches('\n').count() + 1;
+            let line = line_of(text, &spelling);
             spelling.into_inner().checked(line)
         });
         Ok(Self(spellings.collect::<Result<_, _>>()?))

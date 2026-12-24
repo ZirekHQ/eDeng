@@ -56,6 +56,8 @@ fn a_word_whose_british_form_follows_by_rule_says_it() -> Result<(), Box<dyn Err
     for (word, want) in [
         ("farther", "fˈɑːðə"),
         ("boat", "bˈəʊt"),
+        ("drawing", "dɹˈɔːɪŋ"),
+        ("sawing", "sˈɔːɪŋ"),
         ("stop", "stˈɒp"),
         ("father", "fˈɑːðə"),
         ("marry", "mˈæɹi"),

@@ -280,7 +280,7 @@ AB	Yekîtiya Ewropayê	a note is optional
 - `written` is one word of letters, at most 64 characters, listed once. With a capital it matches that spelling only. Otherwise it matches any case, by folded form.
 - Every letter of `written` must be one that folding keeps. A joiner of the pack that folding keeps, such as `'` or `’`, may stand between two letters. A hyphen may not. Joiners that fold to the same mark are the same spelling.
 - `say` has at most 128 characters. `/…/` is IPA from the inventory, and each space starts a new part. A `say` that starts with `/` must end with `/`. Anything else is a respelling. A respelling must not contain `/`. Folding must keep each of its letters and digits, and at least one letter.
-- A caller entry is looked up for the whole word, then for each hyphen and camel part. A pack entry is looked up for the whole word if it has no hyphen, then for each part. A caller entry wins: when the caller's list names a part, the pack entry for the whole word is not used.
+- A caller entry is looked up for the whole word, then for each hyphen piece, then for each camel part. A pack entry is looked up for each hyphen piece, then for each camel part, never for a whole word with a hyphen. A caller entry wins: when the caller's list names a camel part, the pack entry for its piece is not used.
 - A respelling uses pack entries that hold IPA. It uses no caller entry and no other respelling.
 
 A word may have several readings. Give the header a fourth column, `when`, and list the word once for each reading:
@@ -325,7 +325,7 @@ A pack may hold one `[spelling]` section, with letter names in IPA:
 - A word longer than `max_unsplit` is cut into groups of `group` letters from the front, until at most `max_unsplit` letters remain. `group` is at least 1, and `max_unsplit` is at least `group`.
 - In each group, the last vowel gets primary stress and earlier vowels get secondary stress.
 - In `prefix'rest`, a prefix of two or more letters that can be spelled is spelled. The rest is read by the passes with default stress, without any word list.
-- A word is looked up in this order: caller word list, then acronym, then pack word list for the whole word. Otherwise, for each hyphen and camel part: caller word list, pack word list, spelling, spelled prefix, passes.
+- A word is looked up in this order: caller word list for the whole word, then acronym. Otherwise, for each hyphen piece: caller word list, then pack word list, unless the caller's list names a camel part of the piece. Otherwise, for each camel part: caller word list, pack word list, spelling, spelled prefix, passes.
 
 A pack with `[spelling]` may also hold one `[acronym]` section. `[acronym]` without `[spelling]` is a load error.
 

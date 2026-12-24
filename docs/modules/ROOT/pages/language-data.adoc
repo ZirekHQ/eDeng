@@ -61,7 +61,7 @@ examples = [["kar ta", "ka ta"]]
 ----
 
 * A pass without `scope` reads one word at a time. All of those come before the first pass with `scope = "clause"`.
-* `#` is one context item. It stands alone or in a list of alternatives. Only a boundary matches it: a symbol, `@Name` and `!@Name` never do. `match` cannot read it, so a rule never joins two words.
+* `#` is one context item. It stands alone or in a list of alternatives. Only a boundary matches it: a symbol, `@Name` and `!@Name` never do. `match` cannot read it, so a rule never joins two words. A symbol of the inventory cannot contain `#`.
 * `^` and `$` hold at the ends of the clause, not of each word. A phrase break note, input that the engine cannot read, or a joiner between spaces, as in `far - away`, counts as an end too: no context sees past it, and `^` and `$` hold there. A joiner that is also in `brackets` does not count.
 * The parts of a word, such as those of a camel-case word, have a boundary between them. Hyphen pieces are one part and have none. A word without sounds is not seen.
 * Between those ends a context sees every sound, also fixed symbols and phonemes that the caller wrote for a whole word. A rule never rewrites those two.
@@ -79,6 +79,7 @@ A notation is another way to show the sounds of a language to readers. Voices tr
 "k" = "k"
 ----
 
+* The name is not empty.
 * Every symbol of the inventory needs an entry, also one that keeps its form. A missing symbol is a load error at the line of the section. An entry for any other symbol is an error too.
 * A form has at most 16 bytes of UTF-8. It is not empty and has no space, no stress mark and none of `,` `.` `?` `!`. Two symbols may share a form, because no one reads a notation back into sounds.
 * A change to a notation leaves `inventory_version` as it is.

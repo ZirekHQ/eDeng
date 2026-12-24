@@ -8,7 +8,7 @@ eDeng replaces eSpeak NG's text-to-phoneme job. Its engine and packs hold nothin
 
 == Status
 
-Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals.
+Early development. The Kurmanji pack reads letters and sounds, places stress, has a small word list, and spells consonant words and short acronyms. It reads dates, times, ordinals, halves and quarters, money, units and titles. It reads plain numbers and decimals. The American and British English packs read numbers, dates, times, money and units.
 
 == Crates
 

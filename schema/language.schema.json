@@ -1169,14 +1169,14 @@
       "additionalProperties": false,
       "properties": {
         "consonants": {
-          "description": "All other IPA symbols. A symbol has at most 16 bytes of UTF-8.",
+          "description": "All other IPA symbols. A symbol has at most 16 bytes of UTF-8 and no\n`#`.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "vowels": {
-          "description": "IPA symbols that can carry stress. A symbol has at most 16 bytes of\nUTF-8.",
+          "description": "IPA symbols that can carry stress. A symbol has at most 16 bytes of\nUTF-8 and no `#`.",
           "items": {
             "type": "string"
           },
@@ -1356,7 +1356,7 @@
         "type": "object"
       },
       "default": {},
-      "description": "Other ways to show the sounds, by name. Each gives a written form for\nevery symbol of the inventory. A form has 1 to 16 bytes of UTF-8, and no\nwhitespace, stress mark or clause mark.",
+      "description": "Other ways to show the sounds, by name. Each gives a written form for\nevery symbol of the inventory. A name is not empty. A form has 1 to 16\nbytes of UTF-8, and no whitespace, stress mark or clause mark.",
       "type": "object"
     },
     "numbers": {

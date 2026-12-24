@@ -62,7 +62,8 @@ impl Phonemizer {
         }
     }
 
-    /// `text` as the whole chain reads it up to the sounds pass at `order`.
+    /// `text` as the whole chain reads it, up to and including the
+    /// sounds pass at `order`.
     fn clause_run(&self, text: &str, order: usize) -> PassRun {
         let lines = text.split_inclusive('\n');
         let runs: Vec<_> = lines

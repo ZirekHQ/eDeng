@@ -119,8 +119,9 @@ struct Builder<'e> {
     pieces: Vec<Piece>,
     /// How many of the sounds passes, from the first, read the line.
     passes: usize,
-    /// The rules that fired in the last clause pass, clause after clause.
-    fired: Vec<usize>,
+    /// The rules that fired in the last clause pass, clause after clause, when
+    /// a caller wants them.
+    fired: Option<Vec<usize>>,
 }
 
 /// The word of a token as its note says, else unnoted.
@@ -171,9 +172,11 @@ pub(crate) fn run_passes(line: &str, engine: &Phonemizer, count: usize) -> (Vec<
     let notes = Notes::default();
     let mut builder = Builder::new(0, engine, &notes);
     builder.passes = count;
+    builder.fired = Some(Vec::new());
     let Builder { pieces, fired, .. } = read_line(line, builder);
     let words = pieces.into_iter().flat_map(|piece| piece.words);
-    (words.flat_map(|word| word.parts).collect(), fired)
+    let parts = words.flat_map(|word| word.parts).collect();
+    (parts, fired.unwrap_or_default())
 }
 
 fn read_line<'e>(line: &str, mut builder: Builder<'e>) -> Builder<'e> {
@@ -324,7 +327,7 @@ impl<'e> Builder<'e> {
             unused: Unused::default(),
             pieces: Vec::new(),
             passes: usize::MAX,
-            fired: Vec::new(),
+            fired: None,
         }
     }
 
@@ -532,7 +535,9 @@ impl<'e> Builder<'e> {
     /// Adds the words of a clause after its clause passes.
     fn finish(&mut self, mut words: Vec<Draft>) {
         let fired = self.engine.rewrite_clause(&mut words, self.passes);
-        self.fired.extend(fired);
+        if let Some(all) = &mut self.fired {
+            all.extend(fired);
+        }
         self.words.extend(words.into_iter().map(Word::from));
     }
 

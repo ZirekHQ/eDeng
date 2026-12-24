@@ -125,6 +125,15 @@ fn two_symbols_may_share_one_written_form() -> Result<(), LoadError> {
 }
 
 #[test]
+fn an_empty_name_is_refused_by_line() {
+    let message = "a notation has an empty name".to_string();
+    for name in ["", " "] {
+        let found = refused("notation.new", &format!("notation.\"{name}\""));
+        assert_eq!(found, Some(("t.toml".into(), NEW_LINE, message.clone())));
+    }
+}
+
+#[test]
 fn a_missing_symbol_names_the_file_and_the_line_of_the_notation() {
     for (entry, symbol) in [("\"əʊ\" = \"əw\"\n", "əʊ"), ("\"t\" = \"tʰ\"\n", "t")] {
         let message = format!("notation `new` has no entry for the symbol `{symbol}`");

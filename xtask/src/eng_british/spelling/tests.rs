@@ -3,6 +3,8 @@ use crate::eng_align;
 
 type Outcome = Result<(), String>;
 
+const HEAD: &str = "licence = \"x\"\nsource = \"x\"\n";
+
 fn spellings() -> Result<Spellings, String> {
     Spellings::new()
 }
@@ -134,16 +136,32 @@ fn a_british_spelling_does_not_take_the_note() -> Outcome {
 #[test]
 fn a_british_spelling_of_two_words_with_two_readings_is_an_error() {
     let text = "[[spelling]]\nletters = { k = \"c\", q = \"c\" }\nexamples = [[\"c\", \"k\"]]\n";
-    let made = Spellings::read(text).and_then(|s| s.add(rows(&["k\t/a/", "q\t/b/"])));
-    let want = format!("{SPELLINGS_PATH}:1: `c` gets two readings");
+    let made =
+        Spellings::read(&format!("{HEAD}{text}")).and_then(|s| s.add(rows(&["k\t/a/", "q\t/b/"])));
+    let want = format!("{SPELLINGS_PATH}:3: `c` gets two readings");
     assert_eq!(made.err(), Some(want));
 }
 
 #[test]
 fn a_spelling_without_an_example_is_an_error() {
     let text = "\n[[spelling]]\nletters = { or = \"our\" }\nexamples = []\n";
-    let want = format!("{SPELLINGS_PATH}:2: the spelling has no example");
-    assert_eq!(Spellings::read(text).err(), Some(want));
+    let want = format!("{SPELLINGS_PATH}:4: the spelling has no example");
+    let made = Spellings::read(&format!("{HEAD}{text}"));
+    assert_eq!(made.err(), Some(want));
+}
+
+#[test]
+fn a_spelling_file_without_a_licence_or_source_is_an_error() {
+    let text = format!("{HEAD}spelling = []\n");
+    assert!(Spellings::read(&text).is_ok());
+    for (line, key) in [(1, "licence"), (2, "source")] {
+        let entry = format!("{key} = \"x\"\n");
+        let blank = text.replace(&entry, &format!("{key} = \"\"\n"));
+        let want = format!("{SPELLINGS_PATH}:{line}: `{key}` is empty");
+        assert_eq!(Spellings::read(&blank).err(), Some(want));
+        let error = Spellings::read(&text.replace(&entry, "")).err();
+        assert!(error.is_some_and(|e| e.contains(SPELLINGS_PATH) && e.contains(key)));
+    }
 }
 
 #[test]

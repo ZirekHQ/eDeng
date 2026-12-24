@@ -54,6 +54,19 @@ fn a_date_after_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_date_after_the_and_a_break_keeps_its_own_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "the, 3/4/2025",
+            "the, the third of April twenty twenty five",
+        ),
+        ("The\n5 May", "The\nthe fifth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_number_has_and_before_its_tens_and_units() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1,250", "one thousand two hundred and fifty"),
@@ -135,11 +148,12 @@ fn thirty_has_a_t_and_a_plural_unit_keeps_its_vowels() -> Result<(), Box<dyn Err
 
 #[test]
 fn an_empty_british_word_is_refused() {
-    let manifest = edeng_eng_gb::MANIFEST.replacen("of = \"of\"", "of = \"\"", 1);
-    let loaded = Phonemizer::from_toml_named("gb.toml", &manifest);
-    let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
-    assert!(
-        found.contains("gb.toml:") && found.contains("`of`"),
-        "{found}"
-    );
+    for word in ["the", "of"] {
+        let (entry, empty) = (format!("{word} = \"{word}\""), format!("{word} = \"\""));
+        let manifest = edeng_eng_gb::MANIFEST.replacen(&entry, &empty, 1);
+        let loaded = Phonemizer::from_toml_named("gb.toml", &manifest);
+        let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+        let named = found.contains("gb.toml:") && found.contains(&format!("`{word}`"));
+        assert!(named, "{word}: {found}");
+    }
 }

@@ -222,6 +222,19 @@ fn a_hyphenated_compound_reads_as_linked() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_bracket_or_quote_keeps_the_linking_r_and_a_break_drops_it() -> Result<(), Box<dyn Error>> {
+    for text in ["far (away)", "far 'away'"] {
+        assert!(read(text)?.starts_with("fˈɑːɹ"), "{text}");
+    }
+    for text in ["far… away", "far...away", "far — away", "far / away"] {
+        let found = read(text)?;
+        assert!(found.starts_with("fˈɑː") && !found.contains('ɹ'), "{text}");
+    }
+    assert!(read("far & away")?.starts_with("fˈɑːɹ"));
+    Ok(())
+}
+
+#[test]
 fn an_r_does_not_link_over_a_hyphen_between_spaces() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng_gb::phonemizer()?;
     let out = engine.phonemize(&Input::text("far - away"));

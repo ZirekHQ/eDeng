@@ -402,6 +402,12 @@ sound = ["ɔ"]
 say = "ɔː"
 examples = [["thought", "θˈɔːt"], ["ball", "bˈɔːl"]]
 
+[[rule]]
+sound = ["ɔɪ"]
+letters = ["awi"]
+say = "ɔːɪ"
+examples = [["drawing", "dɹˈɔːɪŋ"], ["sawing", "sˈɔːɪŋ"]]
+
 # marry, merry and Mary
 
 [[rule]]

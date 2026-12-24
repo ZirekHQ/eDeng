@@ -48,7 +48,7 @@ pub(crate) fn read<S>(
 /// is not split.
 pub(crate) fn by_hyphen<S>(text: &str, sounds: impl Fn(&str) -> Vec<Vec<S>>) -> Vec<Vec<S>> {
     let pieces = hyphen_pieces(text).into_iter().map(sounds);
-    join(Vec::new(), pieces, |last, first| last.extend(first))
+    join(Vec::new(), pieces, Vec::extend)
 }
 
 /// Glues the first part of each piece to the last part before it, starting

@@ -66,6 +66,7 @@ fn a_word_whose_british_form_follows_by_rule_says_it() -> Result<(), Box<dyn Err
         ("student", "stjˈuːdənt"),
         ("duke", "djˈuːk"),
         ("news", "njˈuːz"),
+        ("villeneuve", "vˈɪlɪnuːv"),
         ("secretary", "sˈɛkɹətəɹi"),
         ("territory", "tˈɛɹɪtəɹi"),
         ("hostile", "hˈɒstaɪl"),

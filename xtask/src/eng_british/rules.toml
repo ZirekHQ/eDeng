@@ -550,9 +550,9 @@ examples = [["bantu", "bˈæntuː"]]
 [[rule]]
 sound = ["u"]
 letters = ["eu"]
-begins = ["maneuv", "outmaneuv"]
+begins = ["maneuv", "outmaneuv", "villeneuve"]
 say = "uː"
-examples = [["maneuver", "mənˈuːvəɹ"], ["outmaneuvered", "aʊtmənˈuːvəɹd"]]
+examples = [["maneuver", "mənˈuːvəɹ"], ["outmaneuvered", "aʊtmənˈuːvəɹd"], ["villeneuve", "vˈɪlɪnuːv"]]
 
 [[rule]]
 sound = ["u"]

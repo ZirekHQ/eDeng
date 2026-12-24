@@ -58,7 +58,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
-- `maneuver` and `manoeuvre` in `edeng-eng-gb` have no `j` after the `n`: they read `mənˈuːvə`. The same holds for forms such as `maneuvered` and for `outmaneuver` and `outmanoeuvre`. This corrects 22 rows of the word list (#181).
+- `maneuver` and `manoeuvre` in `edeng-eng-gb` have no `j` after the `n`: they read `mənˈuːvə`. The same holds for forms such as `maneuvered` and for `outmaneuver` and `outmanoeuvre`. This corrects 22 rows of the word list (#181). `Villeneuve` has no `j` either.
 - A final `-a` or `-ah` without the main stress in `edeng-eng-gb` ends in `ə` instead of `ɑː`, as in `Africa`, `diploma` and `polkas`. This corrects 292 rows of the word list, possessives and plurals included. 7 words keep `ɑː`, such as `hoopla` and `Omaha`; `Utah` is one of them and no longer ends in `ɔː` (#182, #183).
 - A final `-a` or `-ah` in `edeng-eng-gb` no longer ends in `ʌ` or `ɒ`. The words that did now have `ɑː` with the main stress, as in `schwa`, and `ə` without it, as in `papa`, `Ottawa`, `gaga` and `fatwa`. `Hezbullah` has the stress of its possessive and ends in `ə`. This corrects 46 rows of the word list, possessives included, and these words now take the intrusive `r`, as in `schwa is` (#180).
 - A listed word with inner capitals says its entry also in a respelling, so a `say` of `YouTube` or `YouTube-like` reads as the same text does. Only an entry in phonemes counts, as for any word in a respelling (#178).

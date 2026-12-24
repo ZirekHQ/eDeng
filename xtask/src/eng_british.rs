@@ -366,7 +366,7 @@ fn current_list() -> Result<String, Box<dyn Error>> {
     let engine = Phonemizer::from_toml_named(MANIFEST, &read(MANIFEST)?)?;
     let current = match fs::read_to_string(root().join(LIST)) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-        read => read?,
+        read => read.map_err(|e| format!("{LIST}: {e}"))?,
     };
     Ok(converted(&engine, &eng_align::lists()?, &current)?)
 }

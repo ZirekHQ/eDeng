@@ -100,10 +100,11 @@ because the pack drops the silent ones when it reads. A rule may name:
 - `letters`: the letters that wrote the sound. `after_letters`: those that wrote the sound before it.
 - `after`: the sound before it. `before`: the sounds after it, one list for each; `$` is the word end.
 - `stress`: the stress marks that the sound may carry; `""` is none.
-- `begins`: how the word begins. `rest`: how it goes on after `letters`.
+- `begins`: how the word begins. `rest`: how it goes on after `letters`. In both, `$` is the word end.
 - `stem`: true when the word up to `letters`, or without a doubled last letter, is a listed word that
   ends in the sound.
-- `say`: the British sounds, which take the stress mark. `onset` comes before the mark.
+- `say`: the British sounds, which take the stress mark, unless the list `reduced` at the top of the
+  file names them. `onset` comes before the mark.
 
 `xtask/src/eng_british/spellings.toml` holds the British spellings, such as `our` for `or` in
 `colour`. The British spelling gets the reading of the American word, also when the American lists
@@ -111,9 +112,9 @@ have a row for the British one. Entries of one family apply together with those 
 `colorize` gives `colourize`, `colorise` and `colourise`. An entry may name:
 
 - `letters`: each American run of letters and the British one.
-- `stems`: what may stand before the letters; without it, anything.
-- `rest`: what may follow the letters, not counting a final `'s`; without it, anything.
-- `except`: how the American words begin that keep their spelling.
+- `stems`: all that may stand before the letters, as whole texts; without it, anything.
+- `rest`: all that may follow the letters, as whole texts without a final `'s`; without it, anything.
+- `except`: how the American words begin that keep their spelling; `$` is the word end.
 
 Each example is a British spelling and its American word. To add a word, put its stem or its letters
 in the entry that fits. A test fails when an entry fits no listed word. Write the pairs yourself: do

@@ -47,7 +47,7 @@ minimum supported Rust version is 1.85.
 
 - `crates/edeng`: the engine.
 - `crates/edeng-normalize`: number types and number reading.
-- `crates/edeng-testkit`: runs the examples and golden tests of language packs.
+- `crates/edeng-testkit`: runs the examples and golden tests of language packs, and checks that work is linear.
 - `crates/edeng-kmr`: the Kurmanji pack.
 - `crates/edeng-eng`: the American English pack: sounds, letter rules, suffixes and numbers. `arpabet.tsv` gives the IPA of each CMUdict symbol.
 - `crates/edeng-eng-words`: the American English word list.
@@ -161,6 +161,12 @@ only and needs `bash`, `jq` and GNU `base64`.
 
 Run `cargo xtask schema` after you change the pack format. It rewrites `schema/language.schema.json`
 from the loader types. Commit the rewritten file with the format change.
+
+`min_engine` in a pack names the oldest engine that can load it. An engine compares only the three
+release numbers, so `0.2.0-alpha.1` and `0.2.0` count as the same engine. `schema/released/` holds the
+pack format of each released engine. A test fails when a pack uses a key that its `min_engine` does not
+know. Set `min_engine` to the version in `Cargo.toml` then. When `schema/released/` already has a file
+for that version, first raise a release number in `Cargo.toml`, as step 1 of [Cut a release](#cut-a-release) describes.
 
 ## Trace a word
 
@@ -391,7 +397,9 @@ Add a test with every fix, named for the behaviour. Never edit a test to make it
 Reading must take work in proportion to the input. `crates/edeng-kmr/tests/linear.rs` checks this
 with `Phonemizer::step_count`, which sees only the scans and rules that the engine counts. Count a
 new scan with `steps::add`, and add input that reaches it to the test. The same file times
-`phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run it.
+`phonemize` and `trace` on long inputs, which also covers uncounted work. Release builds run every shape.
+Time a new test with `edeng_testkit::check_linear`, never against a fixed limit: it compares two input
+sizes, so a busy machine is less likely to fail it.
 
 `fuzz/` holds two fuzz targets. `phonemize` reads arbitrary text, notes and caller word lists
 with the Kurmanji pack. `compiled` reads arbitrary `words.bin` files with a small pack. The `Fuzz` workflow
@@ -530,16 +538,21 @@ If Claude Code does not find a short command name below, add the plugin prefix, 
 
 The four crates share one version. Maintainers release them together.
 
-1. Set the new version in `Cargo.toml`, in `[workspace.package]` and in each `[workspace.dependencies]` entry. Each entry pins the exact version, so keep its `=` prefix. Update the version in the `cargo add` line of `README.md`.
+1. Set the new version in `Cargo.toml`, in `[workspace.package]` and in each `[workspace.dependencies]` entry. Each entry pins the exact version, so keep its `=` prefix. Update the version in the `cargo add` lines of `README.md` and `docs/modules/ROOT/pages/installation.adoc`.
+   When `schema/language.schema.json` changed since the last release, or the engine accepts something in a pack that the last release rejects, raise one of the three release numbers. A new pre-release suffix is not enough, because an engine does not compare it.
 2. Run `cargo check`, then `cargo check --manifest-path fuzz/Cargo.toml`, so both lock files take the new version.
 3. In `CHANGELOG.md`, move the `[Unreleased]` entries under a heading for the new version and date.
-4. Run `cargo xtask check`, then commit the change.
+4. Look for `schema/released/<release numbers>.schema.json`, for example `0.2.0.schema.json` for `0.2.0-alpha.1`.
+   - If the file exists, compare it with `cmp schema/language.schema.json schema/released/<release numbers>.schema.json`. When they differ, do not overwrite the file: go back to step 1 and raise a release number.
+   - If the file does not exist, copy `schema/language.schema.json` there.
+
+   Run `cargo xtask check`, then commit the change.
 5. Run `cargo publish --workspace --locked --dry-run`. Commit first, because the dry run refuses uncommitted changes. Merge the change to `main`.
 6. Tag that commit on `main` as `v<version>`, for example `v0.1.0-alpha.1`, and push the tag. Finish the [setup](#release-setup) before the first tag.
 7. Approve the `publish` job of the `Release` workflow. A published version cannot be replaced or deleted.
 8. Check that crates.io lists the new version of all four crates.
 
-The workflow stops before publishing when the tag does not match the crate versions, or when the tagged commit is not on `main`.
+The workflow stops before publishing when the tag does not match the crate versions, when the tagged commit is not on `main`, or when `schema/released/` lacks a copy of the current schema for the release.
 
 If the workflow fails before it publishes anything, do not move or reuse the tag. Fix the cause on `main`, then release the next version.
 

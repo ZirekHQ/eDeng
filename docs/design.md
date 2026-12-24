@@ -66,16 +66,18 @@ One repository, one package per part.
 | `edeng` | Engine: output tree, passes, word list, text notes, model interface. No language data |
 | `edeng-normalize` | Number, date, money and unit types, filled from language data |
 | `edeng-ssml` | Translates SSML into text notes |
-| `edeng-testkit` | Test runners for language files |
+| `edeng-testkit` | Test runners for language files, and a check that work is linear |
 | Model packages | Homograph tagger, Arabic vowel marks |
 | `edeng-kmr`, `edeng-eng`, `edeng-spa`, `edeng-ara` | One language each |
 | Word list packages | Large compiled lists |
 
 - `edeng` depends on `edeng-normalize`. `edeng-normalize` depends on no eDeng package.
-- `edeng-testkit` is a development-only dependency of language packages.
+- `edeng-testkit` is a development-only dependency of `edeng` and of language packages.
 - A language ships as a **language pack**: TOML data and compiled lists. A pack holds no program code, so an app can download it.
 - A language package such as `edeng-kmr` is a thin Rust crate. It depends on `edeng`, wraps one pack and exports a constructor.
 - A pack states `schema` and `min_engine`. An older engine rejects a newer pack with a clear error.
+- An engine compares only the three release numbers of `min_engine`. A release whose pack format has new keys therefore takes a new release number, and each pack that uses such a key names it.
+  - Alternative: compare the pre-release parts too. Rejected: the published `0.1.0-alpha.1` engine cannot change, so it would still report an unknown field.
 - `cargo xtask new-pack <code>` starts a pack by copying `edeng-template`, a real crate that every check builds and tests, so it cannot go stale. The code is three lowercase letters (ISO 639-3).
   - Alternative: template files under `xtask/templates/`. Rejected: nothing compiles them without a slow test that builds a generated pack.
   - Alternative: write the files from Rust strings. Rejected: they are harder to read and edit.
@@ -110,6 +112,9 @@ A pack lists its passes in order. There are three types: `letters`, `stress`, `s
   - Unread input and a phrase break end the context. The engine cannot know what sound stands in the gap, and a speaker who pauses does not link. A joiner between spaces ends it too, because it stands for a dash (#177).
   - Alternative, let `$` hold at each word end and add a mark that looks past it: rejected, because `$` would then mean two things in one context.
   - Alternative, a `linking` key for the final `r` alone: rejected, because it fits one language.
+  - A clause pass can delete every sound of a respelling note. The engine then ignores the note and reads the line again with its text, because the text can hold breaks and can change the words beside it (#190). That can empty another note, so the engine repeats this up to 8 times. The last time drops every respelling of the line that a rule can rewrite, which keeps the time linear.
+  - Notes that are empty in the same read are all ignored, also when the text of one would give another its sound back. Alternative, try an ignored note again: rejected, because two notes can then switch each other on and off without end.
+  - Alternative, promise a sound only up to the clause passes: rejected, because the caller would lose text without a report.
 - A `sounds` rule writes no stress mark. The k-th vowel it writes takes the stress of the k-th vowel it matched. The rejected alternative lets a rule write marks, which would let a sounds pass undo the stress pass and give two places that decide stress.
 - Phonemes that the caller wrote are exact: a caller lexicon entry or a phoneme note skips the `sounds` passes. A caller respelling, or a caller stem with a suffix, is read by the rules and goes through them, because its sounds come from the pack. The pack word list goes through them too, so that its entries can keep the plain form that the source dictionary gives. The sounds of `[numbers.sounds]` go through them for the same reason: the pack wrote them. Fixed symbols skip them, as they skip every pass, so a symbol keeps the exact sounds that its table gives. The rejected alternative rewrites them too, which makes a fixed symbol the one pack table that a pass can change. The rejected alternative rewrites caller phonemes too, which takes away the one way to give a word exact sounds.
 - A rule example of a `sounds` pass reads the pack's reading of the word after the earlier `sounds` passes, and passes only if its rule fired, as in the `letters` pass. It reads the word as the chain does: each hyphen piece from its whole word list entry first, else by its camel-case parts, and it keeps the parts of a reading apart. Each hyphen piece, also one of a respelling, is rewritten on its own and then joined, so a respelling reads as the same text does (#171). The rejected alternative joins the parts, which lets a rule match across a part end that the chain never crosses.
@@ -151,7 +156,7 @@ Engine strategies are generic. They are written from a behaviour description, wi
 - Types are designed against all four languages before Kurmanji code starts. The design includes fixture tables for each language.
 - A currency sign between two amounts that touch it, as in `5€50`, reads as the whole amount, the currency word, the two-digit amount and the currency's `minor` word, but only when the pack gives the currency a `minor` word. Any other digit count keeps the rule that the sign belongs to the second number (`5€6` reads five, then six euro). Rejected: any digit count, because `5€6` would then change meaning (#55) and `5€500` has no hundredths; a built-in minor word, because the engine would then guess the language's names instead of reading them from the pack. The count of two digits is fixed in the engine. A currency with another count needs a new key when a pack needs it.
 - English reads each value as words, which the letter rules or the word list then read. A pack turns it on with `[numbers.english]`: the words are data, the grammar (pairs for a year, "and" between dollars and cents, month before day) is in `edeng-normalize`. Alternative, a grammar written in the pack: not taken, because no second language shares it yet. Alternative, `[numbers.words]` with extra keys: not taken, because its grammar is Kurmanji's, so most keys would be unused by one of the two (#45).
-- British English shares `[numbers.english]` and its grammar with American English. The table `british`, with the words "the" and "of", turns on what differs: a slashed date is day first, a date reads as "the third of April", "and" comes before the last two digits of a number, and a sum ends in its bare hundredths from ten on, as in "three pounds fifty". `£3.05` keeps "and five pence", because a bare "five" does not say that it counts pence. The rules hold for every currency. Alternative, a key for each difference: not taken, because no pack needs only some of them. Alternative, a second section `[numbers.british]`: not taken, because all other words and rules are the same (#154).
+- British English shares `[numbers.english]` and its grammar with American English. The table `british`, with the words "the" and "of", turns on what differs: a slashed date is day first, a date reads as "the third of April", also when written `3rd April`, a day after its month reads as "April the third" (#187), "and" comes before the last two digits of a number, and a sum ends in its bare hundredths from ten on, as in "three pounds fifty". `£3.05` keeps "and five pence", because a bare "five" does not say that it counts pence. The rules hold for every currency. Alternative, a key for each difference: not taken, because no pack needs only some of them. Alternative, a second section `[numbers.british]`: not taken, because all other words and rules are the same (#154). Alternative for `May 5`, "May fifth" as in American English, because the month-first order is American: not taken, because the word order stays as written but British speakers say "the" before the day (#187). After a "the" directly before the month, as in `the May 5 election`, the day has no second "the", because the date describes the noun after it (#193).
 - A written English number is ambiguous, so the engine guesses. A date written with slashes is month first, or day first in a pack with `british`. A bare four-digit number from 1000 to 2099 is a year, unless a unit, currency, percent or minus sign belongs to it, or `-`, `–`, `/`, `:` or `.` joins it to another number. The lower bound keeps `1066` a year, as the fixtures read it. A slash is a fraction only over 2 to 10, 16, 32 or 100, so `9/11` is two numbers. Three digits, `-` and four digits are a telephone number, not a range. A caller corrects a wrong guess with a note (#45).
 - A title whose spoken form has several words needs its full stop. Without it the word list of `edeng-eng-words` may already hold the written word, as it holds `etc` (#45).
 - A reading that depends on the tokens around a number is applied after lexing, in one pass: a day after a month name, a sum with a magnitude such as `$5 million`, the unit of a mixed number and `pm` after a range. The alternative was a value type for each, which `edeng-normalize` would have to speak for every language (#45).
@@ -365,7 +370,7 @@ Alternatives considered for the compiled list:
 
 ## 11. Testing
 
-All levels exist before release 0.1.
+All levels exist before release 0.2.
 
 | Level | Checks | Blocks a merge |
 |---|---|---|
@@ -379,7 +384,10 @@ All levels exist before release 0.1.
 
 Also in CI: `wasm32` build, `Send + Sync`, licence and source check for data.
 
-- **Linear time:** tests count engine steps at two input sizes and fail when the count grows faster than the input. Other tests read long inputs and fail above a fixed clock-time limit. The test of every input shape runs in release builds only.
+- **Linear time:** tests count engine steps at two input sizes and fail when the count grows faster than the input. Other tests time long inputs with `edeng_testkit::check_linear`. It compares one run on an input with 16 runs on an input 16 times smaller, and fails when the one run takes more than 4 times as long. Each side counts the fastest of at least 3 rounds. The test of every input shape runs in release builds only.
+  - Alternative: a fixed clock-time limit. Rejected: linear code fails it on a busy machine, and quadratic code passes it on a fast one.
+  - Alternative: one run at each size, compared by ratio. Rejected: the short run can finish between two interruptions, so load slows only the long one.
+  - Alternative: engine steps only. Rejected: they miss work that the engine does not count.
 - **Held-out list:** TSV with word, sounds, reviewer and date, and optionally source. A word is reviewed when it has a reviewer.
 - **A drop:** a higher word error rate than the main branch on the same list.
 - **Consumer test in step 3:** `dengjen` returns today's sentence strings for the word and stress golden inputs.

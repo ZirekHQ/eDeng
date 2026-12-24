@@ -168,10 +168,11 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "edeng"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "dhat",
  "edeng-normalize",
+ "edeng-testkit",
  "proptest",
  "schemars",
  "serde",
@@ -181,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "edeng-arb"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-testkit",
@@ -189,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "edeng-eng"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-testkit",
@@ -197,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "edeng-eng-gb"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-eng",
@@ -206,7 +207,7 @@ dependencies = [
 
 [[package]]
 name = "edeng-eng-tagger"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-eng-words",
@@ -214,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "edeng-eng-words"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-eng",
@@ -222,7 +223,7 @@ dependencies = [
 
 [[package]]
 name = "edeng-kmr"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-normalize",
@@ -232,11 +233,11 @@ dependencies = [
 
 [[package]]
 name = "edeng-normalize"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 
 [[package]]
 name = "edeng-template"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-testkit",
@@ -244,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "edeng-testkit"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
 ]
@@ -984,7 +985,7 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 
 [[package]]
 name = "xtask"
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
  "edeng-eng",

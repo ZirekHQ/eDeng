@@ -2,7 +2,8 @@
 
 use std::error::Error;
 
-use edeng::{Input, LoadError, Note, Pack, Phonemizer, Sentence, Span};
+use edeng::{Input, LoadError, Note, NoteError, Pack, Phonemizer, Sentence, Span};
+use edeng_testkit::check_linear;
 
 const HEAD: &str = r#"schema = 1
 min_engine = "0.1.0"
@@ -230,6 +231,137 @@ fn a_respelling_note_is_rewritten() -> Outcome {
     let note = Note::Respell("kar".to_owned());
     let input = Input::text("kat ta").with_note(Span::new(0, 3), note)?;
     assert_eq!(read(&load(LINKING)?, &input), "ka ta.");
+    Ok(())
+}
+
+/// Drops every `k`, and an `s` at the end of a word before a `t`.
+const EMPTYING: &str = r##"
+{ match = "k", sounds = "", examples = [["kar", "ar"]] },
+{ match = "s", right = ["#", "t"], sounds = "", examples = [["as ta", "a ta"]] },
+"##;
+
+fn respelled(text: &str, notes: &[(usize, usize, &str)]) -> Result<Input, NoteError> {
+    let input = Input::text(text);
+    notes.iter().try_fold(input, |input, (start, end, say)| {
+        input.with_note(Span::new(*start, *end), Note::Respell((*say).into()))
+    })
+}
+
+#[test]
+fn a_respelling_that_a_clause_pass_empties_is_ignored() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let input = respelled("kat ta", &[(0, 3, "k")])?;
+    assert_eq!(read(&engine, &input), "at ta.");
+    assert_eq!(engine.phonemize(&input).ignored_notes, [Span::new(0, 3)]);
+    Ok(())
+}
+
+#[test]
+fn the_other_notes_of_the_clause_still_apply() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let input = respelled("tat kat sat", &[(0, 3, "so"), (4, 7, "k"), (8, 11, "to")])?;
+    assert_eq!(read(&engine, &input), "so at to.");
+    assert_eq!(engine.phonemize(&input).ignored_notes, [Span::new(4, 7)]);
+    Ok(())
+}
+
+#[test]
+fn a_restored_text_can_empty_the_note_beside_it() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let input = respelled("ra ta", &[(0, 2, "s"), (3, 5, "k")])?;
+    assert_eq!(read(&engine, &input), "ra ta.");
+    let ignored = [Span::new(0, 2), Span::new(3, 5)];
+    assert_eq!(engine.phonemize(&input).ignored_notes, ignored);
+    Ok(())
+}
+
+#[test]
+fn an_emptied_note_gives_back_the_punctuation_it_covers() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let input = respelled("ra. ta, o", &[(0, 6, "k")])?;
+    assert_eq!(read(&engine, &input), "ra. ta,o.");
+    let sentences = engine.phonemize(&input).sentences;
+    let listed: Vec<_> = sentences.iter().map(|s| s.ignored_notes.len()).collect();
+    assert_eq!(listed, [1, 0]);
+    Ok(())
+}
+
+/// A phoneme note, then notes that each empty once the text of the next is back.
+fn chained(words: usize) -> Result<Input, NoteError> {
+    let input = Input::text("ta ".repeat(words));
+    let input = input.with_note(Span::new(0, 2), Note::Phonemes("o".into()))?;
+    (1..words).try_fold(input, |input, at| {
+        let say = if at + 1 == words { "k" } else { "s" };
+        input.with_note(Span::new(at * 3, at * 3 + 2), Note::Respell(say.into()))
+    })
+}
+
+#[test]
+fn notes_that_empty_one_after_another_are_all_ignored() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let input = chained(40)?;
+    assert_eq!(read(&engine, &input), format!("o{}.", " ta".repeat(39)));
+    assert_eq!(engine.phonemize(&input).ignored_notes.len(), 39);
+    Ok(())
+}
+
+/// A respelling that keeps its sound, then `emptied` notes as in [`chained`].
+fn kept_before_chain(emptied: usize) -> Result<Input, NoteError> {
+    let says = |at| match at {
+        0 => "o",
+        _ if at == emptied => "k",
+        _ => "s",
+    };
+    let notes: Vec<_> = (0..=emptied)
+        .map(|at| (at * 3, at * 3 + 2, says(at)))
+        .collect();
+    respelled(&"ta ".repeat(emptied + 1), &notes)
+}
+
+#[test]
+fn a_long_chain_of_emptied_notes_drops_the_other_respellings_too() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let short = kept_before_chain(7)?;
+    assert_eq!(read(&engine, &short), format!("o{}.", " ta".repeat(7)));
+    assert_eq!(engine.phonemize(&short).ignored_notes.len(), 7);
+    let long = kept_before_chain(8)?;
+    assert_eq!(read(&engine, &long), format!("ta{}.", " ta".repeat(8)));
+    assert_eq!(engine.phonemize(&long).ignored_notes.len(), 9);
+    Ok(())
+}
+
+#[test]
+fn notes_that_are_empty_at_the_same_time_are_all_ignored() -> Outcome {
+    let engine = load(&rules(
+        r##"
+{ match = "k", sounds = "", examples = [["kar", "ar"]] },
+{ match = "s", right = ["#", "k"], sounds = "", examples = [["as ka", "a a"]] },
+"##,
+    ))?;
+    let alone = respelled("ra ta", &[(0, 2, "s")])?;
+    assert_eq!(read(&engine, &alone), "s ta.");
+    let both = respelled("ra ta", &[(0, 2, "s"), (3, 5, "k")])?;
+    assert_eq!(read(&engine, &both), "ra ta.");
+    assert_eq!(engine.phonemize(&both).ignored_notes.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn an_emptied_respelling_of_hyphen_pieces_is_ignored() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let input = respelled("ra-ra ta", &[(0, 5, "k-k")])?;
+    assert_eq!(engine.phonemize(&input).ignored_notes, [Span::new(0, 5)]);
+    Ok(())
+}
+
+#[test]
+fn notes_that_empty_one_after_another_take_linear_time() -> Outcome {
+    let engine = load(&rules(EMPTYING))?;
+    let work = |input: &Result<Input, NoteError>| {
+        let out = input.as_ref().map(|input| engine.phonemize(input));
+        assert!(out.is_ok_and(|out| !out.ignored_notes.is_empty()));
+    };
+    check_linear(8_000, chained, work)?;
     Ok(())
 }
 

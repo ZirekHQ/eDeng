@@ -69,12 +69,47 @@ mod tests {
     }
 
     fn schema_errors(text: &str) -> Result<Vec<String>, Box<dyn Error>> {
+        errors_against(edeng::pack_schema().as_value(), text)
+    }
+
+    fn errors_against(
+        schema: &serde_json::Value,
+        text: &str,
+    ) -> Result<Vec<String>, Box<dyn Error>> {
         let instance = serde_json::to_value(toml::from_str::<toml::Table>(text)?)?;
-        let validator = jsonschema::validator_for(edeng::pack_schema().as_value())?;
+        let validator = jsonschema::validator_for(schema)?;
         let errors = validator.iter_errors(&instance);
         Ok(errors
             .map(|e| format!("{}: {e}", e.instance_path()))
             .collect())
+    }
+
+    fn release_numbers(version: &str) -> &str {
+        version.split(['-', '+']).next().unwrap_or(version)
+    }
+
+    /// The pack format of engine `wanted`: its released format, or the live one
+    /// when `wanted` is `current` and has no release yet.
+    fn schema_of(wanted: &str, current: &str) -> Result<serde_json::Value, Box<dyn Error>> {
+        let name = format!("schema/released/{wanted}.schema.json");
+        match fs::read_to_string(root().join(&name)) {
+            Ok(schema) => Ok(serde_json::from_str(&schema)?),
+            Err(e) if e.kind() == ErrorKind::NotFound && wanted == current => {
+                Ok(edeng::pack_schema().as_value().clone())
+            }
+            Err(e) => Err(format!("{name}: {e}").into()),
+        }
+    }
+
+    fn oldest_schema(text: &str) -> Result<serde_json::Value, Box<dyn Error>> {
+        let manifest: toml::Table = toml::from_str(text)?;
+        let wanted = manifest.get("min_engine").and_then(toml::Value::as_str);
+        let wanted = release_numbers(wanted.ok_or("no `min_engine`")?);
+        schema_of(wanted, release_numbers(env!("CARGO_PKG_VERSION")))
+    }
+
+    fn errors_in_oldest_engine(text: &str) -> Result<Vec<String>, Box<dyn Error>> {
+        errors_against(&oldest_schema(text)?, text)
     }
 
     #[test]
@@ -93,6 +128,39 @@ mod tests {
         for pack in packs {
             assert_eq!(validate(&pack), Vec::<String>::new());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn every_pack_needs_an_engine_that_knows_its_keys() -> Result<(), Box<dyn Error>> {
+        for pack in packs()? {
+            let text = fs::read_to_string(pack.join(MANIFEST))?;
+            let errors = errors_in_oldest_engine(&text)?;
+            assert_eq!(errors, Vec::<String>::new(), "{}", pack.display());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_key_newer_than_the_min_engine_is_found() -> Result<(), Box<dyn Error>> {
+        let text = fs::read_to_string(root().join(TEST_PACK).join(MANIFEST))?;
+        let newer = format!("{text}\n[notation.other]\n");
+        assert_eq!(errors_in_oldest_engine(&text)?, Vec::<String>::new());
+        let errors = errors_in_oldest_engine(&newer)?;
+        assert_eq!(errors.len(), 1);
+        assert!(
+            errors.iter().all(|e| e.contains("'notation'")),
+            "{errors:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_released_format_wins_over_the_live_one() -> Result<(), Box<dyn Error>> {
+        let live = edeng::pack_schema();
+        assert_ne!(schema_of("0.1.0", "0.1.0")?, *live.as_value());
+        assert_eq!(schema_of("0.0.9", "0.0.9")?, *live.as_value());
+        assert!(schema_of("0.0.9", "0.1.0").is_err());
         Ok(())
     }
 

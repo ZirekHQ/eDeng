@@ -1,9 +1,9 @@
 //! Spelled words and spelled prefixes, with a synthetic pack.
 
 use std::error::Error;
-use std::time::{Duration, Instant};
 
 use edeng::{Input, Pack, Phonemizer, Sentence};
+use edeng_testkit::check_linear;
 
 const HEAD: &str = r#"schema = 1
 min_engine = "0.1.0-alpha.1"
@@ -185,11 +185,9 @@ fn a_faulty_section_is_rejected_with_its_line() -> Outcome {
 #[test]
 fn a_very_long_word_is_spelled_in_linear_time() -> Outcome {
     let engine = load(SPELLING)?;
-    let start = Instant::now();
-    let long = "b".repeat(300_000);
-    for text in [format!("{long}'a"), "bd'".repeat(100_000), long] {
-        assert!(!say(&engine, &text).is_empty());
-    }
-    assert!(start.elapsed() < Duration::from_secs(10));
+    let read = |text: &String| assert!(!say(&engine, text).is_empty());
+    check_linear(16_000, |size| "b".repeat(size) + "'a", read)?;
+    check_linear(16_000, |size| "bd'".repeat(size), read)?;
+    check_linear(16_000, |size| "b".repeat(size), read)?;
     Ok(())
 }

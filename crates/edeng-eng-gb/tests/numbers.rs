@@ -54,10 +54,147 @@ fn a_date_after_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_date_with_an_ordinal_day_is_the_day_of_its_month() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5th May 2025", "the fifth of May twenty twenty five"),
+        ("on 21st June", "on the twenty first of June"),
+        ("2nd May", "the second of May"),
+        ("3rd April", "the third of April"),
+        ("31st May", "the thirty first of May"),
+        ("5-th May", "the fifth of May"),
+        ("the 5th May 2025", "the fifth of May twenty twenty five"),
+        ("the 5th of May 2025", "the fifth of May twenty twenty five"),
+        ("4th and 5th May", "fourth and the fifth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_ordinal_that_is_no_day_of_a_month_stays_an_ordinal() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("32nd May", "thirty second May"),
+        ("the 5th Mayor", "the fifth Mayor"),
+        ("the 5th, May", "the fifth, May"),
+        ("the 5th man", "the fifth man"),
+        ("the 5th May's vote", "the fifth May's vote"),
+        ("the 5th May’s vote", "the fifth May’s vote"),
+        ("the 5th May\u{ad}'\u{ad}s vote", "the fifth May's vote"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_month_before_its_day_has_the_between_them() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5", "May the fifth"),
+        ("May 5, 2025", "May the fifth, twenty twenty five"),
+        ("on May 21st", "on May the twenty first"),
+        ("May 5th, 2025", "May the fifth, twenty twenty five"),
+        ("May 31", "May the thirty first"),
+        ("May the 5th", "May the fifth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_month_after_the_has_no_second_the_before_its_day() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the May 5 election", "the May fifth election"),
+        ("The May 5 election", "The May fifth election"),
+        ("the May 5th election", "the May fifth election"),
+        (
+            "the May 5, 2025 election",
+            "the May fifth, twenty twenty five election",
+        ),
+        ("t\u{ad}he May 5 election", "the May fifth election"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_the_farther_before_the_month_leaves_the_day_its_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the, May 5", "the, May the fifth"),
+        ("the\nMay 5", "the\nMay the fifth"),
+        ("the vote on May 5", "the vote on May the fifth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_that_is_no_day_after_a_month_has_no_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 40", "May forty"),
+        ("May 40th", "May fortieth"),
+        ("May, 5th", "May, fifth"),
+        ("May 1st-class", "May first class"),
+        ("May 1st-\u{200b}class", "May first class"),
+        ("May 5-year plan", "May five year plan"),
+        ("the May 5-year plan", "the May five year plan"),
+        ("I may 5 times", "I may five times"),
+        ("man 5th", "man fifth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn an_invisible_character_in_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("t\u{200b}he 5 May", "the fifth of May"),
         ("\u{feff}The 5 May", "The fifth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_invisible_character_does_not_hide_a_date_or_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("Ma\u{ad}y 5th", "May the fifth"),
+        ("May \u{ad}5th", "May the fifth"),
+        ("May\u{200b} 5th", "May the fifth"),
+        ("May 5\u{ad}th", "May the fifth"),
+        ("Ma\u{ad}y 5", "May the fifth"),
+        ("May \u{ad}5", "May the fifth"),
+        ("May 5\u{ad}", "May the fifth"),
+        ("May 2\u{ad}1", "May the twenty first"),
+        ("the Ma\u{ad}y 5th election", "the May fifth election"),
+        ("Ma\u{ad}y, 5th", "May, fifth"),
+        ("May\u{ad}5", "May five"),
+        ("in 19\u{ad}66", "in nineteen sixty six"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_invisible_character_does_not_hide_a_mark_between_numbers() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1966:1", "one thousand nine hundred and sixty six one"),
+        (
+            "19\u{ad}66:\u{ad}1",
+            "one thousand nine hundred and sixty six one",
+        ),
+        (
+            "1:\u{ad}1966",
+            "one one thousand nine hundred and sixty six",
+        ),
+        (
+            "1\u{ad}:1966",
+            "one one thousand nine hundred and sixty six",
+        ),
+        (
+            "1966-\u{ad}1-1",
+            "one thousand nine hundred and sixty six one one",
+        ),
+        ("19\u{ad}66:\u{ad}", "nineteen sixty six"),
+        ("1966:\u{ad} 1", "nineteen sixty six: one"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
@@ -127,6 +264,7 @@ fn a_sum_ends_in_its_bare_pence() -> Result<(), Box<dyn Error>> {
             "one thousand two hundred and fifty pounds fifty",
         ),
         ("£2.5 million", "two point five million pounds"),
+        ("£2.5 mil\u{ad}lion", "two point five million pounds"),
         ("$3.50", "three dollars fifty"),
     ];
     assert_eq!(differences(&pairs)?, "");

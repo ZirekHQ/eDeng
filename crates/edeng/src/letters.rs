@@ -240,7 +240,9 @@ pub(crate) fn apply_letters(word: &str, pass: &LettersPass, context_end: usize) 
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use std::error::Error;
+
+    use edeng_testkit::check_linear;
 
     use super::*;
     use crate::{Input, LoadError, Phonemizer};
@@ -372,14 +374,13 @@ camel_split = true
     }
 
     #[test]
-    fn a_long_word_is_read_in_linear_time() -> Result<(), LoadError> {
+    fn a_long_word_is_read_in_linear_time() -> Result<(), Box<dyn Error>> {
         let engine = toy()?;
-        let start = Instant::now();
         for unit in ["y", "a", "k", "th", "a\u{ad}", "a?", "a\u{301}"] {
-            let text = unit.repeat(1_000_000 / unit.len());
-            engine.phonemize(&Input::text(text));
+            let input = |size| Input::text(unit.repeat(size));
+            check_linear(16_000, input, |input| engine.phonemize(input))
+                .map_err(|error| format!("{unit:?}: {error}"))?;
         }
-        assert!(start.elapsed() < Duration::from_secs(60));
         Ok(())
     }
 }

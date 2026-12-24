@@ -341,7 +341,8 @@ fn heard(tokens: Vec<Token<'_>>) -> Vec<Token<'_>> {
 #[cfg(test)]
 mod tests {
     use std::error::Error;
-    use std::time::{Duration, Instant};
+
+    use edeng_testkit::check_linear;
 
     use super::{expand, heard, listen, signs};
     use crate::load::format::Numbers;
@@ -609,12 +610,13 @@ mod tests {
     #[test]
     fn long_runs_of_signs_titles_and_units_are_read_in_linear_time() -> Outcome {
         let format = format()?;
-        let started = Instant::now();
         for unit in ["€", "€-", "$%/", "Zz. ", "5 km ", "€5", "€ "] {
-            let line = unit.repeat(200_000);
-            assert!(listen(&line, &format).len() >= 200_000, "{unit:?}");
+            let line = |size| (size, unit.repeat(size));
+            let read = |(size, line): &(usize, String)| {
+                assert!(listen(line, &format).len() >= *size, "{unit:?}");
+            };
+            check_linear(16_000, line, read).map_err(|error| format!("{unit:?}: {error}"))?;
         }
-        assert!(started.elapsed() < Duration::from_secs(60));
         Ok(())
     }
 }

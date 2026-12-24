@@ -142,7 +142,45 @@ fn a_month_before_its_day_is_a_date() -> Result<(), Box<dyn Error>> {
         ("May 5, 2026", "May fifth, twenty twenty six"),
         ("on May 21", "on May twenty first"),
         ("May 40", "May forty"),
+        ("on May 21st", "on May twenty first"),
+        ("the May 5 election", "the May fifth election"),
+        ("5th May 2025", "fifth May twenty twenty five"),
+        ("the 5th of May 2025", "the fifth of May twenty twenty five"),
         ("I may 5 times", "I may five times"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_invisible_character_does_not_hide_a_date_or_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("Ma\u{ad}y 5", "May fifth"),
+        ("May \u{ad}5", "May fifth"),
+        ("May 5\u{ad}, 2026", "May fifth, twenty twenty six"),
+        ("in 19\u{ad}66", "in nineteen sixty six"),
+        ("in 1966\u{200b}", "in nineteen sixty six"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_invisible_character_does_not_hide_a_mark_between_numbers() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1966:1", "one thousand nine hundred sixty six one"),
+        (
+            "19\u{ad}66:\u{ad}1",
+            "one thousand nine hundred sixty six one",
+        ),
+        ("1:\u{ad}1966", "one one thousand nine hundred sixty six"),
+        ("1\u{ad}:1966", "one one thousand nine hundred sixty six"),
+        (
+            "1966-\u{ad}1-1",
+            "one thousand nine hundred sixty six one one",
+        ),
+        ("19\u{ad}66:\u{ad}", "nineteen sixty six"),
+        ("1966:\u{ad} 1", "nineteen sixty six: one"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
@@ -165,6 +203,23 @@ fn a_bare_hour_takes_its_half_of_the_day() -> Result<(), Box<dyn Error>> {
         ("3 pm", "three p m"),
         ("3pm", "three p m"),
         ("4-5pm", "four to five p m"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_invisible_character_does_not_hide_a_magnitude_or_a_half_of_the_day(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$5 mil\u{ad}lion", "five million dollars"),
+        ("$5 million\u{200b}", "five million dollars"),
+        (
+            "1200-1500 mil\u{ad}lion",
+            "one thousand two hundred to one thousand five hundred million",
+        ),
+        ("4-5p\u{ad}m", "four to five p m"),
+        ("4-5 pm\u{200b}", "four to five p m"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())

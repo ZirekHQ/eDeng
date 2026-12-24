@@ -1,9 +1,9 @@
 //! Acronyms, with a synthetic pack.
 
 use std::error::Error;
-use std::time::{Duration, Instant};
 
 use edeng::{Input, LoadError, Pack, Phonemizer, Sentence};
+use edeng_testkit::check_linear;
 
 const HEAD: &str = r#"schema = 1
 min_engine = "0.1.0-alpha.1"
@@ -158,9 +158,7 @@ fn a_section_without_spelling_is_rejected_with_its_line() -> Outcome {
 #[test]
 fn a_very_long_clause_is_judged_in_linear_time() -> Outcome {
     let engine = load(ACRONYM)?;
-    let start = Instant::now();
-    let text = "BA o o ".repeat(50_000);
-    assert!(say(&engine, &text).starts_with("bˌeˈa o o "));
-    assert!(start.elapsed() < Duration::from_secs(10));
+    let read = |text: &String| assert!(say(&engine, text).starts_with("bˌeˈa o o "));
+    check_linear(16_000, |size| "BA o o ".repeat(size), read)?;
     Ok(())
 }

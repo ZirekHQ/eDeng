@@ -1,9 +1,9 @@
 //! Reading takes work in proportion to the input.
 
 use std::error::Error;
-use std::time::{Duration, Instant};
 
 use edeng::{Input, Note, NoteError, Phonemizer, ReadAs, Span};
+use edeng_testkit::check_linear;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -46,12 +46,8 @@ const UNITS: [&str; 33] = [
 /// Timed only: not every one of these reaches a counted step.
 const UNCOUNTED: [&str; 4] = ["a, ", "٣ ", "( ", "a\u{200b} "];
 
-const REPEATS: usize = 300_000;
-
-const LIMIT: Duration = Duration::from_secs(60);
-
-/// The limit for one call on one long input.
-const CALL_LIMIT: Duration = Duration::from_secs(30);
+/// How often the largest timed input repeats its unit.
+const SIZE: usize = 16_000;
 
 /// The Kurmanji engine with a caller word list.
 fn listed() -> Result<Phonemizer, Box<dyn Error>> {
@@ -127,43 +123,43 @@ fn a_step_count_repeats() -> Outcome {
     Ok(())
 }
 
-#[test]
-fn long_input_is_read_in_time() -> Outcome {
-    let engine = listed()?;
-    let started = Instant::now();
-    let many = engine.phonemize(&Input::text("Ez dît. ".repeat(20_000)));
-    assert_eq!(many.sentences.len(), 20_000);
-    let long = engine.phonemize(&Input::text("a".repeat(300_000)));
-    assert_eq!(long.sentences.len(), 1);
-    let notes = engine.phonemize(&noted(20_000)?);
-    assert!(!notes.ignored_notes.is_empty());
-    let taken = started.elapsed();
-    assert!(taken < LIMIT, "{taken:?}");
+/// Times reading and tracing. `text` repeats its unit `size` times.
+fn assert_linear_time(
+    engine: &Phonemizer,
+    name: &str,
+    size: usize,
+    text: impl Fn(usize) -> String,
+) -> Outcome {
+    let named = |error| format!("{name:?}: {error}");
+    let input = |size| Input::text(text(size));
+    check_linear(size, input, |input| engine.phonemize(input)).map_err(named)?;
+    check_linear(size, &text, |text| engine.trace(text)).map_err(named)?;
     Ok(())
 }
 
-fn assert_in_time<T>(name: &str, work: impl FnOnce() -> T) {
-    let started = Instant::now();
-    let done = work();
-    let taken = started.elapsed();
-    drop(done);
-    assert!(taken < CALL_LIMIT, "{name:?}: {taken:?}");
-}
-
-fn assert_read_in_time(engine: &Phonemizer, name: &str, text: String) {
-    let input = Input::text(text.clone());
-    assert_in_time(name, || engine.phonemize(&input));
-    assert_in_time(name, || engine.trace(&text));
+#[test]
+fn long_input_is_read_in_linear_time() -> Outcome {
+    let engine = listed()?;
+    for (unit, size, sentences) in [("Ez dît. ", 8_000, 8_000), ("a", 16_000, 1)] {
+        let out = engine.phonemize(&Input::text(unit.repeat(size)));
+        assert_eq!(out.sentences.len(), sentences, "{unit:?}");
+        assert_linear_time(&engine, unit, size, |size| unit.repeat(size))?;
+    }
+    let read = |input: &Result<Input, NoteError>| {
+        let out = input.as_ref().map(|input| engine.phonemize(input));
+        assert!(out.is_ok_and(|out| !out.ignored_notes.is_empty()));
+    };
+    check_linear(8_000, noted, read)?;
+    Ok(())
 }
 
 #[test]
 #[cfg_attr(debug_assertions, ignore = "timed in release builds only")]
-fn every_shape_of_long_input_is_read_in_time() -> Outcome {
+fn every_shape_of_long_input_is_read_in_linear_time() -> Outcome {
     let engine = listed()?;
     for unit in UNITS.iter().chain(&UNCOUNTED) {
-        assert_read_in_time(&engine, unit, unit.repeat(REPEATS));
+        assert_linear_time(&engine, unit, SIZE, |size| unit.repeat(size))?;
     }
-    let split = "b".repeat(REPEATS) + &"a".repeat(REPEATS);
-    assert_read_in_time(&engine, "b..a..", split);
-    Ok(())
+    let split = |size| "b".repeat(size) + &"a".repeat(size);
+    assert_linear_time(&engine, "b..a..", SIZE, split)
 }

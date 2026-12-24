@@ -27,6 +27,10 @@ impl Draft {
     fn ends_stretch(&self) -> bool {
         self.phrase_break || self.gap_after
     }
+
+    pub(crate) fn is_silent(&self) -> bool {
+        self.parts.iter().all(Vec::is_empty)
+    }
 }
 
 impl From<Draft> for Word {

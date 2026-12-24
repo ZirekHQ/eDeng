@@ -97,7 +97,7 @@ fn peel(word: &str, boundary: &Boundary, floor: usize) -> Cut {
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use edeng_testkit::{check_linear, Superlinear};
 
     use super::*;
 
@@ -136,10 +136,9 @@ mod tests {
     }
 
     #[test]
-    fn a_long_run_of_suffixes_is_cut_in_linear_time() {
-        let word = "a".repeat(1_000_000);
-        let start = Instant::now();
-        assert_eq!(found(&word, true), (0, 1_000_000));
-        assert!(start.elapsed() < Duration::from_secs(10));
+    fn a_long_run_of_suffixes_is_cut_in_linear_time() -> Result<(), Superlinear> {
+        let word = |size| "a".repeat(size);
+        assert_eq!(found(&word(1_000_000), true), (0, 1_000_000));
+        check_linear(320_000, word, |word| found(word, true))
     }
 }

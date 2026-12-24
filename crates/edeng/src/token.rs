@@ -391,11 +391,13 @@ impl<'a> Lexer<'a> {
     /// A time, date or ordinal at the current position, and its bytes.
     fn form(&self) -> Option<(TokenKind<'a>, usize)> {
         let data = &self.format.numbers;
+        if let Some((value, len)) = crate::english::form(data, self.line, self.pos) {
+            return Some((TokenKind::Value(value), len));
+        }
         if let Some((value, suffix, len)) = forms::ordinal(data, self.from(self.pos), letters_len) {
             return Some((TokenKind::Ordinal { value, suffix }, len));
         }
-        let english = crate::english::form(data, self.line, self.pos);
-        let (value, len) = english.or_else(|| forms::moment(data, self.line, self.pos))?;
+        let (value, len) = forms::moment(data, self.line, self.pos)?;
         Some((TokenKind::Value(value), len))
     }
 

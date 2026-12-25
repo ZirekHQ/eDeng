@@ -103,6 +103,9 @@ pub struct British {
     pub the: String,
     /// The word between the day and the month of a date.
     pub of: String,
+    /// The other words that take the place of `the` before the day of a date,
+    /// as in "every first of May".
+    pub determiners: Vec<String>,
 }
 
 impl English {

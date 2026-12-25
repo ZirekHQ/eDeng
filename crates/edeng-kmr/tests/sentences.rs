@@ -40,6 +40,15 @@ fn an_ordinal_number_is_read_as_its_word() -> Outcome {
 }
 
 #[test]
+fn a_unicode_hyphen_joins_an_ordinal_suffix_as_a_hyphen_does() -> Outcome {
+    same(&[
+        ("3\u{2010}yem", "sêyem"),
+        ("3\u{2011}yem", "sêyem"),
+        ("12\u{2011}emîn", "diwanzdeyemîn"),
+    ])
+}
+
+#[test]
 fn a_pronoun_alone_before_a_comma_keeps_its_stress() -> Outcome {
     check(&[
         ("Ez, bi nivîsa", &["ˈɛz,bɪ nɪvˈisa."]),

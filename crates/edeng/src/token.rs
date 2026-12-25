@@ -29,6 +29,12 @@ pub(crate) enum TokenKind<'a> {
         suffix: &'a str,
     },
     Minus,
+    /// The days of a British range. `to` is `None` when the date after the
+    /// token has the last day.
+    Days {
+        from: u8,
+        to: Option<u8>,
+    },
     /// A currency sign, as the word of its currency, its code and the word for
     /// one hundredth of it. The word for one hundredth has no code of its own.
     Currency {
@@ -325,6 +331,7 @@ fn rewritten<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> {
             suffix: suffix_of(written),
         },
         TokenKind::Minus => TokenKind::Minus,
+        TokenKind::Days { from, to } => TokenKind::Days { from, to },
         TokenKind::Unread => TokenKind::Unread,
         listed => rewritten_listed(listed, written),
     }
@@ -347,7 +354,7 @@ fn rewritten_listed<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> 
 
 /// A written ordinal without its digits and hyphen.
 fn suffix_of(ordinal: &str) -> &str {
-    let lead = |c: char| c.is_ascii_digit() || c == '-' || is_invisible(c);
+    let lead = |c: char| c.is_ascii_digit() || forms::is_hyphen(c) || is_invisible(c);
     ordinal.trim_start_matches(lead)
 }
 
@@ -388,9 +395,13 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// A time, date or ordinal at the current position, and its bytes.
+    /// A range of days, time, date or ordinal at the current position, and its bytes.
     fn form(&self) -> Option<(TokenKind<'a>, usize)> {
         let data = &self.format.numbers;
+        let days = crate::english::days(data, self.tokens.last(), self.line, self.pos);
+        if days.is_some() {
+            return days;
+        }
         if let Some((value, len)) = crate::english::form(data, self.line, self.pos) {
             return Some((TokenKind::Value(value), len));
         }

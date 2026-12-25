@@ -7,13 +7,16 @@ use edeng_normalize::{
     is_year, Agreement, Amount, British, Digits, English, Meridiem, NumberData, Value,
 };
 
-use crate::forms::{self, digits_len, field, follows, goes_on};
+use crate::forms::{self, chains, digits_len, field, follows, goes_on, is_hyphen};
 use crate::load::format::{self, Words};
 use crate::normalize::texts;
 use crate::token::is_letter;
+use crate::visible::visible_chars;
 
+mod days;
 mod revise;
 
+pub(crate) use days::days;
 pub(crate) use revise::{is_magnitude, revise};
 
 /// The halves of the day, as written.
@@ -54,6 +57,7 @@ fn british(pack: &format::British) -> British {
     let mut out = British::default();
     out.the.clone_from(pack.the.get_ref());
     out.of.clone_from(pack.of.get_ref());
+    out.determiners = pack.determiners.as_ref().map(texts).unwrap_or_default();
     out
 }
 
@@ -104,19 +108,19 @@ pub(crate) fn form(data: &NumberData, line: &str, at: usize) -> Option<(Value, u
     Some((value, text.len() - rest.len()))
 }
 
-/// A day, the name of a month and perhaps a year, as in `9 May 2026`. The
-/// British reading also takes a day with an ordinal suffix, as in `9th May` but
-/// not `9th May's`.
+/// A day, the name of a month and perhaps a year, as in `9 May 2026` but not
+/// `9 May's`. The British reading also takes a day with an ordinal suffix, as
+/// in `9th May`.
 fn named_date<'a>(data: &NumberData, english: &English, text: &'a str) -> Option<(Value, &'a str)> {
     let (day, rest) = field(text, 1..=2, 1..=31)?;
     let british = english.british.as_ref();
-    let suffix = rest.strip_prefix('-').unwrap_or(rest);
+    let suffix = rest.strip_prefix(is_hyphen).unwrap_or(rest);
     let unsuffixed = british.and_then(|_| after_suffix(data, suffix));
     let rest = unsuffixed.unwrap_or(rest);
     let rest = rest.strip_prefix(' ')?;
     let mut months = (1u8..).zip(&english.months);
     let (month, rest) = months.find_map(|(month, name)| Some((month, word(rest, name)?)))?;
-    if unsuffixed.is_some() && goes_on_after_apostrophe(rest) {
+    if goes_on_after_apostrophe(rest) {
         return None;
     }
     let year = rest.strip_prefix(' ');
@@ -202,7 +206,9 @@ fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
     let Some(english) = data.english.as_ref() else {
         return false;
     };
-    let after = rest.strip_prefix('-').unwrap_or_else(|| rest.trim_start());
+    let after = rest
+        .strip_prefix(is_hyphen)
+        .unwrap_or_else(|| rest.trim_start());
     let scales = [&english.thousand, &english.million, &english.billion];
     scales.iter().any(|scale| word(after, scale).is_some())
 }
@@ -225,17 +231,29 @@ fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value
 }
 
 /// Two numbers joined by a hyphen or a dash, the second the higher or the last
-/// two digits of a later year, as in `5-10` and `2024-25`.
+/// two digits of a later year, as in `5-10` and `2024-25`. No hyphen or dash
+/// joins a third number to them.
 fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &'a str)> {
     let (from, low, rest) = end(data, text)?;
-    let dash = ['-', '–']
-        .into_iter()
-        .find(|dash| rest.starts_with(*dash))?;
-    let (to, high, rest) = end(data, rest.strip_prefix(dash)?)?;
-    let alone = !follows(before, dash) && !goes_on(rest, dash) && !continues(data, rest);
+    let (to, high, rest) = end(data, rest.strip_prefix(['-', '–'])?)?;
+    let joined = chains(visible_chars(before).rev()) || follows_ordinal(data, before);
+    let alone = !joined && !chains(visible_chars(rest)) && !continues(data, rest);
     let rising = from < to || is_short_year(&low, &high);
     let found = alone && rising && !is_phone(&low, &high);
     found.then(|| (Value::range(low, high), rest))
+}
+
+/// Whether `before` ends with an ordinal in digits and a hyphen or an en dash,
+/// as in `5th-`.
+fn follows_ordinal(data: &NumberData, before: &str) -> bool {
+    let Some(ordinal) = before.strip_suffix(|c| is_hyphen(c) || c == '–') else {
+        return false;
+    };
+    let mut numbers = data.ordinals.iter().filter_map(|suffix| {
+        let number = ordinal.strip_suffix(suffix.as_str())?;
+        Some(number.strip_suffix(is_hyphen).unwrap_or(number))
+    });
+    numbers.any(|number| number.ends_with(|c: char| c.is_ascii_digit()))
 }
 
 /// Whether `rest` makes the number before it a time or an ordinal.

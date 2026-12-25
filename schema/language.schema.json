@@ -102,6 +102,16 @@
       "additionalProperties": false,
       "description": "The words that only the British reading says, as in \"the third of April\".",
       "properties": {
+        "determiners": {
+          "description": "The other words that take the place of `the` before the day of a date,\nas in \"every first of May\". Each entry is one word that\n`titles` does not read as another word.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "of": {
           "description": "The word between the day and the month of a date.",
           "type": "string"

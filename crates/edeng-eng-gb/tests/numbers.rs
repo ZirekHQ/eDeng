@@ -322,3 +322,486 @@ fn an_empty_british_word_is_refused() {
         assert!(named, "{word}: {found}");
     }
 }
+
+#[test]
+fn two_joined_days_before_a_month_are_a_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5th-6th May", "the fifth to the sixth of May"),
+        ("5th–6th May", "the fifth to the sixth of May"),
+        ("5-6 May", "the fifth to the sixth of May"),
+        ("5-6th May", "the fifth to the sixth of May"),
+        ("5th-6 May", "the fifth to the sixth of May"),
+        ("5-th-6-th May", "the fifth to the sixth of May"),
+        (
+            "on 5–6 May 2025",
+            "on the fifth to the sixth of May twenty twenty five",
+        ),
+        ("30-31 May", "the thirtieth to the thirty first of May"),
+        (
+            "5\u{ad}th\u{ad}-\u{ad}6th May",
+            "the fifth to the sixth of May",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_days_after_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 5th-6th May", "the fifth to the sixth of May"),
+        ("The 5th–6th May", "The fifth to the sixth of May"),
+        (
+            "the 5-6 May meeting",
+            "the fifth to the sixth of May meeting",
+        ),
+        ("the, 5-6 May", "the, the fifth to the sixth of May"),
+        ("the May 5-6 election", "the May fifth to sixth election"),
+        (
+            "the May 5th-6th election",
+            "the May fifth to sixth election",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn two_joined_days_before_of_and_a_month_are_a_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 5th-6th of May", "the fifth to the sixth of May"),
+        ("The 5th–6th of May", "The fifth to the sixth of May"),
+        ("5th-6th of May", "the fifth to the sixth of May"),
+        (
+            "the 5th-6th of May 2026",
+            "the fifth to the sixth of May twenty twenty six",
+        ),
+        ("the 5-6th of May", "the fifth to the sixth of May"),
+        ("the 5th-6 of May", "the fifth to the sixth of May"),
+        ("on 5th-6th of May", "on the fifth to the sixth of May"),
+        ("the, 5th-6th of May", "the, the fifth to the sixth of May"),
+        (
+            "the 5\u{ad}th\u{ad}-6th\u{ad} o\u{ad}f M\u{ad}ay",
+            "the fifth to the sixth of May",
+        ),
+        (
+            "the 5th-6th of May's events",
+            "the fifth to the sixth of May's events",
+        ),
+        (
+            "the meeting 5th-6th of May",
+            "the meeting the fifth to the sixth of May",
+        ),
+        ("a 5th-6th of May event", "a fifth to sixth of May event"),
+        ("every 5th-6th of May", "every fifth to sixth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn two_joined_numbers_before_of_that_are_no_days_stay_as_they_are() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5-6 of May", "five to six of May"),
+        ("the 5th-6th of men", "the fifth sixth of men"),
+        ("the 5th-6th of Mayor", "the fifth sixth of Mayor"),
+        ("the 5th-6th off May", "the fifth sixth off May"),
+        ("the 6th-5th of May", "the sixth fifth of May"),
+        ("the 5th-5th of May", "the fifth fifth of May"),
+        ("the 5th-32nd of May", "the fifth thirty second of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_chain_of_three_days_is_no_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 5th-6th-7th May", "the fifth sixth the seventh of May"),
+        ("the 5th-6th-7th of May", "the fifth sixth seventh of May"),
+        ("the 5th–6th–7th of May", "the fifth sixth seventh of May"),
+        (
+            "the 5-th-6-th-7-th of May",
+            "the fifth sixth seventh of May",
+        ),
+        (
+            "the 5th\u{ad}-\u{ad}6th-7th of May",
+            "the fifth sixth seventh of May",
+        ),
+        ("the 5th/6th-7th of May", "the fifth sixth seventh of May"),
+        ("the 5th-6-7th of May", "the fifth six seventh of May"),
+        ("May 5th-6th-7th", "May the fifth sixth seventh"),
+        ("5th-6-7 May", "fifth six the seventh of May"),
+        ("5th-6-7 of May", "fifth six seven of May"),
+        ("5th-6th-7 May", "fifth sixth the seventh of May"),
+        ("May 5th-6-7", "May the fifth six seven"),
+        (
+            "5th-6th-7th-8th May",
+            "fifth sixth seventh the eighth of May",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_in_a_chain_of_three_days_leaves_no_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "the 5th\u{2011}6th-7th May",
+            "the fifth sixth the seventh of May",
+        ),
+        (
+            "the 5th\u{2010}6th-7th of May",
+            "the fifth sixth seventh of May",
+        ),
+        ("5th\u{2011}6-7 May", "fifth six the seventh of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_after_a_day_without_a_suffix_leaves_no_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5\u{2011}6th-7th May", "five sixth the seventh of May"),
+        ("5\u{2010}6th-7th of May", "five sixth seventh of May"),
+        ("5\u{2011}6-7 May", "five six the seventh of May"),
+        (
+            "5\u{ad}\u{2010}\u{ad}6-7 May",
+            "five six the seventh of May",
+        ),
+        ("May 5\u{2011}6-7", "May the fifth six seven"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_chain_with_two_kinds_of_marks_has_no_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5-6\u{2011}7 May", "five six the seventh of May"),
+        ("5-6\u{2010}7 May", "five six the seventh of May"),
+        (
+            "5-6\u{ad}\u{2011}\u{ad}7 May",
+            "five six the seventh of May",
+        ),
+        ("5-6\u{2013}7 May", "five six the seventh of May"),
+        ("5\u{2013}6-7 km", "five six seven kilometres"),
+        ("May 5-6\u{2011}7", "May five six seven"),
+        ("May 5-6\u{2013}7", "May five six seven"),
+        ("May 5th-6\u{2011}7", "May the fifth six seven"),
+        ("May 5th-6th-7", "May the fifth sixth seven"),
+        ("5-6.5 km", "five to six point five kilometres"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn the_first_number_of_a_chain_keeps_its_leading_zero() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5\u{2011}06-07 km", "five zero six zero seven kilometres"),
+        ("5\u{2010}06-07 km", "five zero six zero seven kilometres"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_numbers_after_a_month_keeps_its_leading_zeros() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (suffixed, plain) in [
+        ("May 5th-06 km", "May 5-06 km"),
+        ("May 05th-6 km", "May 05-6 km"),
+        ("May 05th-06", "May 05-06"),
+        ("May 5th-6 km", "May 5-6 km"),
+    ] {
+        assert_eq!(say(&engine, suffixed), say(&engine, plain), "{suffixed}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_minus_before_a_date_is_read_before_one_day_and_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("-5 May", "minus the fifth of May"),
+        ("-5-6 May", "minus the fifth to the sixth of May"),
+        ("-5-6 of May", "minus five to six of May"),
+        ("May -5-6", "May minus five to six"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_day_that_no_mark_joins_to_a_range_leaves_the_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "the 4th, 5th-6th of May",
+            "the fourth, the fifth to the sixth of May",
+        ),
+        (
+            "the 4th - 5th-6th of May",
+            "the fourth - the fifth to the sixth of May",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_days_after_a_month_has_the_before_each_day() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5-6", "May the fifth to the sixth"),
+        ("May 5–6", "May the fifth to the sixth"),
+        ("May 5th-6th", "May the fifth to the sixth"),
+        ("May 5-6th", "May the fifth to the sixth"),
+        ("May 5th-6", "May the fifth to the sixth"),
+        (
+            "on May 5-6, 2025",
+            "on May the fifth to the sixth, twenty twenty five",
+        ),
+        ("Ma\u{ad}y 5\u{ad}-6", "May the fifth to the sixth"),
+        ("Ma\u{ad}y 5th\u{ad}-6th", "May the fifth to the sixth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_that_is_no_range_of_days_stays_as_it_is() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5-6 men", "five to six men"),
+        ("the 5th-6th man", "the fifth sixth man"),
+        ("40-50 May", "forty to fifty May"),
+        ("2.5-6 May", "two point five to six May"),
+        ("10:5-6 May", "ten five to six May"),
+        ("£5-6 May", "five to six pounds May"),
+        ("6-5 May", "six the fifth of May"),
+        ("5-6 Mayor", "five to six Mayor"),
+        ("man 5-6", "man five to six"),
+        ("May, 5-6", "May, five to six"),
+        ("May 30-40", "May thirty to forty"),
+        ("May 5-6.5", "May five to six point five"),
+        ("May 5-6 km", "May five to six kilometres"),
+        ("May 5-6%", "May five to six percent"),
+        ("May 5-6 million", "May five to six million"),
+        ("May 5-6pm", "May five to six p m"),
+        ("May 5-6 pm", "May five to six p m"),
+        ("May 5-6-year plan", "May five to six year plan"),
+        ("May 5th-6th-class", "May the fifth sixth class"),
+        ("5th-5th May", "fifth the fifth of May"),
+        ("6th-5th May", "sixth the fifth of May"),
+        ("5-32 May", "five to thirty two May"),
+        ("0-6 May", "zero to six May"),
+        ("May 0-6", "May zero to six"),
+        ("May 5.5-6", "May five point five to six"),
+        ("May 5-6/7", "May five to six seven"),
+        ("Mayor 5-6", "Mayor five to six"),
+        ("Mayor 5th-6th", "Mayor fifth sixth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_with_a_suffix_that_counts_something_is_no_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5th-6 km", "May five to six kilometres"),
+        ("May 5th-6%", "May five to six percent"),
+        ("May 5th-6 million", "May five to six million"),
+        ("May 5th-6 pm", "May five to six p m"),
+        ("May 5th-6,000", "May the fifth six thousand"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_after_a_month_that_ends_with_a_suffix_counts_nothing() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5th-6th pm", "May the fifth to the sixth pm"),
+        ("May 5-6th pm", "May the fifth to the sixth pm"),
+        ("May 5th-6th%", "May the fifth to the sixth percent"),
+        ("May 5th-6th million", "May the fifth to the sixth million"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_date_after_another_determiner_has_no_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("a 5th May celebration", "a fifth of May celebration"),
+        ("a 5 May celebration", "a fifth of May celebration"),
+        ("A 5 May celebration", "A fifth of May celebration"),
+        ("an 8 May parade", "an eighth of May parade"),
+        ("every 1st May", "every first of May"),
+        ("ev\u{ad}ery 1st May", "every first of May"),
+        ("my 5 May speech", "my fifth of May speech"),
+        (
+            "a 3/4/2025 meeting",
+            "a third of April twenty twenty five meeting",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn each_determiner_of_the_pack_replaces_the() -> Result<(), Box<dyn Error>> {
+    let determiners = [
+        "a", "an", "another", "any", "each", "every", "his", "its", "my", "our", "their", "your",
+    ];
+    let pairs = determiners.map(|word| {
+        let written = format!("{word} 5th May party");
+        (written, format!("{word} fifth of May party"))
+    });
+    let pairs: Vec<_> = pairs
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_days_after_another_determiner_has_no_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("a 5-6 May event", "a fifth to sixth of May event"),
+        ("a 5th–6th May event", "a fifth to sixth of May event"),
+        ("every 5-6 May", "every fifth to sixth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_date_that_no_determiner_is_directly_before_keeps_its_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("every, 1 May", "every, the first of May"),
+        ("a\n5 May", "a\nthe fifth of May"),
+        ("every year 1 May", "every year the first of May"),
+        ("is this 5 May?", "is this the fifth of May?"),
+        ("I told her 5 May", "I told her the fifth of May"),
+        ("a man, 5-6 May", "a man, the fifth to the sixth of May"),
+        ("every May 5", "every May the fifth"),
+        ("every May 5-6", "every May the fifth to the sixth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_determiner_that_is_not_one_word_is_refused() {
+    let unmet = ["123", ",", "every,", "-every", "ev\u{ad}ery"];
+    for word in ["", " ", "each and"].into_iter().chain(unmet) {
+        let entry = format!("determiners = [\"{word}\", ");
+        let manifest = edeng_eng_gb::MANIFEST.replacen("determiners = [", &entry, 1);
+        let loaded = Phonemizer::from_toml_named("gb.toml", &manifest);
+        let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+        let named = found.contains("gb.toml:") && found.contains("`determiners`");
+        assert!(named, "{word:?}: {found}");
+    }
+}
+
+#[test]
+fn a_determiner_that_is_a_title_is_refused() {
+    for word in ["Mr", "Mrs", "Prof"] {
+        let entry = format!("determiners = [\"{word}\", ");
+        let manifest = edeng_eng_gb::MANIFEST.replacen("determiners = [", &entry, 1);
+        let loaded = Phonemizer::from_toml_named("gb.toml", &manifest);
+        let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+        let named = found.contains("gb.toml:") && found.contains("`determiners`");
+        assert!(named, "{word:?}: {found}");
+    }
+}
+
+#[test]
+fn a_determiner_in_another_case_than_a_title_is_a_word() -> Result<(), Box<dyn Error>> {
+    let entry = "determiners = [\"prof\", ";
+    let manifest = edeng_eng_gb::MANIFEST.replacen("determiners = [", entry, 1);
+    let engine = Phonemizer::from_toml_named("gb.toml", &manifest)?;
+    assert_eq!(
+        say(&engine, "prof 5 May"),
+        say(&engine, "prof fifth of May")
+    );
+    Ok(())
+}
+
+#[test]
+fn a_determiner_may_have_a_mark_that_joins_its_letters() -> Result<(), Box<dyn Error>> {
+    let entry = "determiners = [\"today's\", ";
+    let manifest = edeng_eng_gb::MANIFEST.replacen("determiners = [", entry, 1);
+    let engine = Phonemizer::from_toml_named("gb.toml", &manifest)?;
+    assert_eq!(
+        say(&engine, "today's 5 May"),
+        say(&engine, "today's fifth of May")
+    );
+    Ok(())
+}
+
+#[test]
+fn a_pack_without_determiners_leaves_out_the_only_after_the() -> Result<(), Box<dyn Error>> {
+    let pack = edeng_eng_gb::MANIFEST;
+    let start = pack.find(", determiners = [").ok_or("no determiners")?;
+    let end = start + pack[start..].find(']').ok_or("no end")? + 1;
+    let engine = Phonemizer::from_toml_named("gb.toml", &[&pack[..start], &pack[end..]].concat())?;
+    assert_eq!(say(&engine, "the 5 May"), say(&engine, "the fifth of May"));
+    assert_eq!(
+        say(&engine, "every 5 May"),
+        say(&engine, "every the fifth of May")
+    );
+    Ok(())
+}
+
+#[test]
+fn a_month_with_a_possessive_s_is_no_part_of_a_date() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 May's vote", "five May's vote"),
+        ("5 May’s vote", "five May’s vote"),
+        ("5 May\u{ad}'\u{ad}s vote", "five May's vote"),
+        ("5-6 May's vote", "five to six May's vote"),
+        ("'5 May' vote", "the fifth of May vote"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
+    let texts = [
+        "May 5-year plan",
+        "the May 5-year plan",
+        "May 1st-class",
+        "a 5-year plan",
+        "5-th May",
+        "the 5-th man",
+        "5-th to 6-th May",
+        "a 5-km run",
+        "$1/2-million",
+        "$5-million",
+    ];
+    assert_eq!(hyphen_differences(&texts)?, "");
+    let ranges = [
+        ("5\u{2011}th-6\u{2011}th May", "5-th-6-th May"),
+        ("May 5-6\u{2011}year plan", "May five to six year plan"),
+        ("May 5th-6th\u{2011}class", "May the fifth sixth class"),
+    ];
+    assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}
+
+/// The differences between each text and the same text with its hyphens written
+/// as U+2010, as U+2011 or as U+2011 between soft hyphens.
+fn hyphen_differences(texts: &[&str]) -> Result<String, Box<dyn Error>> {
+    let hyphens = ["\u{2010}", "\u{2011}", "\u{ad}\u{2011}\u{ad}"];
+    let pairs = texts.iter().flat_map(|text| {
+        let written = hyphens.map(|hyphen| text.replace('-', hyphen));
+        written.map(|written| (written, *text))
+    });
+    let pairs: Vec<_> = pairs.collect();
+    let pairs: Vec<_> = pairs.iter().map(|(a, b)| (a.as_str(), *b)).collect();
+    differences(&pairs)
+}

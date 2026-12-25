@@ -1,10 +1,12 @@
 //! Readings that depend on the tokens around a number: years, days after a
-//! month, sums with a magnitude, mixed numbers and the half of the day after a
-//! range.
+//! month, alone or as a range, sums with a magnitude, mixed numbers and the
+//! half of the day after a range.
 
-use edeng_normalize::{is_year, Agreement, Digits, English, NumberData, Value};
+use edeng_normalize::{is_year, Agreement, Digits, English, Meridiem, NumberData, Value};
 
+use super::days::range_days;
 use super::PERIODS;
+use crate::forms::is_hyphen;
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::{shows, visible_chars};
 
@@ -18,6 +20,7 @@ pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
         let found =
             year(tokens, at, line, english).or_else(|| month_day(tokens, at, line, english));
         let found = found.map(TokenKind::Value);
+        let found = found.or_else(|| month_days(tokens, at, line, english));
         let found = found.or_else(|| plural_unit(tokens, at, english));
         let found = found.or_else(|| half_of_range(tokens, at, english));
         if let (Some(kind), Some(token)) = (found, tokens.get_mut(at)) {
@@ -48,12 +51,15 @@ fn bare<'t>(
     let plain = shows(written, amount.integer.as_str()) && !amount.negative;
     let signed = before(tokens, at, 1).is_some_and(|last| last.kind == TokenKind::Minus);
     let next = tokens.get(at + 1);
-    let counted = next.is_some_and(|next| {
-        let fraction = matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
-        fraction || counts(next) || is_magnitude(next, english)
-    });
+    let counted = next.is_some_and(|next| makes_amount(next, english));
     let alone = !signed && !counted && !joined(line, token);
     (plain && alone).then_some(&amount.integer)
+}
+
+/// Whether the token makes the number before it an amount.
+fn makes_amount(next: &Token<'_>, english: &English) -> bool {
+    let fraction = matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
+    fraction || counts(next) || is_magnitude(next, english)
 }
 
 /// A bare four-digit number, read as a year.
@@ -70,16 +76,47 @@ fn year(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Optio
 /// the British reading also `May 5th`.
 fn month_day(tokens: &[Token<'_>], at: usize, line: &str, english: &English) -> Option<Value> {
     let digits = day(tokens, at, line, english)?;
-    let month = before(tokens, at, 1)?;
-    let TokenKind::Word(name) = month.kind else {
-        return None;
-    };
-    let gap = line.get(month.span.end..tokens.get(at)?.span.start)?;
-    let spaced = shows(gap, " ");
-    let named = english.months.iter().any(|month| shows(name, month));
+    let start = tokens.get(at)?.span.start;
+    let dated = follows_month(before(tokens, at, 1), line, start, english);
     let day = digits.as_str().parse::<u8>().ok()?;
     let said = || Value::ordinal(digits.clone(), "", Agreement::default());
-    (spaced && named && (1..=31).contains(&day)).then(said)
+    (dated && (1..=31).contains(&day)).then(said)
+}
+
+/// Whether `last` is the name of a month one space before `start`.
+pub(super) fn follows_month(
+    last: Option<&Token<'_>>,
+    line: &str,
+    start: usize,
+    english: &English,
+) -> bool {
+    let Some((TokenKind::Word(name), end)) = last.map(|last| (&last.kind, last.span.end)) else {
+        return false;
+    };
+    let spaced = line.get(end..start).is_some_and(|gap| shows(gap, " "));
+    spaced && english.months.iter().any(|month| shows(name, month))
+}
+
+/// A range of days one space after the name of a month, as in `May 5-6`, in the
+/// British reading. No amount, half of the day, compound or joined number may
+/// follow the range.
+fn month_days<'a>(
+    tokens: &[Token<'a>],
+    at: usize,
+    line: &str,
+    english: &English,
+) -> Option<TokenKind<'a>> {
+    let token = tokens.get(at)?;
+    let TokenKind::Value(value) = &token.kind else {
+        return None;
+    };
+    let days = range_days(value, english)?;
+    let next = tokens.get(at + 1);
+    let amount = next.is_some_and(|next| makes_amount(next, english) || half(next).is_some());
+    let after = line.get(token.span.end..)?;
+    let alone = !amount && !joined(line, token) && !starts_compound(after);
+    let dated = follows_month(before(tokens, at, 1), line, token.span.start, english);
+    (alone && dated).then_some(days)
 }
 
 /// The digits of a bare number, or in the British reading of a bare or ordinal
@@ -96,7 +133,8 @@ fn day<'t>(
     }
     let token = tokens.get(at)?;
     let digits = digits.or_else(|| ordinal(token));
-    digits.filter(|_| !starts_compound(line, token))
+    let after = line.get(token.span.end..)?;
+    digits.filter(|_| !starts_compound(after))
 }
 
 /// The digits of a number that is written with an ordinal suffix.
@@ -110,12 +148,11 @@ fn ordinal<'t>(token: &'t Token<'_>) -> Option<&'t Digits> {
     }
 }
 
-/// Whether a hyphen joins the token to a word after it, as in `1st-class` and
-/// `5-year`.
-fn starts_compound(line: &str, token: &Token<'_>) -> bool {
-    let after = line.get(token.span.end..).unwrap_or_default();
+/// Whether a hyphen joins the number before `after` to a word, as in
+/// `1st-class` and `5-year`.
+pub(super) fn starts_compound(after: &str) -> bool {
     let mut seen = visible_chars(after);
-    seen.next() == Some('-') && seen.next().is_some_and(is_letter)
+    seen.next().is_some_and(is_hyphen) && seen.next().is_some_and(is_letter)
 }
 
 /// Whether the token names what the number before it counts.
@@ -136,9 +173,12 @@ fn joined(line: &str, token: &Token<'_>) -> bool {
 }
 
 /// Whether `chars` starts with a mark that joins numbers, then a digit.
-fn joins(mut chars: impl Iterator<Item = char>) -> bool {
-    let mark = |c| matches!(c, '-' | '–' | '/' | ':' | '.');
-    chars.next().is_some_and(mark) && chars.next().is_some_and(|c| c.is_ascii_digit())
+pub(super) fn joins(mut chars: impl Iterator<Item = char>) -> bool {
+    chars.next().is_some_and(joins_numbers) && chars.next().is_some_and(|c| c.is_ascii_digit())
+}
+
+pub(super) fn joins_numbers(c: char) -> bool {
+    matches!(c, '-' | '–' | '/' | ':' | '.')
 }
 
 /// Puts the currency of a sum after its magnitude, as in `$5 million`.
@@ -196,19 +236,25 @@ fn pluralized<'a>(kind: &TokenKind<'a>, english: &English) -> Option<TokenKind<'
 
 /// The `am` or `pm` after a range, as in `4-5pm`.
 fn half_of_range<'a>(tokens: &[Token<'a>], at: usize, english: &English) -> Option<TokenKind<'a>> {
-    let TokenKind::Word(written) = tokens.get(at)?.kind else {
-        return None;
-    };
+    let (written, period) = half(tokens.get(at)?)?;
     let last = &before(tokens, at, 1)?.kind;
     if !matches!(last, TokenKind::Value(Value::Range { .. })) {
         return None;
     }
-    let (_, period) = PERIODS.iter().find(|(name, _)| shows(written, name))?;
-    let word = english.period(*period).to_owned();
+    let word = english.period(period).to_owned();
     let stop = None;
     Some(TokenKind::Title {
         written,
         word,
         stop,
     })
+}
+
+/// The half of the day that the token writes.
+fn half<'a>(token: &Token<'a>) -> Option<(&'a str, Meridiem)> {
+    let TokenKind::Word(written) = token.kind else {
+        return None;
+    };
+    let (_, period) = PERIODS.iter().find(|(name, _)| shows(written, name))?;
+    Some((written, *period))
 }

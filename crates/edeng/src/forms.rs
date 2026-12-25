@@ -13,6 +13,12 @@ const ORDINAL_DIGITS: usize = 9;
 /// Most digits of an ordinal that the English reading says in words.
 const ENGLISH_ORDINAL_DIGITS: usize = 12;
 
+/// Whether `c` is a hyphen that may join a number to a word: U+002D, U+2010 or
+/// U+2011.
+pub(crate) fn is_hyphen(c: char) -> bool {
+    matches!(c, '-' | '\u{2010}' | '\u{2011}')
+}
+
 /// The time or date at `at`, and its bytes.
 pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value, usize)> {
     if data.decimal.is_empty() {
@@ -34,7 +40,7 @@ pub(crate) fn ordinal<'a>(
     word: impl Fn(&str) -> usize,
 ) -> Option<(Value, &'a str, usize)> {
     let (digits, rest) = text.split_at_checked(digits_len(text))?;
-    let rest = rest.strip_prefix('-').unwrap_or(rest);
+    let rest = rest.strip_prefix(is_hyphen).unwrap_or(rest);
     let written = rest.get(..word(rest))?;
     let mut suffixes = data.ordinals.iter();
     let suffix = suffixes.find(|suffix| suffix.nfc().eq(written.nfc()))?;
@@ -81,6 +87,13 @@ pub(crate) fn goes_on(text: &str, separator: char) -> bool {
 pub(crate) fn follows(before: &str, separator: char) -> bool {
     let rest = before.strip_suffix(separator);
     rest.is_some_and(|rest| rest.ends_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Whether `chars` starts with a hyphen or an en dash, then a digit, as beside a
+/// number in a chain such as `5-6-7`.
+pub(crate) fn chains(mut chars: impl Iterator<Item = char>) -> bool {
+    let mark = chars.next().is_some_and(|c| is_hyphen(c) || c == '–');
+    mark && chars.next().is_some_and(|c| c.is_ascii_digit())
 }
 
 /// The time at the start of `text` that is no part of a longer colon run, and

@@ -110,12 +110,14 @@ The engine guesses what a written number means:
 * `5-10`, `5–10`, `2024-25` and `1999-00` are ranges. A unit or currency after a range is plural.
 * A slash is a fraction over 2 to 10, 16, 32 or 100: `3/4` is "three quarters", and `9/11` is two numbers. After a currency sign it is a fraction only before a magnitude, as in `$1/2 million`.
 * `May 5` is "May fifth", or "May the fifth" in a pack with `british`, and `3pm` is "three p m".
+* A month with an apostrophe and a letter after it is no part of a date: `5 May's` is "five May's".
+* U+2010 and U+2011 join a number to a word as `-` does: `5-th` is "fifth" with any of them. This holds for the ordinals of every pack.
 * `$5 million` is "five million dollars", and `$.99` is "ninety nine cents".
 * `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
 
 A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
 
-The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. It changes these readings:
+The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. The optional key `determiners` in the same table lists other words that take the place of "the" before the day, such as `a` and `every`. Each entry is one word that `[numbers.titles]` does not read as another word. The British reading changes these readings:
 
 [cols="1,2,2"]
 |===
@@ -123,7 +125,7 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 
 |`3/4/2025`
 |"March fourth, twenty twenty five"
-|"the third of April, twenty twenty five". A `the` directly before the date is not said twice, unless a comma or a line break stands between them.
+|"the third of April, twenty twenty five". A `the` directly before the date is not said twice, unless a comma or a line break stands between them. In the same place, a word of `determiners` leaves out "the": `every 1st May` is "every first of May".
 
 |`5th May 2025`
 |"fifth May twenty twenty five"
@@ -132,6 +134,18 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 |`May 5`
 |"May fifth"
 |"May the fifth", also for `May 5th`. A `the` directly before the month is not said twice: `the May 5 election` is "the May fifth election". A number that a hyphen joins to a word is no day: `May 5-year plan` is "May five year plan".
+
+|`5-6 May`
+|"five to six May"
+|"the fifth to the sixth of May", also for `5th-6th May` and with an en dash. The second day must be later than the first. After a word of `determiners`, no day has "the": `a 5-6 May event` is "a fifth to sixth of May event".
+
+|`5th-6th of May`
+|"fifth sixth of May"
+|"the fifth to the sixth of May". At least one day needs an ordinal suffix: `5-6 of May` is "five to six of May". A chain of three days has no range: `the 5th-6th-7th of May` is "the fifth sixth seventh of May". A `the` or a word of `determiners` before the range works as for `5-6 May`.
+
+|`May 5-6`
+|"May five to six"
+|"May the fifth to the sixth", also for `May 5th-6th`. The second day must be later than the first. After a `the` directly before the month, no day has "the": `the May 5-6 election` is "the May fifth to sixth election". A range that counts something is no range of days: `May 5-6 km` is "May five to six kilometres". A last day with an ordinal suffix counts nothing: `May 5th-6th pm` is "May the fifth to the sixth pm".
 
 |`1,250`
 |"one thousand two hundred fifty"

@@ -157,7 +157,8 @@ pack's crate holds `provenance.toml`, the step also checks that log, as the page
 describes. CI also builds the library crates with Rust 1.85.
 
 `xtask/tests/cla.rs` runs the script of the `CLA` workflow against a fake `gh`. It runs on Linux
-only and needs `bash`, `jq` and GNU `base64`.
+only and needs `bash`, `jq` and GNU `base64`. `xtask/tests/release.rs` runs the published-format check of
+the `Release` workflow against a fake `curl`. It runs on Linux only and needs `bash`, `jq` and `git`.
 
 Run `cargo xtask schema` after you change the pack format. It rewrites `schema/language.schema.json`
 from the loader types. Commit the rewritten file with the format change.
@@ -552,7 +553,7 @@ The four crates share one version. Maintainers release them together.
 7. Approve the `publish` job of the `Release` workflow. A published version cannot be replaced or deleted.
 8. Check that crates.io lists the new version of all four crates.
 
-The workflow stops before publishing when the tag does not match the crate versions, when the tagged commit is not on `main`, or when `schema/released/` lacks a copy of the current schema for the release.
+The workflow stops before publishing when the tag does not match the crate versions, when the tagged commit is not on `main`, or when `schema/released/` lacks a copy of the current schema for the release. It also stops when that copy differs from the schema of a version on crates.io with the same release numbers. It reads the schema of that version from its tag, so keep the tag of every published version.
 
 If the workflow fails before it publishes anything, do not move or reuse the tag. Fix the cause on `main`, then release the next version.
 

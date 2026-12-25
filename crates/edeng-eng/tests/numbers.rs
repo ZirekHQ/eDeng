@@ -241,6 +241,34 @@ fn ranges_are_read_with_to() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_chain_with_two_kinds_of_marks_has_no_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5-6\u{2011}7 km", "five six seven kilometers"),
+        ("5\u{2010}6-7 km", "five six seven kilometers"),
+        ("5-6\u{2013}7 km", "five six seven kilometers"),
+        ("5\u{2013}6-7 km", "five six seven kilometers"),
+        ("5-6.5 km", "five to six point five kilometers"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_chain_that_starts_with_an_ordinal_has_no_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5th-6-7", "fifth six seven"),
+        ("5th\u{2011}6-7 km", "fifth six seven kilometers"),
+        ("5\u{2011}th-6-7 km", "fifth six seven kilometers"),
+        ("May 5th-6\u{2013}7", "May fifth six seven"),
+        ("5th 6-7 km", "fifth six to seven kilometers"),
+        ("5th - 6-7 km", "fifth six to seven kilometers"),
+        ("month-6-7 km", "month six to seven kilometers"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_short_year_can_be_in_the_next_century() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1999-00", "nineteen ninety nine to oh oh"),

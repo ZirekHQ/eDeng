@@ -145,7 +145,7 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 
 |`May 5-6`
 |"May five to six"
-|"May the fifth to the sixth", also for `May 5th-6th`. The second day must be later than the first. After a `the` directly before the month, no day has "the": `the May 5-6 election` is "the May fifth to sixth election". A range that counts something is no range of days: `May 5-6 km` is "May five to six kilometres".
+|"May the fifth to the sixth", also for `May 5th-6th`. The second day must be later than the first. After a `the` directly before the month, no day has "the": `the May 5-6 election` is "the May fifth to sixth election". A range that counts something is no range of days: `May 5-6 km` is "May five to six kilometres". A last day with an ordinal suffix counts nothing: `May 5th-6th pm` is "May the fifth to the sixth pm".
 
 |`1,250`
 |"one thousand two hundred fifty"

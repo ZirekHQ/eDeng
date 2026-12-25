@@ -89,6 +89,13 @@ pub(crate) fn follows(before: &str, separator: char) -> bool {
     rest.is_some_and(|rest| rest.ends_with(|c: char| c.is_ascii_digit()))
 }
 
+/// Whether `chars` starts with a hyphen or an en dash, then a digit, as beside a
+/// number in a chain such as `5-6-7`.
+pub(crate) fn chains(mut chars: impl Iterator<Item = char>) -> bool {
+    let mark = chars.next().is_some_and(|c| is_hyphen(c) || c == '–');
+    mark && chars.next().is_some_and(|c| c.is_ascii_digit())
+}
+
 /// The time at the start of `text` that is no part of a longer colon run, and
 /// the text after it.
 fn time<'a>(before: &str, text: &'a str) -> Option<(Value, &'a str)> {

@@ -48,8 +48,9 @@ impl Checker<'_, '_> {
         self.spoken(numbers)?;
         self.written(numbers)?;
         self.named(numbers)?;
-        self.english(numbers)?;
-        self.signs(numbers, manifest.tokens.as_ref())
+        let tokens = manifest.tokens.as_ref();
+        self.english(numbers, tokens)?;
+        self.signs(numbers, tokens)
     }
 
     fn spoken(&self, numbers: &Numbers) -> Result<(), LoadError> {

@@ -2,13 +2,18 @@
 
 use toml::Spanned;
 
-use super::super::format::{British, English, List, Numbers, Words};
+use super::super::format::{British, English, List, Numbers, Tokens, Words};
 use super::Checker;
+use crate::token::{tokenize, TokenFormat, TokenKind};
 use crate::LoadError;
 
 impl Checker<'_, '_> {
     /// `[numbers.english]` reads in place of `[numbers.words]`, never beside it.
-    pub(super) fn english(&self, numbers: &Numbers) -> Result<(), LoadError> {
+    pub(super) fn english(
+        &self,
+        numbers: &Numbers,
+        tokens: Option<&Tokens>,
+    ) -> Result<(), LoadError> {
         let Some(english) = &numbers.english else {
             return Ok(());
         };
@@ -20,7 +25,7 @@ impl Checker<'_, '_> {
         self.english_lists(english)?;
         self.all_filled(&strings(english))?;
         if let Some(british) = &english.british {
-            self.british(british)?;
+            self.british(british, &TokenFormat::new(tokens, None))?;
         }
         english
             .plurals
@@ -28,12 +33,14 @@ impl Checker<'_, '_> {
             .try_for_each(|list| self.plurals(list))
     }
 
-    /// `the` and `of` are not empty, and each `determiners` entry is one word.
-    fn british(&self, british: &British) -> Result<(), LoadError> {
+    /// `the` and `of` are not empty, and each `determiners` entry is read as
+    /// one word, spoken as written.
+    fn british(&self, british: &British, format: &TokenFormat) -> Result<(), LoadError> {
         self.all_filled(&[(&british.the, "the"), (&british.of, "of")])?;
         let words = british.determiners.iter().flat_map(|list| list.get_ref());
-        let one_word = |text: &str| !text.is_empty() && !text.contains(char::is_whitespace);
-        let fault = words.into_iter().find(|word| !one_word(word.get_ref()));
+        let fault = words
+            .into_iter()
+            .find(|word| !is_one_word(word.get_ref(), format));
         fault.map_or(Ok(()), |word| {
             let message = "a `determiners` entry is one word".to_owned();
             Err(self.source.reject(word, message))
@@ -70,6 +77,14 @@ impl Checker<'_, '_> {
         let mut suffixes = suffixes.get_ref().iter();
         suffixes.try_for_each(|suffix| self.letters_only(suffix))
     }
+}
+
+/// Whether `text` is one word as the text shows it: letters and the marks that
+/// join them, with nothing that is not spoken.
+fn is_one_word(text: &str, format: &TokenFormat) -> bool {
+    let tokens = tokenize(text, format);
+    matches!(tokens.as_slice(), [token]
+        if matches!(token.kind, TokenKind::Word(word) if format.spoken(word) == text))
 }
 
 /// The first table of `numbers` that the English reader never reads.

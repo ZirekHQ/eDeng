@@ -4,17 +4,17 @@ use edeng_normalize::{Agreement, Amount, Digits, English, NumberData, Value};
 
 use super::revise::{follows_month, joins, joins_numbers, starts_compound};
 use super::{after_suffix, named_date, next_group, priced, word};
-use crate::forms::{field, is_hyphen};
+use crate::forms::{chains, field, is_hyphen};
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::visible_chars;
 
 /// The range of days at `at` and its bytes. Before a month, as in
 /// `5th-6th May`, it is only the first day. Before "of" and a month, as in
 /// `5th-6th of May`, it is both days. After a month, as in `May 5th-6th`, it is
-/// the same range of numbers as `5-6`. In the last two, at least one day has an
-/// ordinal suffix. After an ordinal and a mark, as in `5th-6-7`, there is no
-/// range, and a first day without a suffix is a number by itself. `last` is the
-/// token before `at`.
+/// both days too, but `May 5th-6` is the same range of numbers as `May 5-6`. In
+/// the last two, at least one day has an ordinal suffix. After a number and a
+/// mark, as in `5th-6-7`, there is no range, and a first day without a suffix is
+/// a number by itself. `last` is the token before `at`.
 pub(crate) fn days<'a>(
     data: &NumberData,
     last: Option<&Token<'_>>,
@@ -28,24 +28,36 @@ pub(crate) fn days<'a>(
     if joins(visible_chars(before).rev()) || priced(data, before) {
         return None;
     }
-    if follows_joined_ordinal(last, before) {
+    if follows_joined_number(last, before) {
         return first_alone(&pair);
     }
     before_month(data, english, &pair).or_else(|| {
         let dated = pair.suffixed && follows_month(last, line, at, english);
-        let range = Value::range(whole(pair.from)?, whole(pair.to)?);
         let alone = dated && ends(data, pair.end);
-        alone.then_some((TokenKind::Value(range), pair.len))
+        alone.then_some((after_month(&pair)?, pair.len))
     })
 }
 
-/// Whether `before` ends with the ordinal `last` and a hyphen or another mark
-/// that joins numbers, as in `5th-`.
-fn follows_joined_ordinal(last: Option<&Token<'_>>, before: &str) -> bool {
-    let ordinal = last.filter(|last| matches!(last.kind, TokenKind::Ordinal { .. }));
-    let gap = ordinal.and_then(|last| before.get(last.span.end..));
+/// The days after a month. When the last day has no ordinal suffix, they are a
+/// range of numbers, which may count what follows, as in `May 5th-6 km`.
+fn after_month<'a>(pair: &Pair<'_>) -> Option<TokenKind<'a>> {
+    let (from, to) = (pair.from, pair.to);
+    if pair.second_suffixed {
+        return Some(TokenKind::Days { from, to: Some(to) });
+    }
+    Some(TokenKind::Value(Value::range(whole(from)?, whole(to)?)))
+}
+
+/// Whether `before` ends with a digit or the ordinal `last`, and then a hyphen or
+/// another mark that joins numbers, as in `5-` and `5th-`.
+fn follows_joined_number(last: Option<&Token<'_>>, before: &str) -> bool {
     let mark = |c| joins_numbers(c) || is_hyphen(c);
-    gap.and_then(|gap| gap.strip_prefix(mark)) == Some("")
+    let Some(number) = before.strip_suffix(mark) else {
+        return false;
+    };
+    let ordinal = last.filter(|last| matches!(last.kind, TokenKind::Ordinal { .. }));
+    let ends_ordinal = ordinal.is_some_and(|last| last.span.end == number.len());
+    ends_ordinal || number.ends_with(|c: char| c.is_ascii_digit())
 }
 
 /// The first day as a number by itself and its bytes, if no day has an ordinal
@@ -86,6 +98,8 @@ struct Pair<'a> {
     to: u8,
     /// Whether at least one day has an ordinal suffix.
     suffixed: bool,
+    /// Whether the second day has an ordinal suffix.
+    second_suffixed: bool,
     /// The bytes of the first day.
     first_len: usize,
     /// The bytes of both days.
@@ -104,6 +118,7 @@ fn pair<'a>(data: &NumberData, text: &'a str) -> Option<Pair<'a>> {
         from,
         to,
         suffixed: first_suffixed || second_suffixed,
+        second_suffixed,
         first_len: text.len() - rest.len(),
         len: text.len() - end.len(),
         second,
@@ -144,5 +159,6 @@ fn day<'a>(data: &NumberData, text: &'a str) -> Option<(u8, bool, &'a str)> {
 /// number before `rest`.
 fn ends(data: &NumberData, rest: &str) -> bool {
     let grouped = next_group(data, rest).is_some();
-    !grouped && !rest.starts_with(is_letter) && !starts_compound(rest) && !joins(rest.chars())
+    let joined = joins(visible_chars(rest)) || chains(visible_chars(rest));
+    !grouped && !rest.starts_with(is_letter) && !starts_compound(rest) && !joined
 }

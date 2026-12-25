@@ -60,6 +60,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- With British numbers, a range of days next to a month reads as days: `5th-6th May` is "the fifth to the sixth of May", and `May 5-6` is "May the fifth to the sixth". Before, `5th-6th May` read as "fifth the sixth of May" (#195).
 - The `Release` workflow stops before publishing when the file of the release in `schema/released/` differs from the pack format of a version on crates.io with the same release numbers, and names the file. Before, a tag that changed that file and `schema/language.schema.json` together passed (#196).
 - An invisible character, such as a soft hyphen, no longer hides a date, a year, a magnitude or the half of the day after a range in `edeng-eng` and `edeng-eng-gb`: a soft hyphen inside or next to the month or the day of `May 5` leaves its reading unchanged, and so does one inside `1966`, the `million` of `$5 million` or the `pm` of `4-5pm`. Nor does it hide a mark that joins two numbers: `1966:1` reads the same with a soft hyphen after the colon (#187).
 - A respelling note that a `sounds` pass over the clause leaves without a sound is now ignored: the engine reads the original text and lists the span in `ignored_notes`. Before, the text was lost without a report. The other notes of the clause still apply, unless more than a few notes of one line empty one after another (#190).

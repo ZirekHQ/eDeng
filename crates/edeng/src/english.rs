@@ -12,8 +12,10 @@ use crate::load::format::{self, Words};
 use crate::normalize::texts;
 use crate::token::is_letter;
 
+mod days;
 mod revise;
 
+pub(crate) use days::days;
 pub(crate) use revise::{is_magnitude, revise};
 
 /// The halves of the day, as written.

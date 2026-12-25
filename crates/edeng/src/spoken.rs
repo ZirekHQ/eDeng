@@ -1,6 +1,8 @@
 //! The tokens that are read in words or fixed sounds in place of their text.
 
-use edeng_normalize::{speak, Agreement, Amount, British, English, NumberData, Piece, Value};
+use edeng_normalize::{
+    speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
+};
 
 use crate::english::is_magnitude;
 use crate::expand::key;
@@ -62,6 +64,7 @@ fn reading(
     match &token.kind {
         TokenKind::Value(value) => number(before, value, next, format),
         TokenKind::Ordinal { value, .. } => speak(value, data),
+        TokenKind::Days { from, to } => days(before, *from, *to, format),
         TokenKind::Minus => vec![Piece::Word(data.words.minus.clone())],
         _ if !speaks(data) => Vec::new(),
         kind => listed(before.last(), kind, format),
@@ -148,6 +151,33 @@ fn month_the(before: &[Token<'_>], value: &Value, format: &TokenFormat) -> Optio
     let day = matches!(value, Value::Ordinal { .. });
     let written = is_the(before.iter().nth_back(1), british, format);
     (day && !written).then(|| Piece::Word(british.the.clone()))
+}
+
+/// The words of a range of British days: "the fifth to" before the date that has
+/// the last day, or "the fifth to the sixth" after a month. A "the" directly
+/// before the range, or before its month, is not said again.
+fn days(before: &[Token<'_>], from: u8, to: Option<u8>, format: &TokenFormat) -> Vec<Piece> {
+    let data = &format.numbers;
+    let Some(english) = &data.english else {
+        return Vec::new();
+    };
+    let Some(british) = &english.british else {
+        return Vec::new();
+    };
+    let back = usize::from(to.is_some());
+    let written = is_the(before.iter().nth_back(back), british, format);
+    let the = (!written).then(|| Piece::Word(british.the.clone()));
+    let said = |day: u8| the.clone().into_iter().chain(ordinal(day, data));
+    let mut out: Vec<Piece> = said(from).collect();
+    out.push(Piece::Word(english.to.clone()));
+    out.extend(to.into_iter().flat_map(said));
+    out
+}
+
+fn ordinal(day: u8, data: &NumberData) -> Vec<Piece> {
+    let digits = Digits::new(&day.to_string());
+    let value = digits.map(|digits| Value::ordinal(digits, "", Agreement::default()));
+    value.map_or_else(Vec::new, |value| speak(&value, data))
 }
 
 /// Whether the text already has the "the" that a British date starts with, as

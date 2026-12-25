@@ -133,6 +133,14 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 |"May fifth"
 |"May the fifth", also for `May 5th`. A `the` directly before the month is not said twice: `the May 5 election` is "the May fifth election". A number that a hyphen joins to a word is no day: `May 5-year plan` is "May five year plan".
 
+|`5-6 May`
+|"five to six May"
+|"the fifth to the sixth of May", also for `5th-6th May` and with an en dash. The second day must be later than the first.
+
+|`May 5-6`
+|"May five to six"
+|"May the fifth to the sixth", also for `May 5th-6th`. The second day must be later than the first. After a `the` directly before the month, no day has "the": `the May 5-6 election` is "the May fifth to sixth election". A range that counts something is no range of days: `May 5-6 km` is "May five to six kilometres".
+
 |`1,250`
 |"one thousand two hundred fifty"
 |"one thousand two hundred and fifty"

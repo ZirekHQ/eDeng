@@ -455,3 +455,15 @@ fn a_unit_after_a_fraction_above_one_is_plural() -> Result<(), Box<dyn Error>> {
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_range_of_days_stays_as_written() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 5th-6th May", "the fifth sixth May"),
+        ("5-6 May", "five to six May"),
+        ("May 5-6", "May five to six"),
+        ("May 5th-6th", "May fifth sixth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

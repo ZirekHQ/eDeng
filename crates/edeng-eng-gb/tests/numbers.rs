@@ -322,3 +322,114 @@ fn an_empty_british_word_is_refused() {
         assert!(named, "{word}: {found}");
     }
 }
+
+#[test]
+fn two_joined_days_before_a_month_are_a_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5th-6th May", "the fifth to the sixth of May"),
+        ("5th–6th May", "the fifth to the sixth of May"),
+        ("5-6 May", "the fifth to the sixth of May"),
+        ("5-6th May", "the fifth to the sixth of May"),
+        ("5th-6 May", "the fifth to the sixth of May"),
+        ("5-th-6-th May", "the fifth to the sixth of May"),
+        (
+            "on 5–6 May 2025",
+            "on the fifth to the sixth of May twenty twenty five",
+        ),
+        ("30-31 May", "the thirtieth to the thirty first of May"),
+        (
+            "5\u{ad}th\u{ad}-\u{ad}6th May",
+            "the fifth to the sixth of May",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_days_after_the_adds_no_second_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 5th-6th May", "the fifth to the sixth of May"),
+        ("The 5th–6th May", "The fifth to the sixth of May"),
+        (
+            "the 5-6 May meeting",
+            "the fifth to the sixth of May meeting",
+        ),
+        ("the, 5-6 May", "the, the fifth to the sixth of May"),
+        ("the May 5-6 election", "the May fifth to sixth election"),
+        (
+            "the May 5th-6th election",
+            "the May fifth to sixth election",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_days_after_a_month_has_the_before_each_day() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5-6", "May the fifth to the sixth"),
+        ("May 5–6", "May the fifth to the sixth"),
+        ("May 5th-6th", "May the fifth to the sixth"),
+        ("May 5-6th", "May the fifth to the sixth"),
+        ("May 5th-6", "May the fifth to the sixth"),
+        (
+            "on May 5-6, 2025",
+            "on May the fifth to the sixth, twenty twenty five",
+        ),
+        ("Ma\u{ad}y 5\u{ad}-6", "May the fifth to the sixth"),
+        ("Ma\u{ad}y 5th\u{ad}-6th", "May the fifth to the sixth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_that_is_no_range_of_days_stays_as_it_is() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5-6 men", "five to six men"),
+        ("the 5th-6th man", "the fifth sixth man"),
+        ("40-50 May", "forty to fifty May"),
+        ("2.5-6 May", "two point five to six May"),
+        ("10:5-6 May", "ten five to six May"),
+        ("£5-6 May", "five to six pounds May"),
+        ("6-5 May", "six the fifth of May"),
+        ("5-6 Mayor", "five to six Mayor"),
+        ("man 5-6", "man five to six"),
+        ("May, 5-6", "May, five to six"),
+        ("May 30-40", "May thirty to forty"),
+        ("May 5-6.5", "May five to six point five"),
+        ("May 5-6 km", "May five to six kilometres"),
+        ("May 5-6%", "May five to six percent"),
+        ("May 5-6 million", "May five to six million"),
+        ("May 5-6pm", "May five to six p m"),
+        ("May 5-6 pm", "May five to six p m"),
+        ("May 5-6-year plan", "May five to six year plan"),
+        ("May 5th-6th-class", "May the fifth sixth class"),
+        ("5th-5th May", "fifth the fifth of May"),
+        ("6th-5th May", "sixth the fifth of May"),
+        ("5-32 May", "five to thirty two May"),
+        ("0-6 May", "zero to six May"),
+        ("May 0-6", "May zero to six"),
+        ("May 5.5-6", "May five point five to six"),
+        ("May 5-6/7", "May five to six seven"),
+        ("Mayor 5-6", "Mayor five to six"),
+        ("Mayor 5th-6th", "Mayor fifth sixth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_with_a_suffix_that_counts_something_is_no_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5th-6 km", "May five to six kilometres"),
+        ("May 5th-6%", "May five to six percent"),
+        ("May 5th-6 million", "May five to six million"),
+        ("May 5th-6 pm", "May five to six p m"),
+        ("May 5th-6,000", "May the fifth six thousand"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

@@ -156,7 +156,7 @@ pub(super) fn starts_compound(after: &str) -> bool {
 }
 
 /// Whether the token names what the number before it counts.
-fn counts(token: &Token<'_>) -> bool {
+pub(super) fn counts(token: &Token<'_>) -> bool {
     match &token.kind {
         TokenKind::Unit { .. } | TokenKind::Currency { .. } => true,
         TokenKind::Fixed(symbol) => symbol == "%",

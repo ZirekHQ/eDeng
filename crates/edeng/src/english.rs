@@ -18,7 +18,7 @@ mod endings;
 mod revise;
 
 pub(crate) use days::days;
-pub(crate) use endings::{decade, endings, possessive};
+pub(crate) use endings::{decade, endings, possessive, split_endings};
 pub(crate) use revise::{is_magnitude, revise};
 
 /// The halves of the day, as written.

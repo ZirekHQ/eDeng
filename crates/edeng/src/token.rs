@@ -35,8 +35,7 @@ pub(crate) enum TokenKind<'a> {
         from: u8,
         to: Option<u8>,
     },
-    /// A number and the `'s` that touches it. The number is a value, an ordinal
-    /// or days.
+    /// A number, a unit, a currency or `%`, and the `'s` that ends its last word.
     Possessive(Box<TokenKind<'a>>),
     /// A year that ends in 0, or a range from a year to a whole number that ends
     /// in 0, and the `s` that touches it.
@@ -62,6 +61,16 @@ pub(crate) enum TokenKind<'a> {
         stop: Option<Span>,
     },
     Unread,
+}
+
+impl TokenKind<'_> {
+    /// The kind that a possessive ending is on, or the kind itself.
+    pub(crate) fn owner(&self) -> &Self {
+        match self {
+            Self::Possessive(owner) => owner,
+            kind => kind,
+        }
+    }
 }
 
 impl<'a> Token<'a> {

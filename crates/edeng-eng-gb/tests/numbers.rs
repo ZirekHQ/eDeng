@@ -934,3 +934,18 @@ fn an_s_after_a_year_that_ends_in_0_is_a_decade() -> Result<(), Box<dyn Error>> 
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_possessive_s_after_an_amount_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("£5's vote", "five pounds vote"),
+        ("£1's vote", "one pound's vote"),
+        ("£3.50's vote", "three pounds fifty's vote"),
+        ("£3.05's vote", "three pounds and five pence's vote"),
+        ("£5 million's end", "five million pounds end"),
+        ("5%'s vote", "five percent's vote"),
+        ("1 km's end", "one kilometre's end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

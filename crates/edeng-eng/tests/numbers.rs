@@ -552,9 +552,11 @@ fn an_s_that_does_not_end_a_number_stays_a_letter() -> Result<(), Box<dyn Error>
     let pairs = [
         ("May 5 's vote", "May fifth s vote"),
         ("May 5''s vote", "May fifth s vote"),
-        ("$5's vote", "five dollars s vote"),
-        ("5%'s vote", "five percent s vote"),
+        ("$5 's vote", "five dollars s vote"),
+        ("5% 's vote", "five percent s vote"),
+        ("$5''s vote", "five dollars s vote"),
         ("May 5'solo", "May fifth solo"),
+        ("1 km'solo", "one km'solo"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
@@ -672,5 +674,81 @@ fn a_note_replaces_a_decade_only_with_its_s() -> Result<(), Box<dyn Error>> {
     assert_eq!(texts(&part), plain("the 1990s end"));
     let ignored: Vec<_> = part.iter().flat_map(|said| &said.ignored_notes).collect();
     assert_eq!(ignored, [&Span::new(4, 8)]);
+    Ok(())
+}
+
+#[test]
+fn a_possessive_s_after_an_amount_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$5's vote", "five dollars vote"),
+        ("$1's vote", "one dollar's vote"),
+        ("$1’s vote", "one dollar's vote"),
+        ("$1\u{ad}'\u{ad}S vote", "one dollar's vote"),
+        ("1$'s vote", "one dollar's vote"),
+        ("-$1's vote", "minus one dollar's vote"),
+        ("$1.01's vote", "one dollar and one cent's vote"),
+        ("$5-10's vote", "five to ten dollars vote"),
+        ("$1 1/2's vote", "one and one half dollars vote"),
+        ("$1's $6", "one dollar's six dollars"),
+        ("5%'s vote", "five percent's vote"),
+        ("5-10%'s vote", "five to ten percent's vote"),
+        ("$5 million's end", "five million dollars end"),
+        ("$5 million’s end", "five million dollars end"),
+        ("$1 million's end", "one million dollars end"),
+        ("$1/2 million's end", "one half million dollars end"),
+        ("$5-10 million's end", "five to ten million dollars end"),
+        ("5 km's end", "five kilometers end"),
+        ("1 km's end", "one kilometer's end"),
+        ("1 km’s end", "one kilometer's end"),
+        ("1 km\u{ad}'\u{ad}s end", "one kilometer's end"),
+        ("1km's end", "one kilometer's end"),
+        ("5-10 km's end", "five to ten kilometers end"),
+        ("3/4 km's end", "three quarters kilometers end"),
+        ("the €'s fall", "the euro's fall"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_magnitude_without_a_currency_keeps_its_possessive_s() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 million's end", "five million's end"),
+        ("a million’s end", "a million's end"),
+        ("the km's end", "the kmz end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    let engine = edeng_eng::phonemizer()?;
+    let sentences = engine.phonemize(&Input::text("5 million's end")).sentences;
+    let clauses = sentences.iter().flat_map(|said| &said.clauses);
+    let spans: Vec<_> = clauses.flat_map(|c| &c.words).map(|w| w.span).collect();
+    assert_eq!(
+        spans,
+        [Span::new(0, 1), Span::new(2, 11), Span::new(12, 15)]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_note_on_an_amount_covers_the_possessive_s_that_touches_it() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let plain = |text: &str| texts(&engine.phonemize(&Input::text(text)).sentences);
+    let rows = [
+        ("$5's vote", (1, 4), "seven dollar vote", 0),
+        ("$5's vote", (0, 4), "seven vote", 0),
+        ("$5's vote", (1, 2), "$5's vote", 1),
+        ("5$'s vote", (0, 1), "seven dollar's vote", 0),
+        ("5 km's vote", (0, 1), "seven kilometer's vote", 0),
+        ("5 km's vote", (2, 4), "5 km's vote", 1),
+    ];
+    for (text, (start, end), spoken, ignored) in rows {
+        let note = Note::Respell("seven".to_owned());
+        let input = Input::text(text).with_note(Span::new(start, end), note)?;
+        let said = engine.phonemize(&input).sentences;
+        assert_eq!(texts(&said), plain(spoken), "{text} {start}..{end}");
+        let count: usize = said.iter().map(|said| said.ignored_notes.len()).sum();
+        assert_eq!(count, ignored, "{text} {start}..{end}");
+    }
     Ok(())
 }

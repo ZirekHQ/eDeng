@@ -116,7 +116,7 @@ fn fixed(symbol: &str, format: &TokenFormat) -> Vec<Piece> {
 /// The words of a number. Before a unit or an English currency, only those said
 /// before its word.
 fn amount(value: &Value, next: Option<&Token<'_>>, data: &NumberData) -> Vec<Piece> {
-    let measured = next.and_then(|next| measure(value, &next.kind, data));
+    let measured = next.and_then(|next| measure(value, next.kind.owner(), data));
     let counted = measured.map(|(before, _)| before);
     let counted = counted.or_else(|| scaled(value, next?, data));
     counted.unwrap_or_else(|| speak(value, data))

@@ -461,6 +461,8 @@ fn a_range_of_days_stays_as_written() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("the 5th-6th May", "the fifth sixth May"),
         ("the 5th-6th of May", "the fifth sixth of May"),
+        ("the 5th-6th-7th May", "the fifth sixth seventh May"),
+        ("the 5th-6th-7th of May", "the fifth sixth seventh of May"),
         ("5-6 May", "five to six May"),
         ("May 5-6", "May five to six"),
         ("May 5th-6th", "May fifth sixth"),

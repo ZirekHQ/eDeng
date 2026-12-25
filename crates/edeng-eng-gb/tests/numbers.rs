@@ -415,6 +415,52 @@ fn two_joined_numbers_before_of_that_are_no_days_stay_as_they_are() -> Result<()
 }
 
 #[test]
+fn a_chain_of_three_days_is_no_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 5th-6th-7th May", "the fifth sixth the seventh of May"),
+        ("the 5th-6th-7th of May", "the fifth sixth seventh of May"),
+        ("the 5th–6th–7th of May", "the fifth sixth seventh of May"),
+        (
+            "the 5-th-6-th-7-th of May",
+            "the fifth sixth seventh of May",
+        ),
+        (
+            "the 5th\u{ad}-\u{ad}6th-7th of May",
+            "the fifth sixth seventh of May",
+        ),
+        ("the 5th/6th-7th of May", "the fifth sixth seventh of May"),
+        ("the 5th-6-7th of May", "the fifth six seventh of May"),
+        ("May 5th-6th-7th", "May the fifth sixth seventh"),
+        ("5th-6-7 May", "fifth six the seventh of May"),
+        ("5th-6-7 of May", "fifth six seven of May"),
+        ("5th-6th-7 May", "fifth sixth the seventh of May"),
+        ("May 5th-6-7", "May the fifth six seven"),
+        (
+            "5th-6th-7th-8th May",
+            "fifth sixth seventh the eighth of May",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_day_that_no_mark_joins_to_a_range_leaves_the_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "the 4th, 5th-6th of May",
+            "the fourth, the fifth to the sixth of May",
+        ),
+        (
+            "the 4th - 5th-6th of May",
+            "the fourth - the fifth to the sixth of May",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_of_days_after_a_month_has_the_before_each_day() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("May 5-6", "May the fifth to the sixth"),

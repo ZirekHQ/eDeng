@@ -1,8 +1,8 @@
 //! Two days of a month that a hyphen or a dash joins, in the British reading.
 
-use edeng_normalize::{Amount, Digits, English, NumberData, Value};
+use edeng_normalize::{Agreement, Amount, Digits, English, NumberData, Value};
 
-use super::revise::{follows_month, joins, starts_compound};
+use super::revise::{follows_month, joins, joins_numbers, starts_compound};
 use super::{after_suffix, named_date, next_group, priced, word};
 use crate::forms::{field, is_hyphen};
 use crate::token::{is_letter, Token, TokenKind};
@@ -12,7 +12,8 @@ use crate::visible::visible_chars;
 /// `5th-6th May`, it is only the first day. Before "of" and a month, as in
 /// `5th-6th of May`, it is both days. After a month, as in `May 5th-6th`, it is
 /// the same range of numbers as `5-6`. In the last two, at least one day has an
-/// ordinal suffix. `last` is the token before `at`.
+/// ordinal suffix. After an ordinal and a mark, as in `5th-6-7`, there is no
+/// range. `last` is the token before `at`.
 pub(crate) fn days<'a>(
     data: &NumberData,
     last: Option<&Token<'_>>,
@@ -26,12 +27,30 @@ pub(crate) fn days<'a>(
     if joins(visible_chars(before).rev()) || priced(data, before) {
         return None;
     }
+    if follows_joined_ordinal(last, before) {
+        return first_alone(&pair);
+    }
     before_month(data, english, &pair).or_else(|| {
         let dated = pair.suffixed && follows_month(last, line, at, english);
         let range = Value::range(whole(pair.from)?, whole(pair.to)?);
         let alone = dated && ends(data, pair.end);
         alone.then_some((TokenKind::Value(range), pair.len))
     })
+}
+
+/// Whether `before` ends with the ordinal `last` and a mark that joins numbers,
+/// as in `5th-`.
+fn follows_joined_ordinal(last: Option<&Token<'_>>, before: &str) -> bool {
+    let ordinal = last.filter(|last| matches!(last.kind, TokenKind::Ordinal { .. }));
+    let gap = ordinal.and_then(|last| before.get(last.span.end..));
+    gap.and_then(|gap| gap.strip_prefix(joins_numbers)) == Some("")
+}
+
+/// The first day as a number by itself and its bytes, if no day has an ordinal
+/// suffix. A day with a suffix needs no token here: no range of numbers has one.
+fn first_alone<'a>(pair: &Pair<'_>) -> Option<(TokenKind<'a>, usize)> {
+    let day = Value::cardinal(whole(pair.from)?, Agreement::default());
+    (!pair.suffixed).then_some((TokenKind::Value(day), pair.first_len))
 }
 
 /// The days before a month and their bytes: the first day when the month is next

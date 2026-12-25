@@ -174,8 +174,11 @@ fn joined(line: &str, token: &Token<'_>) -> bool {
 
 /// Whether `chars` starts with a mark that joins numbers, then a digit.
 pub(super) fn joins(mut chars: impl Iterator<Item = char>) -> bool {
-    let mark = |c| matches!(c, '-' | '–' | '/' | ':' | '.');
-    chars.next().is_some_and(mark) && chars.next().is_some_and(|c| c.is_ascii_digit())
+    chars.next().is_some_and(joins_numbers) && chars.next().is_some_and(|c| c.is_ascii_digit())
+}
+
+pub(super) fn joins_numbers(c: char) -> bool {
+    matches!(c, '-' | '–' | '/' | ':' | '.')
 }
 
 /// Puts the currency of a sum after its magnitude, as in `$5 million`.

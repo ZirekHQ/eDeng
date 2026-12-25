@@ -141,7 +141,7 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 
 |`5th-6th of May`
 |"fifth sixth of May"
-|"the fifth to the sixth of May". At least one day needs an ordinal suffix: `5-6 of May` is "five to six of May". A `the` or a word of `determiners` before the range works as for `5-6 May`.
+|"the fifth to the sixth of May". At least one day needs an ordinal suffix: `5-6 of May` is "five to six of May". A chain of three days has no range: `the 5th-6th-7th of May` is "the fifth sixth seventh of May". A `the` or a word of `determiners` before the range works as for `5-6 May`.
 
 |`May 5-6`
 |"May five to six"

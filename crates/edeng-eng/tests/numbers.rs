@@ -522,6 +522,45 @@ fn a_month_with_a_possessive_s_is_no_part_of_a_date() -> Result<(), Box<dyn Erro
 }
 
 #[test]
+fn a_possessive_s_after_a_number_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 May 2026's vote", "May fifth twenty twenty six's vote"),
+        ("5/5/2026's vote", "May fifth twenty twenty six's vote"),
+        ("May 5's vote", "May fifth's vote"),
+        ("May 5’s vote", "May fifth's vote"),
+        ("May 5'S vote", "May fifth's vote"),
+        ("May 5th's vote", "May fifth's vote"),
+        ("1990's music", "nineteen ninety's music"),
+        ("-5's sign", "minus five's sign"),
+        ("5.5's end", "five point five's end"),
+        ("5-6's end", "five to six's end"),
+        ("3:30's train", "three thirty's train"),
+        ("3pm's train", "three p m's train"),
+        ("May 5's-eye", "May fifth's-eye"),
+        ("5's $6", "five's six dollars"),
+        ("5's $", "five's dollar"),
+        ("1/3's end", "one third's end"),
+        ("2/3's end", "two thirds end"),
+        ("3/4's end", "three quarters end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_s_that_does_not_end_a_number_stays_a_letter() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5 's vote", "May fifth s vote"),
+        ("May 5''s vote", "May fifth s vote"),
+        ("$5's vote", "five dollars s vote"),
+        ("5%'s vote", "five percent s vote"),
+        ("May 5'solo", "May fifth solo"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
     let texts = [
         "May 5-year plan",

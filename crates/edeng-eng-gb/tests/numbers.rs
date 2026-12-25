@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, Phonemizer, Sentence};
+use edeng::{Input, Note, Phonemizer, Sentence, Span};
 
 /// The sounds of each word, without the punctuation between them.
 fn say(engine: &Phonemizer, text: &str) -> Vec<String> {
@@ -766,6 +766,56 @@ fn a_month_with_a_possessive_s_is_no_part_of_a_date() -> Result<(), Box<dyn Erro
         ("'5 May' vote", "the fifth of May vote"),
     ];
     assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_possessive_s_after_a_date_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "5 May 2026's vote",
+            "the fifth of May twenty twenty six's vote",
+        ),
+        (
+            "the 5 May 2026's vote",
+            "the fifth of May twenty twenty six's vote",
+        ),
+        (
+            "5/5/2026's vote",
+            "the fifth of May twenty twenty six's vote",
+        ),
+        ("May 5's vote", "May the fifth's vote"),
+        ("the May 5's vote", "the May fifth's vote"),
+        ("May 5\u{ad}’\u{ad}s vote", "May the fifth's vote"),
+        ("May 5th's vote", "May the fifth's vote"),
+        ("May 5-6's vote", "May the fifth to the sixth's vote"),
+        ("May 5th-6th's vote", "May the fifth to the sixth's vote"),
+        (
+            "5th-6th May 2026's vote",
+            "the fifth to the sixth of May twenty twenty six's vote",
+        ),
+        ("2026's vote", "twenty twenty six's vote"),
+        ("the 5th's vote", "the fifth's vote"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_note_replaces_a_number_only_with_its_possessive_s() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let read = |end| {
+        let note = Note::Respell("sixth".to_owned());
+        let input = Input::text("May 5's vote").with_note(Span::new(4, end), note)?;
+        Ok::<_, Box<dyn Error>>(engine.phonemize(&input).sentences)
+    };
+    let (whole, part) = (read(7)?, read(5)?);
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let plain = |text: &str| texts(&engine.phonemize(&Input::text(text)).sentences);
+    assert_eq!(texts(&whole), plain("May sixth vote"));
+    assert_eq!(texts(&part), plain("May 5's vote"));
+    let ignored: Vec<_> = part.iter().flat_map(|said| &said.ignored_notes).collect();
+    assert_eq!(ignored, [&Span::new(4, 5)]);
     Ok(())
 }
 

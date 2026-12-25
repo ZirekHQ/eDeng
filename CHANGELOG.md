@@ -60,6 +60,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `edeng-eng` and `edeng-eng-gb` read an `'s` that touches a number as the ending of its last word: `5 May 2026's vote` is "May fifth twenty twenty six's vote" and "the fifth of May twenty twenty six's vote", and `1990's` is "nineteen ninety's". Before, the `s` was a letter of its own, as it still is after an amount of money or a percentage. A `Phonemes` or `Respell` note on the number without its `'s` is now listed in `ignored_notes`, as for `May` in `May's` (#200).
 - With British numbers, a chain of three days has no range: `the 5th-6th-7th of May` is "the fifth sixth seventh of May". Before, it read as "the fifth the sixth to the seventh of May" (#202).
 - With British numbers, a range of days after a month whose last day has an ordinal suffix stays a range of days before a separate word or a sign, such as `pm`, `%` or `million`: `May 5th-6th pm` is "May the fifth to the sixth pm". Before, it read as "May the fifth sixth p m". A compound such as `May 5th-6th-class` and a chain such as `May 5th-6th-7` have no range (#202).
 - A chain of three numbers has no range, whatever mix of `-`, U+2010, U+2011 and en dashes joins it, in `edeng-eng` and `edeng-eng-gb`: `5-6–7 km` has no "to", as `5-6-7 km` has none. In `edeng-eng`, a chain that starts with an ordinal, such as `5th-6-7`, has none either (#202).

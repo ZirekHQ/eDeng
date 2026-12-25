@@ -13,6 +13,7 @@ pub(crate) fn listen<'a>(line: &'a str, format: &TokenFormat) -> Vec<Token<'a>> 
     let tokens = signs(line, tokenize(line, format), &format.numbers);
     let mut tokens = expand(tokens, &format.numbers);
     crate::english::revise(&mut tokens, line, &format.numbers);
+    let tokens = crate::english::possessives(tokens, line, &format.numbers);
     heard(silence(tokens, &format.numbers))
 }
 

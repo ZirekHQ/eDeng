@@ -35,6 +35,9 @@ pub(crate) enum TokenKind<'a> {
         from: u8,
         to: Option<u8>,
     },
+    /// A number and the `'s` that touches it. The number is a value, an ordinal
+    /// or days.
+    Possessive(Box<TokenKind<'a>>),
     /// A currency sign, as the word of its currency, its code and the word for
     /// one hundredth of it. The word for one hundredth has no code of its own.
     Currency {

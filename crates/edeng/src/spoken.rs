@@ -4,7 +4,7 @@ use edeng_normalize::{
     speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
 };
 
-use crate::english::is_magnitude;
+use crate::english::{is_magnitude, possessive};
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -60,8 +60,21 @@ fn reading(
     next: Option<&Token<'_>>,
     format: &TokenFormat,
 ) -> Vec<Piece> {
-    let data = &format.numbers;
     match &token.kind {
+        TokenKind::Possessive(number) => possessive(said(before, number, None, format)),
+        kind => said(before, kind, next, format),
+    }
+}
+
+/// What is said for a token of `kind`, without the ending of a possessive.
+fn said(
+    before: &[Token<'_>],
+    kind: &TokenKind<'_>,
+    next: Option<&Token<'_>>,
+    format: &TokenFormat,
+) -> Vec<Piece> {
+    let data = &format.numbers;
+    match kind {
         TokenKind::Value(value) => number(before, value, next, format),
         TokenKind::Ordinal { value, .. } => speak(value, data),
         TokenKind::Days { from, to } => days(before, *from, *to, format),

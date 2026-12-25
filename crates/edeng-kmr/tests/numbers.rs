@@ -130,6 +130,11 @@ fn lacks(texts: &[&str], sound: &str) -> Outcome {
 }
 
 #[test]
+fn an_s_after_a_number_and_an_apostrophe_is_a_letter() -> Outcome {
+    same(&[("5's", "5 s"), ("5’s", "5 s")])
+}
+
+#[test]
 fn spells_small_numbers() -> Outcome {
     same(&[
         ("0em", "sifirem"),

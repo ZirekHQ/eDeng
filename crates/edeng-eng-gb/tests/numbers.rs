@@ -491,7 +491,44 @@ fn a_chain_with_two_kinds_of_marks_has_no_range() -> Result<(), Box<dyn Error>> 
         ("May 5-6\u{2011}7", "May five six seven"),
         ("May 5-6\u{2013}7", "May five six seven"),
         ("May 5th-6\u{2011}7", "May the fifth six seven"),
+        ("May 5th-6th-7", "May the fifth sixth seven"),
         ("5-6.5 km", "five to six point five kilometres"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn the_first_number_of_a_chain_keeps_its_leading_zero() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5\u{2011}06-07 km", "five zero six zero seven kilometres"),
+        ("5\u{2010}06-07 km", "five zero six zero seven kilometres"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_numbers_after_a_month_keeps_its_leading_zeros() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (suffixed, plain) in [
+        ("May 5th-06 km", "May 5-06 km"),
+        ("May 05th-6 km", "May 05-6 km"),
+        ("May 05th-06", "May 05-06"),
+        ("May 5th-6 km", "May 5-6 km"),
+    ] {
+        assert_eq!(say(&engine, suffixed), say(&engine, plain), "{suffixed}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_minus_before_a_date_is_read_before_one_day_and_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("-5 May", "minus the fifth of May"),
+        ("-5-6 May", "minus the fifth to the sixth of May"),
+        ("-5-6 of May", "minus five to six of May"),
+        ("May -5-6", "May minus five to six"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
@@ -667,6 +704,30 @@ fn a_determiner_that_is_not_one_word_is_refused() {
         let named = found.contains("gb.toml:") && found.contains("`determiners`");
         assert!(named, "{word:?}: {found}");
     }
+}
+
+#[test]
+fn a_determiner_that_is_a_title_is_refused() {
+    for word in ["Mr", "Mrs", "Prof"] {
+        let entry = format!("determiners = [\"{word}\", ");
+        let manifest = edeng_eng_gb::MANIFEST.replacen("determiners = [", &entry, 1);
+        let loaded = Phonemizer::from_toml_named("gb.toml", &manifest);
+        let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+        let named = found.contains("gb.toml:") && found.contains("`determiners`");
+        assert!(named, "{word:?}: {found}");
+    }
+}
+
+#[test]
+fn a_determiner_in_another_case_than_a_title_is_a_word() -> Result<(), Box<dyn Error>> {
+    let entry = "determiners = [\"prof\", ";
+    let manifest = edeng_eng_gb::MANIFEST.replacen("determiners = [", entry, 1);
+    let engine = Phonemizer::from_toml_named("gb.toml", &manifest)?;
+    assert_eq!(
+        say(&engine, "prof 5 May"),
+        say(&engine, "prof fifth of May")
+    );
+    Ok(())
 }
 
 #[test]

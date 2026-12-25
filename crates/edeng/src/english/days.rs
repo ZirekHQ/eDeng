@@ -4,7 +4,7 @@ use edeng_normalize::{Agreement, Amount, Digits, English, NumberData, Value};
 
 use super::revise::{follows_month, joins, joins_numbers, starts_compound};
 use super::{after_suffix, named_date, next_group, priced, word};
-use crate::forms::{chains, field, is_hyphen};
+use crate::forms::{chains, digits_len, field, is_hyphen};
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::visible_chars;
 
@@ -41,11 +41,12 @@ pub(crate) fn days<'a>(
 /// The days after a month. When the last day has no ordinal suffix, they are a
 /// range of numbers, which may count what follows, as in `May 5th-6 km`.
 fn after_month<'a>(pair: &Pair<'_>) -> Option<TokenKind<'a>> {
-    let (from, to) = (pair.from, pair.to);
     if pair.second_suffixed {
-        return Some(TokenKind::Days { from, to: Some(to) });
+        let (from, to) = (pair.from, Some(pair.to));
+        return Some(TokenKind::Days { from, to });
     }
-    Some(TokenKind::Value(Value::range(whole(from)?, whole(to)?)))
+    let (from, to) = (written(pair.first)?, written(pair.second)?);
+    Some(TokenKind::Value(Value::range(from, to)))
 }
 
 /// Whether `before` ends with a digit or the ordinal `last`, and then a hyphen or
@@ -63,7 +64,7 @@ fn follows_joined_number(last: Option<&Token<'_>>, before: &str) -> bool {
 /// The first day as a number by itself and its bytes, if no day has an ordinal
 /// suffix. A day with a suffix needs no token here: no range of numbers has one.
 fn first_alone<'a>(pair: &Pair<'_>) -> Option<(TokenKind<'a>, usize)> {
-    let day = Value::cardinal(whole(pair.from)?, Agreement::default());
+    let day = Value::cardinal(written(pair.first)?, Agreement::default());
     (!pair.suffixed).then_some((TokenKind::Value(day), pair.first_len))
 }
 
@@ -100,6 +101,8 @@ struct Pair<'a> {
     suffixed: bool,
     /// Whether the second day has an ordinal suffix.
     second_suffixed: bool,
+    /// The text from the first day on.
+    first: &'a str,
     /// The bytes of the first day.
     first_len: usize,
     /// The bytes of both days.
@@ -119,6 +122,7 @@ fn pair<'a>(data: &NumberData, text: &'a str) -> Option<Pair<'a>> {
         to,
         suffixed: first_suffixed || second_suffixed,
         second_suffixed,
+        first: text,
         first_len: text.len() - rest.len(),
         len: text.len() - end.len(),
         second,
@@ -127,8 +131,10 @@ fn pair<'a>(data: &NumberData, text: &'a str) -> Option<Pair<'a>> {
     (from < to).then_some(pair)
 }
 
-fn whole(day: u8) -> Option<Amount> {
-    Some(Amount::new(false, Digits::new(&day.to_string())?, None))
+/// The whole number at the start of `text`, with any leading zero.
+fn written(text: &str) -> Option<Amount> {
+    let digits = Digits::new(text.get(..digits_len(text))?)?;
+    Some(Amount::new(false, digits, None))
 }
 
 /// The days of a range of numbers, as in `May 5-6`.

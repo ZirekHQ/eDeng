@@ -4,6 +4,7 @@ use toml::Spanned;
 
 use super::super::format::{British, English, List, Numbers, Tokens, Words};
 use super::Checker;
+use crate::expand::expand;
 use crate::token::{tokenize, TokenFormat, TokenKind};
 use crate::LoadError;
 
@@ -25,7 +26,8 @@ impl Checker<'_, '_> {
         self.english_lists(english)?;
         self.all_filled(&strings(english))?;
         if let Some(british) = &english.british {
-            self.british(british, &TokenFormat::new(tokens, None))?;
+            let format = TokenFormat::new(tokens, None).with_numbers(Some(numbers));
+            self.british(british, &format)?;
         }
         english
             .plurals
@@ -42,7 +44,7 @@ impl Checker<'_, '_> {
             .into_iter()
             .find(|word| !is_one_word(word.get_ref(), format));
         fault.map_or(Ok(()), |word| {
-            let message = "a `determiners` entry is one word".to_owned();
+            let message = "a `determiners` entry is one word, and not in `titles`".to_owned();
             Err(self.source.reject(word, message))
         })
     }
@@ -80,9 +82,10 @@ impl Checker<'_, '_> {
 }
 
 /// Whether `text` is one word as the text shows it: letters and the marks that
-/// join them, with nothing that is not spoken.
+/// join them, with nothing that is not spoken. A title such as `Mr`,
+/// which the text reads as another word, is not one.
 fn is_one_word(text: &str, format: &TokenFormat) -> bool {
-    let tokens = tokenize(text, format);
+    let tokens = expand(tokenize(text, format), &format.numbers);
     matches!(tokens.as_slice(), [token]
         if matches!(token.kind, TokenKind::Word(word) if format.spoken(word) == text))
 }

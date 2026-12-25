@@ -117,7 +117,7 @@ The engine guesses what a written number means:
 
 A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
 
-The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. The optional key `determiners` in the same table lists other words that take the place of "the" before the day, such as `a` and `every`. The British reading changes these readings:
+The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. The optional key `determiners` in the same table lists other words that take the place of "the" before the day, such as `a` and `every`. Each entry is one word that `[numbers.titles]` does not read as another word. The British reading changes these readings:
 
 [cols="1,2,2"]
 |===

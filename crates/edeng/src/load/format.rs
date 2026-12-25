@@ -639,7 +639,8 @@ pub(crate) struct British {
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub of: Spanned<String>,
     /// The other words that take the place of `the` before the day of a date,
-    /// as in "every first of May". Each entry is one word.
+    /// as in "every first of May". Each entry is one word that
+    /// `titles` does not read as another word.
     #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
     pub determiners: Option<List>,
 }

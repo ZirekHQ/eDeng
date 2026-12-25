@@ -79,6 +79,31 @@ fn a_word_whose_british_form_follows_by_rule_says_it() -> Result<(), Box<dyn Err
 }
 
 #[test]
+fn a_possessive_without_its_own_row_says_its_word_and_the_ending() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    for (text, want) in [
+        ("percent's", "pəsˈɛnts"),
+        ("kilometre's", "kəlˈɒmətəz"),
+        ("metre's", "mˈiːtəz"),
+        ("million's", "mˈɪljənz"),
+        ("litre's", "lˈiːtəz"),
+        ("litre’s", "lˈiːtəz"),
+        ("microfiche's", "mˈaɪkɹəʊfˌiːtʃɪz"),
+    ] {
+        assert_eq!(read(&engine, text), want, "{text}");
+    }
+    for (text, word) in [
+        ("5%'s vote", "pəsˈɛnts"),
+        ("1 km's end", "kəlˈɒmətəz"),
+        ("1200 million's end", "mˈɪljənz"),
+    ] {
+        let said = read(&engine, text);
+        assert!(said.contains(word), "{text}: {said}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_british_spelling_says_the_reading_of_the_american_one() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng_gb::phonemizer()?;
     for (british, american, want) in [

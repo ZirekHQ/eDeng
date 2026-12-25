@@ -876,6 +876,17 @@ word = "about"
 out = "əbˈaʊt"
 rule = "default"
 
+# A word with no row of its own says its stem and this ending.
+[[suffix]]
+spelling = "'s"
+min_stem = 1
+forms = [
+    { after = ["s", "z", "ʃ", "ʒ", "tʃ", "dʒ"], sounds = "ɪz" },
+    { after = ["p", "t", "k", "f", "θ"], sounds = "s" },
+    { sounds = "z" },
+]
+examples = [["metre's", "mˈiːtəz."]]
+
 [[pass]]
 type = "sounds"
 scope = "clause"

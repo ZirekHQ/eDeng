@@ -10,7 +10,8 @@
 //! `law and order`. `the` and `a` never take it. `the` reads `ði` before a vowel sound of
 //! the same phrase and `ðə` elsewhere. The notation `modern` shows the sounds in newer
 //! symbols. The pack reads numbers, dates, times, money and units as words, the British
-//! way. It has no suffixes yet, so it reads many unlisted words wrong.
+//! way. A word with `'s` that has no row says its stem and the ending. The pack has no
+//! other suffix yet, so it reads many unlisted words wrong.
 
 use edeng::{LoadError, Pack, Phonemizer};
 

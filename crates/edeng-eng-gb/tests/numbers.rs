@@ -913,3 +913,24 @@ fn hyphen_differences(texts: &[&str]) -> Result<String, Box<dyn Error>> {
     let pairs: Vec<_> = pairs.iter().map(|(a, b)| (a.as_str(), *b)).collect();
     differences(&pairs)
 }
+
+#[test]
+fn an_s_after_a_year_that_ends_in_0_is_a_decade() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 1920s end", "the nineteen twenties end"),
+        ("the 1930s end", "the nineteen thirties end"),
+        ("the 1940s end", "the nineteen forties end"),
+        ("the 1950s end", "the nineteen fifties end"),
+        ("the 1960s end", "the nineteen sixties end"),
+        ("the 1970s end", "the nineteen seventies end"),
+        ("the 1980s end", "the nineteen eighties end"),
+        ("the 1990s end", "the nineteen nineties end"),
+        ("the 2000s end", "the two thousands end"),
+        (
+            "the 1990–2000s end",
+            "the nineteen ninety to two thousands end",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

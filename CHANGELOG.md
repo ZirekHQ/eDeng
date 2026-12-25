@@ -60,6 +60,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `edeng-eng` and `edeng-eng-gb` read an `s` directly after a year that ends in 0 as a decade: `the 1990s` is "the nineteen nineties", and `1980-90s` is "nineteen eighty to nineties". Before, the `s` was a letter of its own. A `Phonemes` or `Respell` note on the year without its `s` is now listed in `ignored_notes` (#204).
 - `edeng-eng` and `edeng-eng-gb` read U+2010 and U+2011 between two numbers as they read `-`: with either hyphen, `5-10 km` is a range, `555-1234` is a telephone number and `May 5-6` is "May the fifth to the sixth" in `edeng-eng-gb`. Before, the numbers had no "to". Dates such as `2026-05-04` take these hyphens in every pack. In a pack where `-` is a mark, such a hyphen between a digit and another digit or a letter is no longer listed in `skipped` (#201).
 - `edeng-eng` and `edeng-eng-gb` read an `'s` that touches a number as the ending of its last word: `5 May 2026's vote` is "May fifth twenty twenty six's vote" and "the fifth of May twenty twenty six's vote", and `1990's` is "nineteen ninety's". Before, the `s` was a letter of its own, as it still is after an amount of money or a percentage. A `Phonemes` or `Respell` note on the number without its `'s` is now listed in `ignored_notes`, as for `May` in `May's` (#200).
 - With British numbers, a chain of three days has no range: `the 5th-6th-7th of May` is "the fifth sixth seventh of May". Before, it read as "the fifth the sixth to the seventh of May" (#202).

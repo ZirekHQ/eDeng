@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, Phonemizer, Sentence};
+use edeng::{Input, Note, Phonemizer, Sentence, Span};
 
 const ENG: &str = include_str!("../../edeng-normalize/tests/fixtures/eng.tsv");
 
@@ -610,5 +610,67 @@ fn a_unicode_hyphen_joins_two_numbers_as_a_hyphen_does() -> Result<(), Box<dyn E
         ("5\u{2010}10 km", "five to ten kilometers"),
     ];
     assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_s_after_a_year_that_ends_in_0_is_a_decade() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 1990s end", "the nineteen nineties end"),
+        ("THE 1990S END", "THE nineteen nineties END"),
+        ("the 1920s", "the nineteen twenties"),
+        ("the 1930s", "the nineteen thirties"),
+        ("the 1940s", "the nineteen forties"),
+        ("the 1950s", "the nineteen fifties"),
+        ("the 1960s", "the nineteen sixties"),
+        ("the 1970s", "the nineteen seventies"),
+        ("the 1980s", "the nineteen eighties"),
+        ("the 1900s", "the nineteen hundreds"),
+        ("the 2000s", "the two thousands"),
+        ("the 2010s", "the twenty tens"),
+        ("the 1990\u{ad}s end", "the nineteen nineties end"),
+        ("the mid-1990s", "the mid nineteen nineties"),
+        ("1990s-style music", "nineteen nineties style music"),
+        ("the 1990s' end", "the nineteen nineties end"),
+        ("1980s/1990s", "nineteen eighties nineteen nineties"),
+        (
+            "the 1990-2000s end",
+            "the nineteen ninety to two thousands end",
+        ),
+        ("the 1980–90s end", "the nineteen eighty to nineties end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_s_that_makes_no_decade_stays_a_letter() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 1995s end", "the nineteen ninety five s end"),
+        ("the 1990 s end", "the nineteen ninety s end"),
+        ("5-10s", "five to ten s"),
+        ("1990-95s", "nineteen ninety to ninety five s"),
+        ("1990so", "nineteen ninety so"),
+        ("$1990s", "one thousand nine hundred ninety dollars s"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_note_replaces_a_decade_only_with_its_s() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let read = |end| {
+        let note = Note::Respell("sixties".to_owned());
+        let input = Input::text("the 1990s end").with_note(Span::new(4, end), note)?;
+        Ok::<_, Box<dyn Error>>(engine.phonemize(&input).sentences)
+    };
+    let (whole, part) = (read(9)?, read(8)?);
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let plain = |text: &str| texts(&engine.phonemize(&Input::text(text)).sentences);
+    assert_eq!(texts(&whole), plain("the sixties end"));
+    assert_eq!(texts(&part), plain("the 1990s end"));
+    let ignored: Vec<_> = part.iter().flat_map(|said| &said.ignored_notes).collect();
+    assert_eq!(ignored, [&Span::new(4, 8)]);
     Ok(())
 }

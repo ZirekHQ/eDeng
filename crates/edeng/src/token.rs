@@ -38,6 +38,9 @@ pub(crate) enum TokenKind<'a> {
     /// A number and the `'s` that touches it. The number is a value, an ordinal
     /// or days.
     Possessive(Box<TokenKind<'a>>),
+    /// A year that ends in 0, or a range from a year to a whole number that ends
+    /// in 0, and the `s` that touches it.
+    Decade(Box<TokenKind<'a>>),
     /// A currency sign, as the word of its currency, its code and the word for
     /// one hundredth of it. The word for one hundredth has no code of its own.
     Currency {

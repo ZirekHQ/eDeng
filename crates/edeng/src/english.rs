@@ -14,11 +14,11 @@ use crate::token::is_letter;
 use crate::visible::visible_chars;
 
 mod days;
-mod possessive;
+mod endings;
 mod revise;
 
 pub(crate) use days::days;
-pub(crate) use possessive::{possessive, possessives};
+pub(crate) use endings::{decade, endings, possessive};
 pub(crate) use revise::{is_magnitude, revise};
 
 /// The halves of the day, as written.

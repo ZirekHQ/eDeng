@@ -6,7 +6,7 @@ use edeng_normalize::{is_year, Agreement, Digits, English, Meridiem, NumberData,
 
 use super::days::range_days;
 use super::PERIODS;
-use crate::forms::is_hyphen;
+use crate::forms::{is_hyphen, is_range_mark};
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::{shows, visible_chars};
 
@@ -178,7 +178,7 @@ pub(super) fn joins(mut chars: impl Iterator<Item = char>) -> bool {
 }
 
 pub(super) fn joins_numbers(c: char) -> bool {
-    matches!(c, '-' | '–' | '/' | ':' | '.')
+    is_range_mark(c) || matches!(c, '/' | ':' | '.')
 }
 
 /// Puts the currency of a sum after its magnitude, as in `$5 million`.

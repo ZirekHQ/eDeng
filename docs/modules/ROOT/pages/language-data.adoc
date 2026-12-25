@@ -112,7 +112,7 @@ The engine guesses what a written number means:
 * `May 5` is "May fifth", or "May the fifth" in a pack with `british`, and `3pm` is "three p m".
 * A month with an apostrophe and a letter after it is no part of a date: `5 May's` is "five May's".
 * An `'s` that touches a number ends the last word of the number: `May 5's` is "May fifth's", and `2026's` is "twenty twenty six's". After an amount of money or a percentage, as in `$5's`, the `s` is a letter. A `Phonemes` or `Respell` note must cover the number and its `'s`.
-* U+2010 and U+2011 join a number to a word as `-` does: `5-th` is "fifth" with any of them. This holds for the ordinals of every pack.
+* U+2010 and U+2011 join a number to a word or to another number as `-` does: `5-th` is "fifth" and `5-10` is a range with any of them. This holds for the ordinals and for dates such as `2026-05-04` in every pack.
 * `$5 million` is "five million dollars", and `$.99` is "ninety nine cents".
 * `[numbers.format]` sets the group and decimal marks. With the marks of `edeng-eng`, a comma groups digits and is never a decimal mark: `1,2,3` is three numbers.
 

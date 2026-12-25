@@ -7,7 +7,7 @@ use edeng_normalize::{
     is_year, Agreement, Amount, British, Digits, English, Meridiem, NumberData, Value,
 };
 
-use crate::forms::{self, chains, digits_len, field, follows, goes_on, is_hyphen};
+use crate::forms::{self, chains, digits_len, field, follows, goes_on, is_hyphen, is_range_mark};
 use crate::load::format::{self, Words};
 use crate::normalize::texts;
 use crate::token::is_letter;
@@ -237,7 +237,7 @@ fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value
 /// joins a third number to them.
 fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &'a str)> {
     let (from, low, rest) = end(data, text)?;
-    let (to, high, rest) = end(data, rest.strip_prefix(['-', '–'])?)?;
+    let (to, high, rest) = end(data, rest.strip_prefix(is_range_mark)?)?;
     let joined = chains(visible_chars(before).rev()) || follows_ordinal(data, before);
     let alone = !joined && !chains(visible_chars(rest)) && !continues(data, rest);
     let rising = from < to || is_short_year(&low, &high);
@@ -248,7 +248,7 @@ fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &
 /// Whether `before` ends with an ordinal in digits and a hyphen or an en dash,
 /// as in `5th-`.
 fn follows_ordinal(data: &NumberData, before: &str) -> bool {
-    let Some(ordinal) = before.strip_suffix(|c| is_hyphen(c) || c == '–') else {
+    let Some(ordinal) = before.strip_suffix(is_range_mark) else {
         return false;
     };
     let mut numbers = data.ordinals.iter().filter_map(|suffix| {

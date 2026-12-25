@@ -579,3 +579,36 @@ fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Bo
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_unicode_hyphen_joins_two_numbers_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
+    let texts = [
+        "5-6 May",
+        "May 5-6",
+        "5-10 km",
+        "$5-10",
+        "4-5pm",
+        "10,000-20,000",
+        "1990-95",
+        "1990-1980",
+        "555-1234",
+        "5-6-7 km",
+        "5th-6-7 km",
+        "2026-05-04",
+        "1-2026-05-04",
+        "2026-05-04-1",
+    ];
+    let written = texts.map(|text| {
+        let hyphens = ["\u{2010}", "\u{2011}", "\u{ad}\u{2011}\u{ad}"];
+        hyphens.map(|hyphen| (text.replace('-', hyphen), text))
+    });
+    let pairs = written.iter().flatten();
+    let pairs: Vec<_> = pairs.map(|(a, b)| (a.as_str(), *b)).collect();
+    assert_eq!(differences(&pairs)?, "");
+    let ranges = [
+        ("5\u{2011}6 May", "five to six May"),
+        ("5\u{2010}10 km", "five to ten kilometers"),
+    ];
+    assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}

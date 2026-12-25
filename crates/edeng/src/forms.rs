@@ -13,10 +13,21 @@ const ORDINAL_DIGITS: usize = 9;
 /// Most digits of an ordinal that the English reading says in words.
 const ENGLISH_ORDINAL_DIGITS: usize = 12;
 
-/// Whether `c` is a hyphen that may join a number to a word: U+002D, U+2010 or
-/// U+2011.
+/// Whether `c` is a hyphen that may join a number to a word or to another number:
+/// U+002D, U+2010 or U+2011.
 pub(crate) fn is_hyphen(c: char) -> bool {
     matches!(c, '-' | '\u{2010}' | '\u{2011}')
+}
+
+/// Whether `c` may stand between the two numbers of a range: a hyphen or an en
+/// dash.
+pub(crate) fn is_range_mark(c: char) -> bool {
+    is_hyphen(c) || c == '–'
+}
+
+/// Whether `c` is `separator`, or any hyphen when `separator` is `-`.
+fn separates(c: char, separator: char) -> bool {
+    c == separator || (separator == '-' && is_hyphen(c))
 }
 
 /// The time or date at `at`, and its bytes.
@@ -77,22 +88,22 @@ pub(crate) fn field<T: FromStr + PartialOrd>(
     (widths.contains(&digits.len()) && range.contains(&value)).then_some((value, rest))
 }
 
-/// Whether `text` starts with `separator` and a digit.
+/// Whether `text` starts with `separator` and a digit. `-` stands for any hyphen.
 pub(crate) fn goes_on(text: &str, separator: char) -> bool {
-    let rest = text.strip_prefix(separator);
+    let rest = text.strip_prefix(|c| separates(c, separator));
     rest.is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
-/// Whether `before` ends with a digit and `separator`.
+/// Whether `before` ends with a digit and `separator`. `-` stands for any hyphen.
 pub(crate) fn follows(before: &str, separator: char) -> bool {
-    let rest = before.strip_suffix(separator);
+    let rest = before.strip_suffix(|c| separates(c, separator));
     rest.is_some_and(|rest| rest.ends_with(|c: char| c.is_ascii_digit()))
 }
 
 /// Whether `chars` starts with a hyphen or an en dash, then a digit, as beside a
 /// number in a chain such as `5-6-7`.
 pub(crate) fn chains(mut chars: impl Iterator<Item = char>) -> bool {
-    let mark = chars.next().is_some_and(|c| is_hyphen(c) || c == '–');
+    let mark = chars.next().is_some_and(is_range_mark);
     mark && chars.next().is_some_and(|c| c.is_ascii_digit())
 }
 
@@ -149,8 +160,8 @@ fn month_then_day(text: &str) -> Option<(Value, &str)> {
 
 fn year_first(text: &str) -> Option<(Value, &str)> {
     let (year, rest) = field(text, 4..=4, 0..=9999)?;
-    let (month, rest) = field(rest.strip_prefix('-')?, 2..=2, 1..=12)?;
-    let (day, rest) = field(rest.strip_prefix('-')?, 2..=2, 1..=31)?;
+    let (month, rest) = field(rest.strip_prefix(is_hyphen)?, 2..=2, 1..=12)?;
+    let (day, rest) = field(rest.strip_prefix(is_hyphen)?, 2..=2, 1..=31)?;
     let year = Some(year);
     Some((Value::date(day, month, year), rest))
 }

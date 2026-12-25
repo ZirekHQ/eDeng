@@ -471,7 +471,7 @@ fn a_unicode_hyphen_after_a_day_without_a_suffix_leaves_no_range() -> Result<(),
             "5\u{ad}\u{2010}\u{ad}6-7 May",
             "five six the seventh of May",
         ),
-        ("May 5\u{2011}6-7", "May the fifth six seven"),
+        ("May 5\u{2011}6-7", "May five six seven"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
@@ -840,6 +840,64 @@ fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Bo
         ("May 5th-6th\u{2011}class", "May the fifth sixth class"),
     ];
     assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_joins_two_numbers_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
+    let texts = [
+        "May 5-6",
+        "5-6 May",
+        "5th-6th May",
+        "the 5th-6th of May",
+        "May 5th-6th",
+        "May 5th-6 km",
+        "May 5-6-7",
+        "May 5-4",
+        "5-6-7 May",
+        "5-06-07 km",
+        "5-10 km",
+        "2024-25",
+        "2026-05-04",
+    ];
+    assert_eq!(hyphen_differences(&texts)?, "");
+    let ranges = [
+        ("May 5\u{2011}6", "May the fifth to the sixth"),
+        ("5\u{2011}6 May", "the fifth to the sixth of May"),
+        ("5\u{2010}10 km", "five to ten kilometres"),
+    ];
+    assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_beside_a_number_links_and_is_not_skipped() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let said = |text: &str| {
+        let sentences = engine.phonemize(&Input::text(text)).sentences;
+        let skipped = sentences
+            .iter()
+            .map(|said| said.skipped.len())
+            .sum::<usize>();
+        let texts: Vec<_> = sentences.iter().map(Sentence::text).collect();
+        (texts, skipped)
+    };
+    for text in [
+        "4-1/2 km",
+        "5-6 May",
+        "5th-6th May",
+        "May 5-6-7",
+        "10-5",
+        "555-1234",
+        "a 4-ounce cup",
+        "far\u{301}-8",
+    ] {
+        for hyphen in ["\u{2010}", "\u{2011}", "\u{ad}\u{2011}\u{ad}"] {
+            assert_eq!(said(&text.replace('-', hyphen)), said(text), "{text}");
+        }
+        assert_eq!(said(text).1, 0, "{text}");
+    }
+    assert_eq!(said("5 \u{2011} 6").1, 1);
     Ok(())
 }
 

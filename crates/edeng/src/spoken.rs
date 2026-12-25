@@ -4,7 +4,7 @@ use edeng_normalize::{
     speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
 };
 
-use crate::english::{decade, names_magnitude, possessive};
+use crate::english::{decade, names_magnitude, names_one, possessive};
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -61,7 +61,11 @@ fn reading(
     format: &TokenFormat,
 ) -> Vec<Piece> {
     match &token.kind {
-        TokenKind::Possessive(number) => possessive(said(before, number, None, format)),
+        TokenKind::Possessive(owner) => {
+            let said = said(before, owner, None, format);
+            let singular = names_one(&said, before.last(), owner, &format.numbers);
+            possessive(said, singular)
+        }
         TokenKind::Decade(years) => decade(said(before, years, None, format), &format.numbers),
         kind => said(before, kind, next, format),
     }

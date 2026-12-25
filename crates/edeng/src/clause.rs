@@ -3,10 +3,10 @@ use std::iter::{once, Peekable};
 use std::mem;
 use std::vec::IntoIter;
 
-use edeng_normalize::Piece as Reading;
+use edeng_normalize::{NumberData, Piece as Reading};
 
 use crate::draft::{self, Draft, Sound};
-use crate::english::possessive;
+use crate::english::{names_one, possessive};
 use crate::expand::listen;
 use crate::lexicon::Say;
 use crate::note::Notes;
@@ -217,7 +217,7 @@ fn read_line<'e>(line: &str, mut builder: Builder<'e>) -> Builder<'e> {
     let said = builder.judge(line.len(), &in_order(tokens.iter().filter_map(whole)));
     let replaced: Vec<Span> = said.iter().map(|(span, _)| *span).collect();
     if speaks(&format.numbers) {
-        unmeasure(&mut tokens, &replaced, at);
+        unmeasure(&mut tokens, &replaced, at, &format.numbers);
     }
     builder.find_marks(line, &tokens, &replaced);
     builder.read(tokens, said, &replaced);
@@ -243,29 +243,33 @@ fn seen<'a>(line: &str, tokens: Vec<Token<'a>>, format: &TokenFormat) -> Vec<See
 }
 
 /// Reads a unit or currency by itself when a note replaces its amount.
-fn unmeasure(tokens: &mut [Seen<'_>], replaced: &[Span], at: usize) {
+fn unmeasure(tokens: &mut [Seen<'_>], replaced: &[Span], at: usize, data: &NumberData) {
     let mut gone = None;
     for (token, end, said) in tokens {
-        if let Some(alone) = gone.and_then(|amount| uncounted(token, amount)) {
+        let amount = gone.as_ref();
+        if let Some(alone) = amount.and_then(|amount| uncounted(token, amount, data)) {
             *said = alone;
         }
         let span = Span::new(at + token.span.start, at + *end);
         let replaces = matches!(token.kind, TokenKind::Value(_)) && within(replaced, span);
-        gone = replaces.then_some(token.span.start);
+        gone = replaces.then(|| token.clone());
     }
 }
 
-/// The word of a unit or currency without its amount, which starts at `amount`. A
-/// sign written before the amount has no `'s`, because the amount's span holds it.
-fn uncounted(token: &Token<'_>, amount: usize) -> Option<Vec<Reading>> {
+/// The word of a unit or currency without its `amount`. A sign written before the
+/// amount has no `'s`, because the amount's span holds it.
+fn uncounted(token: &Token<'_>, amount: &Token<'_>, data: &NumberData) -> Option<Vec<Reading>> {
     let owner = token.kind.owner();
     let (TokenKind::Unit { word, .. } | TokenKind::Currency { word, .. }) = owner else {
         return None;
     };
     let alone = (!word.is_empty()).then(|| Reading::Written(word.clone()));
-    let alone = alone.into_iter().collect();
-    let owns = *owner != token.kind && token.span.start > amount;
-    Some(if owns { possessive(alone) } else { alone })
+    let alone: Vec<Reading> = alone.into_iter().collect();
+    if *owner == token.kind || token.span.start <= amount.span.start {
+        return Some(alone);
+    }
+    let singular = names_one(&alone, Some(amount), owner, data);
+    Some(possessive(alone, singular))
 }
 
 /// The stray characters of a line that no note replaces.

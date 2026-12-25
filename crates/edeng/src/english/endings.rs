@@ -164,13 +164,71 @@ fn is_round(amount: &Amount) -> bool {
     amount.fraction.is_none() && amount.integer.as_str().ends_with('0')
 }
 
-/// `said` with `'s` at the end of its last word. A plural, as in `two thirds`,
-/// sounds the same with the ending and stays as it is.
-pub(crate) fn possessive(mut said: Vec<Piece>) -> Vec<Piece> {
-    if let Some(word) = last_word(&mut said).filter(|word| !word.ends_with('s')) {
+/// `said` with `'s` at the end of its last word. A plural that ends in `s`, as in
+/// `two thirds`, sounds the same with the ending and stays as it is. `singular`
+/// says that the last word is no plural.
+pub(crate) fn possessive(mut said: Vec<Piece>, singular: bool) -> Vec<Piece> {
+    let takes = |word: &&mut String| singular || !word.ends_with('s');
+    if let Some(word) = last_word(&mut said).filter(takes) {
         word.push_str("'s");
     }
     said
+}
+
+/// Whether `said` ends in the singular word of the unit or currency `owner`,
+/// which counts the amount `before`. A word whose plural is the word itself is
+/// singular only for an amount of one.
+pub(crate) fn names_one(
+    said: &[Piece],
+    before: Option<&Token<'_>>,
+    owner: &TokenKind<'_>,
+    data: &NumberData,
+) -> bool {
+    let Some((Piece::Word(last) | Piece::Written(last), english)) =
+        said.last().zip(data.english.as_ref())
+    else {
+        return false;
+    };
+    let (named, has_hundredth) = singular_word(last, owner, data);
+    named && (english.plural(last) != *last || is_one(before, has_hundredth))
+}
+
+/// Whether `last` is the singular word of `owner` as the pack lists it, and
+/// whether `owner` is a currency with a word for its hundredth. The token's own
+/// word can already be a plural. The hundredth sign of a split sum has no code.
+fn singular_word(last: &String, owner: &TokenKind<'_>, data: &NumberData) -> (bool, bool) {
+    match owner {
+        TokenKind::Unit { written, .. } => (data.units.get(&key(written)) == Some(last), false),
+        TokenKind::Currency {
+            code: Some(code), ..
+        } => {
+            let minor = data.minor.get(code);
+            let named = data.currencies.get(code) == Some(last) || minor == Some(last);
+            (named, minor.is_some())
+        }
+        TokenKind::Currency { code: None, .. } => {
+            (data.minor.values().any(|minor| minor == last), false)
+        }
+        _ => (false, false),
+    }
+}
+
+/// Whether the number that the last word counts is one: the hundredths of a sum
+/// that has some, else its whole part.
+fn is_one(before: Option<&Token<'_>>, has_hundredth: bool) -> bool {
+    let Some(TokenKind::Value(Value::Cardinal { amount, .. })) = before.map(|token| &token.kind)
+    else {
+        return false;
+    };
+    let digits = match &amount.fraction {
+        None => &amount.integer,
+        Some(part) if has_hundredth && part.as_str().len() == 2 => match part.as_str() {
+            "00" => &amount.integer,
+            _ => part,
+        },
+        Some(_) => return false,
+    };
+    digits.as_str().trim_start_matches('0') == "1"
 }
 
 /// `said` with its last word in the plural.

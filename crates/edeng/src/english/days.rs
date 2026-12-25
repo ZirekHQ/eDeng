@@ -13,7 +13,8 @@ use crate::visible::visible_chars;
 /// `5th-6th of May`, it is both days. After a month, as in `May 5th-6th`, it is
 /// the same range of numbers as `5-6`. In the last two, at least one day has an
 /// ordinal suffix. After an ordinal and a mark, as in `5th-6-7`, there is no
-/// range. `last` is the token before `at`.
+/// range, and a first day without a suffix is a number by itself. `last` is the
+/// token before `at`.
 pub(crate) fn days<'a>(
     data: &NumberData,
     last: Option<&Token<'_>>,
@@ -38,12 +39,13 @@ pub(crate) fn days<'a>(
     })
 }
 
-/// Whether `before` ends with the ordinal `last` and a mark that joins numbers,
-/// as in `5th-`.
+/// Whether `before` ends with the ordinal `last` and a hyphen or another mark
+/// that joins numbers, as in `5th-`.
 fn follows_joined_ordinal(last: Option<&Token<'_>>, before: &str) -> bool {
     let ordinal = last.filter(|last| matches!(last.kind, TokenKind::Ordinal { .. }));
     let gap = ordinal.and_then(|last| before.get(last.span.end..));
-    gap.and_then(|gap| gap.strip_prefix(joins_numbers)) == Some("")
+    let mark = |c| joins_numbers(c) || is_hyphen(c);
+    gap.and_then(|gap| gap.strip_prefix(mark)) == Some("")
 }
 
 /// The first day as a number by itself and its bytes, if no day has an ordinal

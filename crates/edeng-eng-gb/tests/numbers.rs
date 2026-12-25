@@ -445,6 +445,23 @@ fn a_chain_of_three_days_is_no_range_of_days() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_unicode_hyphen_in_a_chain_of_three_days_leaves_no_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "the 5th\u{2011}6th-7th May",
+            "the fifth sixth the seventh of May",
+        ),
+        (
+            "the 5th\u{2010}6th-7th of May",
+            "the fifth sixth seventh of May",
+        ),
+        ("5th\u{2011}6-7 May", "fifth six the seventh of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_day_that_no_mark_joins_to_a_range_leaves_the_range() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (
@@ -543,6 +560,23 @@ fn a_date_after_another_determiner_has_no_the() -> Result<(), Box<dyn Error>> {
             "a third of April twenty twenty five meeting",
         ),
     ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn each_determiner_of_the_pack_replaces_the() -> Result<(), Box<dyn Error>> {
+    let determiners = [
+        "a", "an", "another", "any", "each", "every", "his", "its", "my", "our", "their", "your",
+    ];
+    let pairs = determiners.map(|word| {
+        let written = format!("{word} 5th May party");
+        (written, format!("{word} fifth of May party"))
+    });
+    let pairs: Vec<_> = pairs
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }

@@ -43,6 +43,10 @@ fn script() -> Result<String, Box<dyn Error>> {
     Ok(lines.collect::<Vec<_>>().join("\n"))
 }
 
+fn mismatch(version: &str) -> String {
+    format!("::error::{RELEASED} differs from the pack format of v{version}")
+}
+
 impl Repository {
     fn new(test: &str) -> Result<Self, Box<dyn Error>> {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("release-{test}"));
@@ -131,8 +135,11 @@ fn a_changed_copy_of_a_published_format_stops_the_release() -> Test {
     repository.release("0.2.0-alpha.2", "new\n")?;
     let outcome = repository.check("0.2.0-alpha.2")?;
     assert!(!outcome.passed, "{}", outcome.log);
-    let error = format!("::error::{RELEASED} differs from the pack format of v0.2.0-alpha.1");
-    assert!(outcome.log.contains(&error), "{}", outcome.log);
+    assert!(
+        outcome.log.contains(&mismatch("0.2.0-alpha.1")),
+        "{}",
+        outcome.log
+    );
     Ok(())
 }
 
@@ -149,7 +156,11 @@ fn every_published_version_of_the_numbers_counts() -> Test {
         repository.publish(&published)?;
         let outcome = repository.check("0.2.0-alpha.3")?;
         assert!(!outcome.passed, "{published:?}: {}", outcome.log);
-        assert!(outcome.log.contains(RELEASED), "{}", outcome.log);
+        assert!(
+            outcome.log.contains(&mismatch("0.2.0-alpha.1")),
+            "{}",
+            outcome.log
+        );
     }
     Ok(())
 }
@@ -162,7 +173,11 @@ fn a_yanked_version_counts() -> Test {
     repository.release("0.2.0-alpha.2", "new\n")?;
     let outcome = repository.check("0.2.0-alpha.2")?;
     assert!(!outcome.passed, "{}", outcome.log);
-    assert!(outcome.log.contains(RELEASED), "{}", outcome.log);
+    assert!(
+        outcome.log.contains(&mismatch("0.2.0-alpha.1")),
+        "{}",
+        outcome.log
+    );
     Ok(())
 }
 
@@ -174,7 +189,11 @@ fn a_build_suffix_is_not_part_of_the_release_numbers() -> Test {
     repository.release("0.2.0+two", "new\n")?;
     let outcome = repository.check("0.2.0+two")?;
     assert!(!outcome.passed, "{}", outcome.log);
-    assert!(outcome.log.contains(RELEASED), "{}", outcome.log);
+    assert!(
+        outcome.log.contains(&mismatch("0.2.0+one")),
+        "{}",
+        outcome.log
+    );
     Ok(())
 }
 
@@ -210,7 +229,11 @@ fn a_published_tag_without_a_released_copy_still_counts() -> Test {
     repository.release("0.2.0-alpha.2", "new\n")?;
     let outcome = repository.check("0.2.0-alpha.2")?;
     assert!(!outcome.passed, "{}", outcome.log);
-    assert!(outcome.log.contains(RELEASED), "{}", outcome.log);
+    assert!(
+        outcome.log.contains(&mismatch("0.2.0-alpha.1")),
+        "{}",
+        outcome.log
+    );
     Ok(())
 }
 

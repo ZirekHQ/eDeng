@@ -59,7 +59,7 @@ fn bare<'t>(
 /// Whether the token makes the number before it an amount.
 fn makes_amount(next: &Token<'_>, english: &English) -> bool {
     let fraction = matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
-    fraction || counts(next) || is_magnitude(next, english)
+    fraction || counts(next) || is_any_magnitude(next, english)
 }
 
 /// A bare four-digit number, read as a year.
@@ -201,8 +201,22 @@ fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
 }
 
 pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
-    let scales = [&english.thousand, &english.million, &english.billion];
+    let scales = scales(english);
     matches!(token.kind, TokenKind::Word(word) if scales.iter().any(|scale| shows(word, scale)))
+}
+
+/// Whether the token is the word for a magnitude, in the singular or the plural.
+pub(super) fn is_any_magnitude(token: &Token<'_>, english: &English) -> bool {
+    let plurals = scales(english).map(|scale| english.plural(scale));
+    let is_plural = || match token.kind {
+        TokenKind::Word(word) => plurals.iter().any(|plural| shows(word, plural)),
+        _ => false,
+    };
+    is_magnitude(token, english) || is_plural()
+}
+
+fn scales(english: &English) -> [&String; 3] {
+    [&english.thousand, &english.million, &english.billion]
 }
 
 /// The unit or currency after a fraction whose numerator is not 1, or after a

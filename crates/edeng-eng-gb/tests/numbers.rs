@@ -959,3 +959,19 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_plural_magnitude_reads_as_the_singular_does() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "1200-1500 millions",
+            "one thousand two hundred to one thousand five hundred millions",
+        ),
+        (
+            "May 5th-6th millions",
+            "May the fifth to the sixth millions",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

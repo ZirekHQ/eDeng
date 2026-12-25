@@ -456,6 +456,27 @@ fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_plural_magnitude_leaves_numbers_as_counts() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand two hundred to one thousand five hundred";
+    let said = |end: &str| format!("{counts} {end}");
+    let count = |end: &str| format!("one thousand nine hundred ninety nine {end}");
+    let rows = [
+        ("1200-1500 millions", said("millions")),
+        ("1200-1500 thousands", said("thousands")),
+        ("1200-1500 billions", said("billions")),
+        ("1200-1500 mil\u{ad}lions", said("millions")),
+        ("1200-1500 millions's end", said("millions's end")),
+        ("1999 millions", count("millions")),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn an_ordinal_of_a_billion_or_more_is_read_as_one() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1000000000th", "one billionth"),

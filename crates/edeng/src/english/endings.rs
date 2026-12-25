@@ -4,7 +4,7 @@ use std::mem;
 
 use edeng_normalize::{is_year, Amount, English, NumberData, Piece, Value};
 
-use super::revise::{counts, is_magnitude};
+use super::revise::{counts, is_any_magnitude, is_magnitude};
 use crate::expand::{is_amount, key};
 use crate::token::{Token, TokenKind};
 use crate::visible::shows;
@@ -33,11 +33,11 @@ fn is_unit(token: &Token<'_>, data: &NumberData) -> bool {
     matches!(token.kind, TokenKind::Word(word) if data.units.contains_key(&key(word)))
 }
 
-/// Whether the token is the word for a magnitude, with or without the `'s` that
-/// [`endings`] leaves on it.
+/// Whether the token is the word for a magnitude, singular or plural, with or
+/// without the `'s` that [`endings`] leaves on it.
 pub(crate) fn names_magnitude(token: &Token<'_>, english: &English) -> bool {
     let stem = parts(token).map(|[stem, _]| stem);
-    is_magnitude(stem.as_ref().unwrap_or(token), english)
+    is_any_magnitude(stem.as_ref().unwrap_or(token), english)
 }
 
 /// A word that ends in `'s`, as the word before the apostrophe and the `s`.

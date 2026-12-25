@@ -130,6 +130,19 @@ fn lacks(texts: &[&str], sound: &str) -> Outcome {
 }
 
 #[test]
+fn an_s_after_a_number_and_an_apostrophe_is_a_letter() -> Outcome {
+    same(&[("5's", "5 s"), ("5’s", "5 s")])
+}
+
+#[test]
+fn a_unicode_hyphen_joins_a_date_as_a_hyphen_does() -> Outcome {
+    same(&[
+        ("2026\u{2010}10\u{2010}28", "2026-10-28"),
+        ("2026\u{2011}10\u{2011}28", "2026-10-28"),
+    ])
+}
+
+#[test]
 fn spells_small_numbers() -> Outcome {
     same(&[
         ("0em", "sifirem"),

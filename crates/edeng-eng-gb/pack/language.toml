@@ -125,7 +125,7 @@ second = "second"
 half = "half"
 quarter = "quarter"
 months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-plurals = { penny = "pence", foot = "feet", inch = "inches" }
+plurals = { penny = "pence", foot = "feet", inch = "inches", twenty = "twenties", thirty = "thirties", forty = "forties", fifty = "fifties", sixty = "sixties", seventy = "seventies", eighty = "eighties", ninety = "nineties" }
 symbols = { "%" = "percent", "&" = "and", "@" = "at" }
 british = { the = "the", of = "of", determiners = ["a", "an", "another", "any", "each", "every", "his", "its", "my", "our", "their", "your"] }
 
@@ -875,6 +875,16 @@ reduced = ["ə", "i"]
 word = "about"
 out = "əbˈaʊt"
 rule = "default"
+
+[[suffix]]
+spelling = "'s"
+min_stem = 1
+forms = [
+    { after = ["s", "z", "ʃ", "ʒ", "tʃ", "dʒ"], sounds = "ɪz" },
+    { after = ["p", "t", "k", "f", "θ"], sounds = "s" },
+    { sounds = "z" },
+]
+examples = [["metre's", "mˈiːtəz."]]
 
 [[pass]]
 type = "sounds"

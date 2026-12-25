@@ -4,7 +4,7 @@ use edeng_normalize::{Agreement, Amount, Digits, English, NumberData, Value};
 
 use super::revise::{follows_month, joins, joins_numbers, starts_compound};
 use super::{after_suffix, named_date, next_group, priced, word};
-use crate::forms::{chains, digits_len, field, is_hyphen};
+use crate::forms::{chains, digits_len, field, is_hyphen, is_range_mark};
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::visible_chars;
 
@@ -12,7 +12,7 @@ use crate::visible::visible_chars;
 /// `5th-6th May`, it is only the first day. Before "of" and a month, as in
 /// `5th-6th of May`, it is both days. After a month, as in `May 5th-6th`, it is
 /// both days too, but `May 5th-6` is the same range of numbers as `May 5-6`. In
-/// the last two, at least one day has an ordinal suffix. After a number and a
+/// the last two, at least one day has an ordinal suffix. After an ordinal and a
 /// mark, as in `5th-6-7`, there is no range, and a first day without a suffix is
 /// a number by itself. `last` is the token before `at`.
 pub(crate) fn days<'a>(
@@ -28,7 +28,7 @@ pub(crate) fn days<'a>(
     if joins(visible_chars(before).rev()) || priced(data, before) {
         return None;
     }
-    if follows_joined_number(last, before) {
+    if follows_joined_ordinal(last, before) {
         return first_alone(&pair);
     }
     before_month(data, english, &pair).or_else(|| {
@@ -49,16 +49,14 @@ fn after_month<'a>(pair: &Pair<'_>) -> Option<TokenKind<'a>> {
     Some(TokenKind::Value(Value::range(from, to)))
 }
 
-/// Whether `before` ends with a digit or the ordinal `last`, and then a hyphen or
-/// another mark that joins numbers, as in `5-` and `5th-`.
-fn follows_joined_number(last: Option<&Token<'_>>, before: &str) -> bool {
-    let mark = |c| joins_numbers(c) || is_hyphen(c);
-    let Some(number) = before.strip_suffix(mark) else {
+/// Whether `before` ends with the ordinal `last` and a mark that joins numbers, as
+/// in `5th-`.
+fn follows_joined_ordinal(last: Option<&Token<'_>>, before: &str) -> bool {
+    let Some(number) = before.strip_suffix(joins_numbers) else {
         return false;
     };
     let ordinal = last.filter(|last| matches!(last.kind, TokenKind::Ordinal { .. }));
-    let ends_ordinal = ordinal.is_some_and(|last| last.span.end == number.len());
-    ends_ordinal || number.ends_with(|c: char| c.is_ascii_digit())
+    ordinal.is_some_and(|last| last.span.end == number.len())
 }
 
 /// The first day as a number by itself and its bytes, if no day has an ordinal
@@ -115,7 +113,7 @@ struct Pair<'a> {
 
 fn pair<'a>(data: &NumberData, text: &'a str) -> Option<Pair<'a>> {
     let (from, first_suffixed, rest) = day(data, text)?;
-    let second = rest.strip_prefix(['-', '–'])?;
+    let second = rest.strip_prefix(is_range_mark)?;
     let (to, second_suffixed, end) = day(data, second)?;
     let pair = Pair {
         from,

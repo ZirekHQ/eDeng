@@ -11,8 +11,10 @@ use crate::{Break, Span};
 /// The tokens of `line` as the engine reads them.
 pub(crate) fn listen<'a>(line: &'a str, format: &TokenFormat) -> Vec<Token<'a>> {
     let tokens = signs(line, tokenize(line, format), &format.numbers);
+    let tokens = crate::english::split_endings(tokens, &format.numbers);
     let mut tokens = expand(tokens, &format.numbers);
     crate::english::revise(&mut tokens, line, &format.numbers);
+    let tokens = crate::english::endings(tokens, line, &format.numbers);
     heard(silence(tokens, &format.numbers))
 }
 
@@ -185,7 +187,7 @@ fn hundredths_of(token: &Token<'_>) -> Option<TokenKind<'static>> {
 }
 
 /// Whether the token is an amount: a number that is not a time or a date.
-fn is_amount(token: Option<&Token<'_>>) -> bool {
+pub(crate) fn is_amount(token: Option<&Token<'_>>) -> bool {
     token.is_some_and(|t| {
         matches!(
             t.kind,

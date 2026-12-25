@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, Phonemizer, Sentence};
+use edeng::{Input, Note, Phonemizer, Sentence, Span};
 
 const ENG: &str = include_str!("../../edeng-normalize/tests/fixtures/eng.tsv");
 
@@ -420,6 +420,26 @@ fn counted_range_ends_are_no_years() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand two hundred to one thousand five hundred";
+    let said = |end: &str| format!("{counts} {end}");
+    let rows = [
+        ("1200-1500 million's end", said("million's end")),
+        ("1200-1500 million’s end", said("million's end")),
+        ("1200-1500 million'S end", said("million'S end")),
+        ("1200-1500 thousand's end", said("thousand's end")),
+        ("1200-1500 billion's end", said("billion's end")),
+        ("1200-1500 mil\u{ad}lion's end", said("million's end")),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (
@@ -522,6 +542,47 @@ fn a_month_with_a_possessive_s_is_no_part_of_a_date() -> Result<(), Box<dyn Erro
 }
 
 #[test]
+fn a_possessive_s_after_a_number_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 May 2026's vote", "May fifth twenty twenty six's vote"),
+        ("5/5/2026's vote", "May fifth twenty twenty six's vote"),
+        ("May 5's vote", "May fifth's vote"),
+        ("May 5’s vote", "May fifth's vote"),
+        ("May 5'S vote", "May fifth's vote"),
+        ("May 5th's vote", "May fifth's vote"),
+        ("1990's music", "nineteen ninety's music"),
+        ("-5's sign", "minus five's sign"),
+        ("5.5's end", "five point five's end"),
+        ("5-6's end", "five to six's end"),
+        ("3:30's train", "three thirty's train"),
+        ("3pm's train", "three p m's train"),
+        ("May 5's-eye", "May fifth's-eye"),
+        ("5's $6", "five's six dollars"),
+        ("5's $", "five's dollar"),
+        ("1/3's end", "one third's end"),
+        ("2/3's end", "two thirds end"),
+        ("3/4's end", "three quarters end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_s_that_does_not_end_a_number_stays_a_letter() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("May 5 's vote", "May fifth s vote"),
+        ("May 5''s vote", "May fifth s vote"),
+        ("$5 's vote", "five dollars s vote"),
+        ("5% 's vote", "five percent s vote"),
+        ("$5''s vote", "five dollars s vote"),
+        ("May 5'solo", "May fifth solo"),
+        ("1 km'solo", "one km'solo"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
     let texts = [
         "May 5-year plan",
@@ -538,5 +599,176 @@ fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Bo
     let pairs = written.iter().flatten();
     let pairs: Vec<_> = pairs.map(|(a, b)| (a.as_str(), *b)).collect();
     assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_joins_two_numbers_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
+    let texts = [
+        "5-6 May",
+        "May 5-6",
+        "5-10 km",
+        "$5-10",
+        "4-5pm",
+        "10,000-20,000",
+        "1990-95",
+        "1990-1980",
+        "555-1234",
+        "5-6-7 km",
+        "5th-6-7 km",
+        "2026-05-04",
+        "1-2026-05-04",
+        "2026-05-04-1",
+    ];
+    let written = texts.map(|text| {
+        let hyphens = ["\u{2010}", "\u{2011}", "\u{ad}\u{2011}\u{ad}"];
+        hyphens.map(|hyphen| (text.replace('-', hyphen), text))
+    });
+    let pairs = written.iter().flatten();
+    let pairs: Vec<_> = pairs.map(|(a, b)| (a.as_str(), *b)).collect();
+    assert_eq!(differences(&pairs)?, "");
+    let ranges = [
+        ("5\u{2011}6 May", "five to six May"),
+        ("5\u{2010}10 km", "five to ten kilometers"),
+    ];
+    assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_s_after_a_year_that_ends_in_0_is_a_decade() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 1990s end", "the nineteen nineties end"),
+        ("THE 1990S END", "THE nineteen nineties END"),
+        ("the 1920s", "the nineteen twenties"),
+        ("the 1930s", "the nineteen thirties"),
+        ("the 1940s", "the nineteen forties"),
+        ("the 1950s", "the nineteen fifties"),
+        ("the 1960s", "the nineteen sixties"),
+        ("the 1970s", "the nineteen seventies"),
+        ("the 1980s", "the nineteen eighties"),
+        ("the 1900s", "the nineteen hundreds"),
+        ("the 2000s", "the two thousands"),
+        ("the 2010s", "the twenty tens"),
+        ("the 1990\u{ad}s end", "the nineteen nineties end"),
+        ("the mid-1990s", "the mid nineteen nineties"),
+        ("1990s-style music", "nineteen nineties style music"),
+        ("the 1990s' end", "the nineteen nineties end"),
+        ("1980s/1990s", "nineteen eighties nineteen nineties"),
+        (
+            "the 1990-2000s end",
+            "the nineteen ninety to two thousands end",
+        ),
+        ("the 1980–90s end", "the nineteen eighty to nineties end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn an_s_that_makes_no_decade_stays_a_letter() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 1995s end", "the nineteen ninety five s end"),
+        ("the 1990 s end", "the nineteen ninety s end"),
+        ("5-10s", "five to ten s"),
+        ("1990-95s", "nineteen ninety to ninety five s"),
+        ("1990so", "nineteen ninety so"),
+        ("$1990s", "one thousand nine hundred ninety dollars s"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_note_replaces_a_decade_only_with_its_s() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let read = |end| {
+        let note = Note::Respell("sixties".to_owned());
+        let input = Input::text("the 1990s end").with_note(Span::new(4, end), note)?;
+        Ok::<_, Box<dyn Error>>(engine.phonemize(&input).sentences)
+    };
+    let (whole, part) = (read(9)?, read(8)?);
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let plain = |text: &str| texts(&engine.phonemize(&Input::text(text)).sentences);
+    assert_eq!(texts(&whole), plain("the sixties end"));
+    assert_eq!(texts(&part), plain("the 1990s end"));
+    let ignored: Vec<_> = part.iter().flat_map(|said| &said.ignored_notes).collect();
+    assert_eq!(ignored, [&Span::new(4, 8)]);
+    Ok(())
+}
+
+#[test]
+fn a_possessive_s_after_an_amount_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$5's vote", "five dollars vote"),
+        ("$1's vote", "one dollar's vote"),
+        ("$1’s vote", "one dollar's vote"),
+        ("$1\u{ad}'\u{ad}S vote", "one dollar's vote"),
+        ("1$'s vote", "one dollar's vote"),
+        ("-$1's vote", "minus one dollar's vote"),
+        ("$1.01's vote", "one dollar and one cent's vote"),
+        ("$5-10's vote", "five to ten dollars vote"),
+        ("$1 1/2's vote", "one and one half dollars vote"),
+        ("$1's $6", "one dollar's six dollars"),
+        ("5%'s vote", "five percent's vote"),
+        ("5-10%'s vote", "five to ten percent's vote"),
+        ("$5 million's end", "five million dollars end"),
+        ("$5 million’s end", "five million dollars end"),
+        ("$1 million's end", "one million dollars end"),
+        ("$1/2 million's end", "one half million dollars end"),
+        ("$5-10 million's end", "five to ten million dollars end"),
+        ("5 km's end", "five kilometers end"),
+        ("1 km's end", "one kilometer's end"),
+        ("1 km’s end", "one kilometer's end"),
+        ("1 km\u{ad}'\u{ad}s end", "one kilometer's end"),
+        ("1km's end", "one kilometer's end"),
+        ("5-10 km's end", "five to ten kilometers end"),
+        ("3/4 km's end", "three quarters kilometers end"),
+        ("the €'s fall", "the euro's fall"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_magnitude_without_a_currency_keeps_its_possessive_s() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 million's end", "five million's end"),
+        ("a million’s end", "a million's end"),
+        ("the km's end", "the kmz end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    let engine = edeng_eng::phonemizer()?;
+    let sentences = engine.phonemize(&Input::text("5 million's end")).sentences;
+    let clauses = sentences.iter().flat_map(|said| &said.clauses);
+    let spans: Vec<_> = clauses.flat_map(|c| &c.words).map(|w| w.span).collect();
+    assert_eq!(
+        spans,
+        [Span::new(0, 1), Span::new(2, 11), Span::new(12, 15)]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_note_on_an_amount_covers_the_possessive_s_that_touches_it() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let plain = |text: &str| texts(&engine.phonemize(&Input::text(text)).sentences);
+    let rows = [
+        ("$5's vote", (1, 4), "seven dollar vote", 0),
+        ("$5's vote", (0, 4), "seven vote", 0),
+        ("$5's vote", (1, 2), "$5's vote", 1),
+        ("5$'s vote", (0, 1), "seven dollar's vote", 0),
+        ("5 km's vote", (0, 1), "seven kilometer's vote", 0),
+        ("5 km's vote", (2, 4), "5 km's vote", 1),
+    ];
+    for (text, (start, end), spoken, ignored) in rows {
+        let note = Note::Respell("seven".to_owned());
+        let input = Input::text(text).with_note(Span::new(start, end), note)?;
+        let said = engine.phonemize(&input).sentences;
+        assert_eq!(texts(&said), plain(spoken), "{text} {start}..{end}");
+        let count: usize = said.iter().map(|said| said.ignored_notes.len()).sum();
+        assert_eq!(count, ignored, "{text} {start}..{end}");
+    }
     Ok(())
 }

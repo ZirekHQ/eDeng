@@ -4,7 +4,7 @@ use edeng_normalize::{
     speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
 };
 
-use crate::english::is_magnitude;
+use crate::english::{decade, names_magnitude, possessive};
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -60,8 +60,23 @@ fn reading(
     next: Option<&Token<'_>>,
     format: &TokenFormat,
 ) -> Vec<Piece> {
-    let data = &format.numbers;
     match &token.kind {
+        TokenKind::Possessive(number) => possessive(said(before, number, None, format)),
+        TokenKind::Decade(years) => decade(said(before, years, None, format), &format.numbers),
+        kind => said(before, kind, next, format),
+    }
+}
+
+/// What is said for a token of `kind`, without the ending of a possessive or a
+/// decade.
+fn said(
+    before: &[Token<'_>],
+    kind: &TokenKind<'_>,
+    next: Option<&Token<'_>>,
+    format: &TokenFormat,
+) -> Vec<Piece> {
+    let data = &format.numbers;
+    match kind {
         TokenKind::Value(value) => number(before, value, next, format),
         TokenKind::Ordinal { value, .. } => speak(value, data),
         TokenKind::Days { from, to } => days(before, *from, *to, format),
@@ -101,7 +116,7 @@ fn fixed(symbol: &str, format: &TokenFormat) -> Vec<Piece> {
 /// The words of a number. Before a unit or an English currency, only those said
 /// before its word.
 fn amount(value: &Value, next: Option<&Token<'_>>, data: &NumberData) -> Vec<Piece> {
-    let measured = next.and_then(|next| measure(value, &next.kind, data));
+    let measured = next.and_then(|next| measure(value, next.kind.owner(), data));
     let counted = measured.map(|(before, _)| before);
     let counted = counted.or_else(|| scaled(value, next?, data));
     counted.unwrap_or_else(|| speak(value, data))
@@ -110,7 +125,7 @@ fn amount(value: &Value, next: Option<&Token<'_>>, data: &NumberData) -> Vec<Pie
 /// The ends of a range before a magnitude, as in `1200-1500 million`.
 fn scaled(value: &Value, next: &Token<'_>, data: &NumberData) -> Option<Vec<Piece>> {
     let english = data.english.as_ref()?;
-    is_magnitude(next, english).then(|| ends(value, english, data))?
+    names_magnitude(next, english).then(|| ends(value, english, data))?
 }
 
 /// The two ends of a range as counts, which are never read as years, or none

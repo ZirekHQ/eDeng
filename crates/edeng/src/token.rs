@@ -8,7 +8,7 @@ use crate::forms;
 use crate::load::format::Numbers;
 use crate::load::{Fold, Tokens};
 use crate::normalize::{self, Reader};
-use crate::visible::{is_invisible, Visible};
+use crate::visible::{is_invisible, visible_chars, Visible};
 use crate::{Break, Span};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +35,11 @@ pub(crate) enum TokenKind<'a> {
         from: u8,
         to: Option<u8>,
     },
+    /// A number, a unit, a currency or `%`, and the `'s` that ends its last word.
+    Possessive(Box<TokenKind<'a>>),
+    /// A year that ends in 0, or a range from a year to a whole number that ends
+    /// in 0, and the `s` that touches it.
+    Decade(Box<TokenKind<'a>>),
     /// A currency sign, as the word of its currency, its code and the word for
     /// one hundredth of it. The word for one hundredth has no code of its own.
     Currency {
@@ -56,6 +61,16 @@ pub(crate) enum TokenKind<'a> {
         stop: Option<Span>,
     },
     Unread,
+}
+
+impl TokenKind<'_> {
+    /// The kind that a possessive ending is on, or the kind itself.
+    pub(crate) fn owner(&self) -> &Self {
+        match self {
+            Self::Possessive(owner) => owner,
+            kind => kind,
+        }
+    }
 }
 
 impl<'a> Token<'a> {
@@ -261,18 +276,35 @@ fn word_len(text: &str, marks: &Marks) -> usize {
 
 /// Spans of characters that are neither letters, spaces nor marks of the
 /// pack. Neighbors share one span. A combining mark is part of a word only when
-/// a letter precedes it.
+/// a letter precedes it. A hyphen that joins a number is no stray in a pack where
+/// `-` is a mark.
 pub(crate) fn strays(line: &str, format: &TokenFormat) -> Vec<Span> {
     let mut spans: Vec<Span> = Vec::new();
     let mut attached = false;
     for (start, c) in line.char_indices() {
         attached = is_letter(c) || (attached && (is_combining_mark(c) || is_invisible(c)));
-        if attached || !format.is_stray(c) {
+        let end = start + c.len_utf8();
+        let joins =
+            || format.marks.has('-') && forms::is_hyphen(c) && joins_number(line, start, end);
+        if attached || !format.is_stray(c) || joins() {
             continue;
         }
-        add(&mut spans, Span::new(start, start + c.len_utf8()));
+        add(&mut spans, Span::new(start, end));
     }
     spans
+}
+
+/// Whether the bytes from `start` to `end` stand between a digit and another digit
+/// or a letter. Invisible characters and the combining marks before `start` do not
+/// count.
+fn joins_number(line: &str, start: usize, end: usize) -> bool {
+    let before = line
+        .get(..start)
+        .and_then(|text| visible_chars(text).rfind(|c| !is_combining_mark(*c)));
+    let after = line.get(end..).and_then(|text| visible_chars(text).next());
+    let sides = [before, after].map(Option::unwrap_or_default);
+    let joined = sides.iter().all(|c| c.is_ascii_digit() || is_letter(*c));
+    joined && sides.iter().any(char::is_ascii_digit)
 }
 
 fn add(spans: &mut Vec<Span>, next: Span) {

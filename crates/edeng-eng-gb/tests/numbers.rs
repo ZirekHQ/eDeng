@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use edeng::{Input, Phonemizer, Sentence};
+use edeng::{Input, Note, Phonemizer, Sentence, Span};
 
 /// The sounds of each word, without the punctuation between them.
 fn say(engine: &Phonemizer, text: &str) -> Vec<String> {
@@ -471,7 +471,7 @@ fn a_unicode_hyphen_after_a_day_without_a_suffix_leaves_no_range() -> Result<(),
             "5\u{ad}\u{2010}\u{ad}6-7 May",
             "five six the seventh of May",
         ),
-        ("May 5\u{2011}6-7", "May the fifth six seven"),
+        ("May 5\u{2011}6-7", "May five six seven"),
     ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
@@ -770,6 +770,56 @@ fn a_month_with_a_possessive_s_is_no_part_of_a_date() -> Result<(), Box<dyn Erro
 }
 
 #[test]
+fn a_possessive_s_after_a_date_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "5 May 2026's vote",
+            "the fifth of May twenty twenty six's vote",
+        ),
+        (
+            "the 5 May 2026's vote",
+            "the fifth of May twenty twenty six's vote",
+        ),
+        (
+            "5/5/2026's vote",
+            "the fifth of May twenty twenty six's vote",
+        ),
+        ("May 5's vote", "May the fifth's vote"),
+        ("the May 5's vote", "the May fifth's vote"),
+        ("May 5\u{ad}’\u{ad}s vote", "May the fifth's vote"),
+        ("May 5th's vote", "May the fifth's vote"),
+        ("May 5-6's vote", "May the fifth to the sixth's vote"),
+        ("May 5th-6th's vote", "May the fifth to the sixth's vote"),
+        (
+            "5th-6th May 2026's vote",
+            "the fifth to the sixth of May twenty twenty six's vote",
+        ),
+        ("2026's vote", "twenty twenty six's vote"),
+        ("the 5th's vote", "the fifth's vote"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_note_replaces_a_number_only_with_its_possessive_s() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let read = |end| {
+        let note = Note::Respell("sixth".to_owned());
+        let input = Input::text("May 5's vote").with_note(Span::new(4, end), note)?;
+        Ok::<_, Box<dyn Error>>(engine.phonemize(&input).sentences)
+    };
+    let (whole, part) = (read(7)?, read(5)?);
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let plain = |text: &str| texts(&engine.phonemize(&Input::text(text)).sentences);
+    assert_eq!(texts(&whole), plain("May sixth vote"));
+    assert_eq!(texts(&part), plain("May 5's vote"));
+    let ignored: Vec<_> = part.iter().flat_map(|said| &said.ignored_notes).collect();
+    assert_eq!(ignored, [&Span::new(4, 5)]);
+    Ok(())
+}
+
+#[test]
 fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
     let texts = [
         "May 5-year plan",
@@ -793,6 +843,64 @@ fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Bo
     Ok(())
 }
 
+#[test]
+fn a_unicode_hyphen_joins_two_numbers_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
+    let texts = [
+        "May 5-6",
+        "5-6 May",
+        "5th-6th May",
+        "the 5th-6th of May",
+        "May 5th-6th",
+        "May 5th-6 km",
+        "May 5-6-7",
+        "May 5-4",
+        "5-6-7 May",
+        "5-06-07 km",
+        "5-10 km",
+        "2024-25",
+        "2026-05-04",
+    ];
+    assert_eq!(hyphen_differences(&texts)?, "");
+    let ranges = [
+        ("May 5\u{2011}6", "May the fifth to the sixth"),
+        ("5\u{2011}6 May", "the fifth to the sixth of May"),
+        ("5\u{2010}10 km", "five to ten kilometres"),
+    ];
+    assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_beside_a_number_links_and_is_not_skipped() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng_gb::phonemizer()?;
+    let said = |text: &str| {
+        let sentences = engine.phonemize(&Input::text(text)).sentences;
+        let skipped = sentences
+            .iter()
+            .map(|said| said.skipped.len())
+            .sum::<usize>();
+        let texts: Vec<_> = sentences.iter().map(Sentence::text).collect();
+        (texts, skipped)
+    };
+    for text in [
+        "4-1/2 km",
+        "5-6 May",
+        "5th-6th May",
+        "May 5-6-7",
+        "10-5",
+        "555-1234",
+        "a 4-ounce cup",
+        "far\u{301}-8",
+    ] {
+        for hyphen in ["\u{2010}", "\u{2011}", "\u{ad}\u{2011}\u{ad}"] {
+            assert_eq!(said(&text.replace('-', hyphen)), said(text), "{text}");
+        }
+        assert_eq!(said(text).1, 0, "{text}");
+    }
+    assert_eq!(said("5 \u{2011} 6").1, 1);
+    Ok(())
+}
+
 /// The differences between each text and the same text with its hyphens written
 /// as U+2010, as U+2011 or as U+2011 between soft hyphens.
 fn hyphen_differences(texts: &[&str]) -> Result<String, Box<dyn Error>> {
@@ -804,4 +912,50 @@ fn hyphen_differences(texts: &[&str]) -> Result<String, Box<dyn Error>> {
     let pairs: Vec<_> = pairs.collect();
     let pairs: Vec<_> = pairs.iter().map(|(a, b)| (a.as_str(), *b)).collect();
     differences(&pairs)
+}
+
+#[test]
+fn an_s_after_a_year_that_ends_in_0_is_a_decade() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 1920s end", "the nineteen twenties end"),
+        ("the 1930s end", "the nineteen thirties end"),
+        ("the 1940s end", "the nineteen forties end"),
+        ("the 1950s end", "the nineteen fifties end"),
+        ("the 1960s end", "the nineteen sixties end"),
+        ("the 1970s end", "the nineteen seventies end"),
+        ("the 1980s end", "the nineteen eighties end"),
+        ("the 1990s end", "the nineteen nineties end"),
+        ("the 2000s end", "the two thousands end"),
+        (
+            "the 1990–2000s end",
+            "the nineteen ninety to two thousands end",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_possessive_s_after_an_amount_ends_its_last_word() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("£5's vote", "five pounds vote"),
+        ("£1's vote", "one pound's vote"),
+        ("£3.50's vote", "three pounds fifty's vote"),
+        ("£3.05's vote", "three pounds and five pence's vote"),
+        ("£5 million's end", "five million pounds end"),
+        ("5%'s vote", "five percent's vote"),
+        ("1 km's end", "one kilometre's end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Error>> {
+    let pairs = [(
+        "1200-1500 million's end",
+        "one thousand two hundred to one thousand five hundred million's end",
+    )];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
 }

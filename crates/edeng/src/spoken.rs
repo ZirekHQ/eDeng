@@ -4,7 +4,7 @@ use edeng_normalize::{
     speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
 };
 
-use crate::english::{decade, is_magnitude, possessive};
+use crate::english::{decade, names_magnitude, possessive};
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -125,7 +125,7 @@ fn amount(value: &Value, next: Option<&Token<'_>>, data: &NumberData) -> Vec<Pie
 /// The ends of a range before a magnitude, as in `1200-1500 million`.
 fn scaled(value: &Value, next: &Token<'_>, data: &NumberData) -> Option<Vec<Piece>> {
     let english = data.english.as_ref()?;
-    is_magnitude(next, english).then(|| ends(value, english, data))?
+    names_magnitude(next, english).then(|| ends(value, english, data))?
 }
 
 /// The two ends of a range as counts, which are never read as years, or none

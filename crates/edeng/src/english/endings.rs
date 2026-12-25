@@ -33,6 +33,13 @@ fn is_unit(token: &Token<'_>, data: &NumberData) -> bool {
     matches!(token.kind, TokenKind::Word(word) if data.units.contains_key(&key(word)))
 }
 
+/// Whether the token is the word for a magnitude, with or without the `'s` that
+/// [`endings`] leaves on it.
+pub(crate) fn names_magnitude(token: &Token<'_>, english: &English) -> bool {
+    let stem = parts(token).map(|[stem, _]| stem);
+    is_magnitude(stem.as_ref().unwrap_or(token), english)
+}
+
 /// A word that ends in `'s`, as the word before the apostrophe and the `s`.
 fn parts<'a>(token: &Token<'a>) -> Option<[Token<'a>; 2]> {
     let TokenKind::Word(written) = token.kind else {

@@ -60,6 +60,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `edeng-eng` and `edeng-eng-gb` read the ends of a range before a magnitude with `'s` as counts, as before the magnitude alone: `1200-1500 million's end` is "one thousand two hundred to one thousand five hundred million's end". Before, the ends read as years (#207).
 - `edeng-eng-gb` says a word with `'s` that has no row of its own as the word and the ending: `percent's` is `pəsˈɛnts` and `kilometre's` is `kəlˈɒmətəz`. Before, the letter rules read the whole of it (#206).
 - `edeng-eng` and `edeng-eng-gb` read an `'s` after an amount with a currency sign, a percent sign or a unit as the ending of the last word said: `5%'s vote` is "five percent's vote", `$5 million's end` is "five million dollars' end" and `5 km's end` is "five kilometers' end". Before, the `s` was a letter of its own, the word "dollars" came before "million's", and `km's` was read as written. A `Phonemes` or `Respell` note on the `5` of `$5's` or the `%` of `5%'s` without the `'s` is now listed in `ignored_notes` (#205).
 - `edeng-eng` and `edeng-eng-gb` read an `s` directly after a year that ends in 0 as a decade: `the 1990s` is "the nineteen nineties", and `1980-90s` is "nineteen eighty to nineties". Before, the `s` was a letter of its own. A `Phonemes` or `Respell` note on the year without its `s` is now listed in `ignored_notes` (#204).

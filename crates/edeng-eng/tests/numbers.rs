@@ -420,6 +420,26 @@ fn counted_range_ends_are_no_years() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand two hundred to one thousand five hundred";
+    let said = |end: &str| format!("{counts} {end}");
+    let rows = [
+        ("1200-1500 million's end", said("million's end")),
+        ("1200-1500 million’s end", said("million's end")),
+        ("1200-1500 million'S end", said("million'S end")),
+        ("1200-1500 thousand's end", said("thousand's end")),
+        ("1200-1500 billion's end", said("billion's end")),
+        ("1200-1500 mil\u{ad}lion's end", said("million's end")),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (

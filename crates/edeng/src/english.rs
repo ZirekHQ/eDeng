@@ -18,8 +18,8 @@ mod endings;
 mod revise;
 
 pub(crate) use days::days;
-pub(crate) use endings::{decade, endings, possessive, split_endings};
-pub(crate) use revise::{is_magnitude, revise};
+pub(crate) use endings::{decade, endings, names_magnitude, possessive, split_endings};
+pub(crate) use revise::revise;
 
 /// The halves of the day, as written.
 const PERIODS: [(&str, Meridiem); 8] = [

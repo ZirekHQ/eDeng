@@ -367,6 +367,54 @@ fn a_range_of_days_after_the_adds_no_second_the() -> Result<(), Box<dyn Error>> 
 }
 
 #[test]
+fn two_joined_days_before_of_and_a_month_are_a_range_of_days() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("the 5th-6th of May", "the fifth to the sixth of May"),
+        ("The 5th–6th of May", "The fifth to the sixth of May"),
+        ("5th-6th of May", "the fifth to the sixth of May"),
+        (
+            "the 5th-6th of May 2026",
+            "the fifth to the sixth of May twenty twenty six",
+        ),
+        ("the 5-6th of May", "the fifth to the sixth of May"),
+        ("the 5th-6 of May", "the fifth to the sixth of May"),
+        ("on 5th-6th of May", "on the fifth to the sixth of May"),
+        ("the, 5th-6th of May", "the, the fifth to the sixth of May"),
+        (
+            "the 5\u{ad}th\u{ad}-6th\u{ad} o\u{ad}f M\u{ad}ay",
+            "the fifth to the sixth of May",
+        ),
+        (
+            "the 5th-6th of May's events",
+            "the fifth to the sixth of May's events",
+        ),
+        (
+            "the meeting 5th-6th of May",
+            "the meeting the fifth to the sixth of May",
+        ),
+        ("a 5th-6th of May event", "a fifth to sixth of May event"),
+        ("every 5th-6th of May", "every fifth to sixth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn two_joined_numbers_before_of_that_are_no_days_stay_as_they_are() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5-6 of May", "five to six of May"),
+        ("the 5th-6th of men", "the fifth sixth of men"),
+        ("the 5th-6th of Mayor", "the fifth sixth of Mayor"),
+        ("the 5th-6th off May", "the fifth sixth off May"),
+        ("the 6th-5th of May", "the sixth fifth of May"),
+        ("the 5th-5th of May", "the fifth fifth of May"),
+        ("the 5th-32nd of May", "the fifth thirty second of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_of_days_after_a_month_has_the_before_each_day() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("May 5-6", "May the fifth to the sixth"),

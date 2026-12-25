@@ -139,6 +139,10 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 |"five to six May"
 |"the fifth to the sixth of May", also for `5th-6th May` and with an en dash. The second day must be later than the first. After a word of `determiners`, no day has "the": `a 5-6 May event` is "a fifth to sixth of May event".
 
+|`5th-6th of May`
+|"fifth sixth of May"
+|"the fifth to the sixth of May". At least one day needs an ordinal suffix: `5-6 of May` is "five to six of May". A `the` or a word of `determiners` before the range works as for `5-6 May`.
+
 |`May 5-6`
 |"May five to six"
 |"May the fifth to the sixth", also for `May 5th-6th`. The second day must be later than the first. After a `the` directly before the month, no day has "the": `the May 5-6 election` is "the May fifth to sixth election". A range that counts something is no range of days: `May 5-6 km` is "May five to six kilometres".

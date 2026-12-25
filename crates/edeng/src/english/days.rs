@@ -3,15 +3,16 @@
 use edeng_normalize::{Amount, Digits, English, NumberData, Value};
 
 use super::revise::{follows_month, joins, starts_compound};
-use super::{after_suffix, named_date, next_group, priced};
+use super::{after_suffix, named_date, next_group, priced, word};
 use crate::forms::{field, is_hyphen};
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::visible_chars;
 
 /// The range of days at `at` and its bytes. Before a month, as in
-/// `5th-6th May`, it is only the first day. After a month, as in
-/// `May 5th-6th`, it is the same range of numbers as `5-6`, and at least one
-/// day has an ordinal suffix. `last` is the token before `at`.
+/// `5th-6th May`, it is only the first day. Before "of" and a month, as in
+/// `5th-6th of May`, it is both days. After a month, as in `May 5th-6th`, it is
+/// the same range of numbers as `5-6`. In the last two, at least one day has an
+/// ordinal suffix. `last` is the token before `at`.
 pub(crate) fn days<'a>(
     data: &NumberData,
     last: Option<&Token<'_>>,
@@ -25,16 +26,37 @@ pub(crate) fn days<'a>(
     if joins(visible_chars(before).rev()) || priced(data, before) {
         return None;
     }
+    before_month(data, english, &pair).or_else(|| {
+        let dated = pair.suffixed && follows_month(last, line, at, english);
+        let range = Value::range(whole(pair.from)?, whole(pair.to)?);
+        let alone = dated && ends(data, pair.end);
+        alone.then_some((TokenKind::Value(range), pair.len))
+    })
+}
+
+/// The days before a month and their bytes: the first day when the month is next
+/// to the range, or both days when "of" stands between them.
+fn before_month<'a>(
+    data: &NumberData,
+    english: &English,
+    pair: &Pair<'_>,
+) -> Option<(TokenKind<'a>, usize)> {
+    let from = pair.from;
     if named_date(data, english, pair.second).is_some() {
-        let first = TokenKind::Days {
-            from: pair.from,
-            to: None,
-        };
-        return Some((first, pair.first_len));
+        return Some((TokenKind::Days { from, to: None }, pair.first_len));
     }
-    let both = pair.suffixed && ends(data, pair.end) && follows_month(last, line, at, english);
-    let range = Value::range(whole(pair.from)?, whole(pair.to)?);
-    both.then(|| (TokenKind::Value(range), text.len() - pair.end.len()))
+    let of = &english.british.as_ref()?.of;
+    let rest = spaced(pair.end, of).filter(|_| pair.suffixed)?;
+    let mut months = english.months.iter();
+    let dated = months.any(|month| spaced(rest, month).is_some());
+    let to = Some(pair.to);
+    dated.then_some((TokenKind::Days { from, to }, pair.len))
+}
+
+/// The text after a space and `name`, if `text` starts with them and no letter
+/// follows.
+fn spaced<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    word(text.strip_prefix(' ')?, name)
 }
 
 /// Two joined days, the second the later.
@@ -45,6 +67,8 @@ struct Pair<'a> {
     suffixed: bool,
     /// The bytes of the first day.
     first_len: usize,
+    /// The bytes of both days.
+    len: usize,
     /// The text from the second day on.
     second: &'a str,
     /// The text after the second day.
@@ -60,6 +84,7 @@ fn pair<'a>(data: &NumberData, text: &'a str) -> Option<Pair<'a>> {
         to,
         suffixed: first_suffixed || second_suffixed,
         first_len: text.len() - rest.len(),
+        len: text.len() - end.len(),
         second,
         end,
     };

@@ -460,6 +460,7 @@ fn a_unit_after_a_fraction_above_one_is_plural() -> Result<(), Box<dyn Error>> {
 fn a_range_of_days_stays_as_written() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("the 5th-6th May", "the fifth sixth May"),
+        ("the 5th-6th of May", "the fifth sixth of May"),
         ("5-6 May", "five to six May"),
         ("May 5-6", "May five to six"),
         ("May 5th-6th", "May fifth sixth"),

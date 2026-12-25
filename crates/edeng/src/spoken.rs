@@ -154,9 +154,7 @@ fn month_the(before: &[Token<'_>], value: &Value, format: &TokenFormat) -> Optio
 }
 
 /// The words of a range of British days: "the fifth to" before the date that has
-/// the last day, or "the fifth to the sixth" after a month. A "the" directly
-/// before the range, or before its month, is not said again. Another determiner
-/// replaces it only before the range.
+/// the last day, or "the fifth to the sixth" after a month or before "of".
 fn days(before: &[Token<'_>], from: u8, to: Option<u8>, format: &TokenFormat) -> Vec<Piece> {
     let data = &format.numbers;
     let Some(english) = &data.english else {
@@ -165,16 +163,35 @@ fn days(before: &[Token<'_>], from: u8, to: Option<u8>, format: &TokenFormat) ->
     let Some(british) = &english.british else {
         return Vec::new();
     };
-    let written = match to {
-        Some(_) => is_the(before.iter().nth_back(1), british, format),
-        None => determines(before.last(), british, format),
+    let (first, last) = days_the(before, to, english, british, format);
+    let said = |the: bool, day: u8| {
+        let the = the.then(|| Piece::Word(british.the.clone()));
+        the.into_iter().chain(ordinal(day, data))
     };
-    let the = (!written).then(|| Piece::Word(british.the.clone()));
-    let said = |day: u8| the.clone().into_iter().chain(ordinal(day, data));
-    let mut out: Vec<Piece> = said(from).collect();
+    let mut out: Vec<Piece> = said(first, from).collect();
     out.push(Piece::Word(english.to.clone()));
-    out.extend(to.into_iter().flat_map(said));
+    out.extend(to.into_iter().flat_map(|day| said(last, day)));
     out
+}
+
+/// Whether "the" is said before the first and before the last day of a range.
+/// After a month, a "the" directly before the month replaces both. Otherwise, a
+/// "the" directly before the range replaces the first, and another determiner
+/// replaces both.
+fn days_the(
+    before: &[Token<'_>],
+    to: Option<u8>,
+    english: &English,
+    british: &British,
+    format: &TokenFormat,
+) -> (bool, bool) {
+    let last = before.last();
+    if to.is_some() && is_one_of(last, &english.months, format) {
+        let the = !is_the(before.iter().nth_back(1), british, format);
+        return (the, the);
+    }
+    let other = is_other_determiner(last, british, format);
+    (!other && !is_the(last, british, format), !other)
 }
 
 fn ordinal(day: u8, data: &NumberData) -> Vec<Piece> {

@@ -60,6 +60,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- With British numbers, a range of days before `of` and a month reads as days: `the 5th-6th of May` is "the fifth to the sixth of May". Before, it read as "the fifth sixth of May" (#199).
 - `5 May's` keeps its `'s` on `May` in `edeng-eng` and `edeng-eng-gb`: it is "five May's". Before, the packs read "May fifth s" and "the fifth of May S" (#198).
 - U+2010 and U+2011 join a number to a word as `-` does, so `May 5‑year plan` with U+2011 is "May five year plan" in `edeng-eng-gb`, and `5‑th` is "fifth". The ordinals of every pack take these hyphens (#198).
 - `edeng-eng-gb` adds no "the" to a date after another determiner: `a 5th May celebration` is "a fifth of May celebration", and `every 1st May` is "every first of May". Before, they read as "a the fifth of May celebration" and "every the first of May". A pack lists these words in the new optional key `determiners` of `british` in `[numbers.english]`, and `edeng-normalize` adds `British::determiners` (#197).

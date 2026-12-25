@@ -13,6 +13,12 @@ const ORDINAL_DIGITS: usize = 9;
 /// Most digits of an ordinal that the English reading says in words.
 const ENGLISH_ORDINAL_DIGITS: usize = 12;
 
+/// Whether `c` is a hyphen that may join a number to a word: U+002D, U+2010 or
+/// U+2011.
+pub(crate) fn is_hyphen(c: char) -> bool {
+    matches!(c, '-' | '\u{2010}' | '\u{2011}')
+}
+
 /// The time or date at `at`, and its bytes.
 pub(crate) fn moment(data: &NumberData, line: &str, at: usize) -> Option<(Value, usize)> {
     if data.decimal.is_empty() {
@@ -34,7 +40,7 @@ pub(crate) fn ordinal<'a>(
     word: impl Fn(&str) -> usize,
 ) -> Option<(Value, &'a str, usize)> {
     let (digits, rest) = text.split_at_checked(digits_len(text))?;
-    let rest = rest.strip_prefix('-').unwrap_or(rest);
+    let rest = rest.strip_prefix(is_hyphen).unwrap_or(rest);
     let written = rest.get(..word(rest))?;
     let mut suffixes = data.ordinals.iter();
     let suffix = suffixes.find(|suffix| suffix.nfc().eq(written.nfc()))?;

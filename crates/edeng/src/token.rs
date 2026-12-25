@@ -354,7 +354,7 @@ fn rewritten_listed<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> 
 
 /// A written ordinal without its digits and hyphen.
 fn suffix_of(ordinal: &str) -> &str {
-    let lead = |c: char| c.is_ascii_digit() || c == '-' || is_invisible(c);
+    let lead = |c: char| c.is_ascii_digit() || forms::is_hyphen(c) || is_invisible(c);
     ordinal.trim_start_matches(lead)
 }
 

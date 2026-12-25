@@ -478,3 +478,34 @@ fn a_date_after_a_determiner_stays_as_written() -> Result<(), Box<dyn Error>> {
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_month_with_a_possessive_s_is_no_part_of_a_date() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 May's vote", "five May's vote"),
+        ("5 May’s vote", "five May’s vote"),
+        ("'5 May' vote", "May fifth vote"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
+    let texts = [
+        "May 5-year plan",
+        "the 5-th man",
+        "a 1st-class seat",
+        "a 5-km run",
+        "$1/2-million",
+        "$5-million",
+    ];
+    let written = texts.map(|text| {
+        let hyphens = ["\u{2010}", "\u{2011}"];
+        hyphens.map(|hyphen| (text.replace('-', hyphen), text))
+    });
+    let pairs = written.iter().flatten();
+    let pairs: Vec<_> = pairs.map(|(a, b)| (a.as_str(), *b)).collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

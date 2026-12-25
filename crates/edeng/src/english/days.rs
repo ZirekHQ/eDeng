@@ -4,7 +4,7 @@ use edeng_normalize::{Amount, Digits, English, NumberData, Value};
 
 use super::revise::{follows_month, joins, starts_compound};
 use super::{after_suffix, named_date, next_group, priced};
-use crate::forms::field;
+use crate::forms::{field, is_hyphen};
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::visible_chars;
 
@@ -89,7 +89,7 @@ fn whole_day(amount: &Amount) -> Option<u8> {
 /// A day of 1 to 31, whether it has an ordinal suffix, and the text after it.
 fn day<'a>(data: &NumberData, text: &'a str) -> Option<(u8, bool, &'a str)> {
     let (day, rest) = field(text, 1..=2, 1..=31)?;
-    let suffix = rest.strip_prefix('-').unwrap_or(rest);
+    let suffix = rest.strip_prefix(is_hyphen).unwrap_or(rest);
     let unsuffixed = after_suffix(data, suffix);
     Some((day, unsuffixed.is_some(), unsuffixed.unwrap_or(rest)))
 }

@@ -505,3 +505,53 @@ fn a_pack_without_determiners_leaves_out_the_only_after_the() -> Result<(), Box<
     );
     Ok(())
 }
+
+#[test]
+fn a_month_with_a_possessive_s_is_no_part_of_a_date() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 May's vote", "five May's vote"),
+        ("5 May’s vote", "five May’s vote"),
+        ("5 May\u{ad}'\u{ad}s vote", "five May's vote"),
+        ("5-6 May's vote", "five to six May's vote"),
+        ("'5 May' vote", "the fifth of May vote"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_unicode_hyphen_joins_a_number_to_a_word_as_a_hyphen_does() -> Result<(), Box<dyn Error>> {
+    let texts = [
+        "May 5-year plan",
+        "the May 5-year plan",
+        "May 1st-class",
+        "a 5-year plan",
+        "5-th May",
+        "the 5-th man",
+        "5-th to 6-th May",
+        "a 5-km run",
+        "$1/2-million",
+        "$5-million",
+    ];
+    assert_eq!(hyphen_differences(&texts)?, "");
+    let ranges = [
+        ("5\u{2011}th-6\u{2011}th May", "5-th-6-th May"),
+        ("May 5-6\u{2011}year plan", "May five to six year plan"),
+        ("May 5th-6th\u{2011}class", "May the fifth sixth class"),
+    ];
+    assert_eq!(differences(&ranges)?, "");
+    Ok(())
+}
+
+/// The differences between each text and the same text with its hyphens written
+/// as U+2010, as U+2011 or as U+2011 between soft hyphens.
+fn hyphen_differences(texts: &[&str]) -> Result<String, Box<dyn Error>> {
+    let hyphens = ["\u{2010}", "\u{2011}", "\u{ad}\u{2011}\u{ad}"];
+    let pairs = texts.iter().flat_map(|text| {
+        let written = hyphens.map(|hyphen| text.replace('-', hyphen));
+        written.map(|written| (written, *text))
+    });
+    let pairs: Vec<_> = pairs.collect();
+    let pairs: Vec<_> = pairs.iter().map(|(a, b)| (a.as_str(), *b)).collect();
+    differences(&pairs)
+}

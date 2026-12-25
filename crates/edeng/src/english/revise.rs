@@ -6,6 +6,7 @@ use edeng_normalize::{is_year, Agreement, Digits, English, Meridiem, NumberData,
 
 use super::days::range_days;
 use super::PERIODS;
+use crate::forms::is_hyphen;
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::{shows, visible_chars};
 
@@ -151,7 +152,7 @@ fn ordinal<'t>(token: &'t Token<'_>) -> Option<&'t Digits> {
 /// `1st-class` and `5-year`.
 pub(super) fn starts_compound(after: &str) -> bool {
     let mut seen = visible_chars(after);
-    seen.next() == Some('-') && seen.next().is_some_and(is_letter)
+    seen.next().is_some_and(is_hyphen) && seen.next().is_some_and(is_letter)
 }
 
 /// Whether the token names what the number before it counts.

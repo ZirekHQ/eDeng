@@ -876,7 +876,6 @@ word = "about"
 out = "əbˈaʊt"
 rule = "default"
 
-# A word with no row of its own says its stem and this ending.
 [[suffix]]
 spelling = "'s"
 min_stem = 1

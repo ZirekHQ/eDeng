@@ -276,7 +276,7 @@ fn end<'a>(data: &NumberData, text: &'a str) -> Option<(f64, Amount, &'a str)> {
 }
 
 /// The digits of a whole number without its group marks, and the text after
-/// them. Groups are read only after one to three digits, and at most four, so a
+/// them. Groups are read only after at most three digits, and at most four, so a
 /// long run is not scanned again from each of its groups.
 fn whole<'a>(data: &NumberData, text: &'a str) -> Option<(String, &'a str)> {
     let (head, mut rest) = text.split_at_checked(digits_len(text))?;

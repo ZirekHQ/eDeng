@@ -403,6 +403,7 @@ fn assert_both(cases: &[(Value, &str, &str)]) {
     let the_of = British {
         the: "the".into(),
         of: "of".into(),
+        ..British::default()
     };
     let (american, british) = (with_british(None), with_british(Some(the_of)));
     let say = |value: &Value, data: &NumberData| {

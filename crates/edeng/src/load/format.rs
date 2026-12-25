@@ -638,6 +638,10 @@ pub(crate) struct British {
     /// The word between the day and the month of a date.
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub of: Spanned<String>,
+    /// The other words that take the place of `the` before the day of a date,
+    /// as in "every first of May". Each entry is one word.
+    #[cfg_attr(feature = "schema", schemars(with = "Option<Vec<String>>"))]
+    pub determiners: Option<List>,
 }
 
 #[derive(Deserialize)]

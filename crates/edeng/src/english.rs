@@ -56,6 +56,7 @@ fn british(pack: &format::British) -> British {
     let mut out = British::default();
     out.the.clone_from(pack.the.get_ref());
     out.of.clone_from(pack.of.get_ref());
+    out.determiners = pack.determiners.as_ref().map(texts).unwrap_or_default();
     out
 }
 

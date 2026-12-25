@@ -138,7 +138,7 @@ fn number(
     let last = before.last();
     let joint = mixed_and(last, value, data).or_else(|| month_the(before, value, format));
     let said = amount(value, next, data).into_iter();
-    let written = usize::from(the_is_written(last, value, format));
+    let written = usize::from(the_is_replaced(before, value, format));
     joint.into_iter().chain(said.skip(written)).collect()
 }
 
@@ -155,7 +155,8 @@ fn month_the(before: &[Token<'_>], value: &Value, format: &TokenFormat) -> Optio
 
 /// The words of a range of British days: "the fifth to" before the date that has
 /// the last day, or "the fifth to the sixth" after a month. A "the" directly
-/// before the range, or before its month, is not said again.
+/// before the range, or before its month, is not said again. Another determiner
+/// replaces it only before the range.
 fn days(before: &[Token<'_>], from: u8, to: Option<u8>, format: &TokenFormat) -> Vec<Piece> {
     let data = &format.numbers;
     let Some(english) = &data.english else {
@@ -164,8 +165,10 @@ fn days(before: &[Token<'_>], from: u8, to: Option<u8>, format: &TokenFormat) ->
     let Some(british) = &english.british else {
         return Vec::new();
     };
-    let back = usize::from(to.is_some());
-    let written = is_the(before.iter().nth_back(back), british, format);
+    let written = match to {
+        Some(_) => is_the(before.iter().nth_back(1), british, format),
+        None => determines(before.last(), british, format),
+    };
     let the = (!written).then(|| Piece::Word(british.the.clone()));
     let said = |day: u8| the.clone().into_iter().chain(ordinal(day, data));
     let mut out: Vec<Piece> = said(from).collect();
@@ -180,19 +183,44 @@ fn ordinal(day: u8, data: &NumberData) -> Vec<Piece> {
     value.map_or_else(Vec::new, |value| speak(&value, data))
 }
 
-/// Whether the text already has the "the" that a British date starts with, as
-/// in `the 5 May`.
-fn the_is_written(last: Option<&Token<'_>>, value: &Value, format: &TokenFormat) -> bool {
+/// Whether the text already has a determiner in the place of the "the" that a
+/// British date starts with, as in `the 5 May` and `every 5 May`. In a range,
+/// `a 5-6 May` replaces it for the last day too, but `the 5-6 May` does not.
+fn the_is_replaced(before: &[Token<'_>], value: &Value, format: &TokenFormat) -> bool {
     let english = format.numbers.english.as_ref();
-    let british = english.and_then(|english| english.british.as_ref());
-    let date = matches!(value, Value::Date { .. });
-    date && british.is_some_and(|british| is_the(last, british, format))
+    let Some(british) = english.and_then(|english| english.british.as_ref()) else {
+        return false;
+    };
+    let replaced = match before {
+        [.., first, last] if matches!(last.kind, TokenKind::Days { .. }) => {
+            is_other_determiner(Some(first), british, format)
+        }
+        _ => determines(before.last(), british, format),
+    };
+    matches!(value, Value::Date { .. }) && replaced
+}
+
+/// Whether the token is "the" or another determiner of the pack.
+fn determines(token: Option<&Token<'_>>, british: &British, format: &TokenFormat) -> bool {
+    is_the(token, british, format) || is_other_determiner(token, british, format)
 }
 
 /// Whether the token is the word "the" of the pack, in any case.
 fn is_the(token: Option<&Token<'_>>, british: &British, format: &TokenFormat) -> bool {
-    let the = |word: &str| format.spoken(word).to_lowercase() == british.the.to_lowercase();
-    token.is_some_and(|token| matches!(token.kind, TokenKind::Word(word) if the(word)))
+    is_one_of(token, std::slice::from_ref(&british.the), format)
+}
+
+fn is_other_determiner(token: Option<&Token<'_>>, british: &British, format: &TokenFormat) -> bool {
+    is_one_of(token, &british.determiners, format)
+}
+
+/// Whether the token is one of `words`, in any case.
+fn is_one_of(token: Option<&Token<'_>>, words: &[String], format: &TokenFormat) -> bool {
+    let Some(TokenKind::Word(written)) = token.map(|token| &token.kind) else {
+        return false;
+    };
+    let written = format.spoken(written).to_lowercase();
+    words.iter().any(|word| word.to_lowercase() == written)
 }
 
 /// The "and" between a whole number and its fraction, as in `1 1/2`.

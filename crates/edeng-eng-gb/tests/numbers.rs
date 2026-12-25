@@ -433,3 +433,75 @@ fn a_range_with_a_suffix_that_counts_something_is_no_range_of_days() -> Result<(
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_date_after_another_determiner_has_no_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("a 5th May celebration", "a fifth of May celebration"),
+        ("a 5 May celebration", "a fifth of May celebration"),
+        ("A 5 May celebration", "A fifth of May celebration"),
+        ("an 8 May parade", "an eighth of May parade"),
+        ("every 1st May", "every first of May"),
+        ("ev\u{ad}ery 1st May", "every first of May"),
+        ("my 5 May speech", "my fifth of May speech"),
+        (
+            "a 3/4/2025 meeting",
+            "a third of April twenty twenty five meeting",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_of_days_after_another_determiner_has_no_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("a 5-6 May event", "a fifth to sixth of May event"),
+        ("a 5th–6th May event", "a fifth to sixth of May event"),
+        ("every 5-6 May", "every fifth to sixth of May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_date_that_no_determiner_is_directly_before_keeps_its_the() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("every, 1 May", "every, the first of May"),
+        ("a\n5 May", "a\nthe fifth of May"),
+        ("every year 1 May", "every year the first of May"),
+        ("is this 5 May?", "is this the fifth of May?"),
+        ("I told her 5 May", "I told her the fifth of May"),
+        ("a man, 5-6 May", "a man, the fifth to the sixth of May"),
+        ("every May 5", "every May the fifth"),
+        ("every May 5-6", "every May the fifth to the sixth"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_determiner_that_is_not_one_word_is_refused() {
+    for word in ["", " ", "each and"] {
+        let entry = format!("determiners = [\"{word}\", ");
+        let manifest = edeng_eng_gb::MANIFEST.replacen("determiners = [", &entry, 1);
+        let loaded = Phonemizer::from_toml_named("gb.toml", &manifest);
+        let found = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+        let named = found.contains("gb.toml:") && found.contains("`determiners`");
+        assert!(named, "{word:?}: {found}");
+    }
+}
+
+#[test]
+fn a_pack_without_determiners_leaves_out_the_only_after_the() -> Result<(), Box<dyn Error>> {
+    let pack = edeng_eng_gb::MANIFEST;
+    let start = pack.find(", determiners = [").ok_or("no determiners")?;
+    let end = start + pack[start..].find(']').ok_or("no end")? + 1;
+    let engine = Phonemizer::from_toml_named("gb.toml", &[&pack[..start], &pack[end..]].concat())?;
+    assert_eq!(say(&engine, "the 5 May"), say(&engine, "the fifth of May"));
+    assert_eq!(
+        say(&engine, "every 5 May"),
+        say(&engine, "every the fifth of May")
+    );
+    Ok(())
+}

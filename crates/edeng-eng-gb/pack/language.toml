@@ -127,7 +127,7 @@ quarter = "quarter"
 months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 plurals = { penny = "pence", foot = "feet", inch = "inches" }
 symbols = { "%" = "percent", "&" = "and", "@" = "at" }
-british = { the = "the", of = "of" }
+british = { the = "the", of = "of", determiners = ["a", "an", "another", "any", "each", "every", "his", "its", "my", "our", "their", "your"] }
 
 [numbers.currencies]
 GBP = { sign = "£", word = "pound", minor = "penny" }

@@ -115,7 +115,7 @@ The engine guesses what a written number means:
 
 A title whose spoken form has several words, such as `etc` for "et cetera", is read only when written with its full stop.
 
-The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. It changes these readings:
+The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on the British reading, which `edeng-eng-gb` uses. The optional key `determiners` in the same table lists other words that take the place of "the" before the day, such as `a` and `every`. The British reading changes these readings:
 
 [cols="1,2,2"]
 |===
@@ -123,7 +123,7 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 
 |`3/4/2025`
 |"March fourth, twenty twenty five"
-|"the third of April, twenty twenty five". A `the` directly before the date is not said twice, unless a comma or a line break stands between them.
+|"the third of April, twenty twenty five". A `the` directly before the date is not said twice, unless a comma or a line break stands between them. In the same place, a word of `determiners` leaves out "the": `every 1st May` is "every first of May".
 
 |`5th May 2025`
 |"fifth May twenty twenty five"
@@ -135,7 +135,7 @@ The key `british = { the = "the", of = "of" }` in `[numbers.english]` turns on t
 
 |`5-6 May`
 |"five to six May"
-|"the fifth to the sixth of May", also for `5th-6th May` and with an en dash. The second day must be later than the first.
+|"the fifth to the sixth of May", also for `5th-6th May` and with an en dash. The second day must be later than the first. After a word of `determiners`, no day has "the": `a 5-6 May event` is "a fifth to sixth of May event".
 
 |`May 5-6`
 |"May five to six"

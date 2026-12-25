@@ -467,3 +467,14 @@ fn a_range_of_days_stays_as_written() -> Result<(), Box<dyn Error>> {
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_date_after_a_determiner_stays_as_written() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("a 5th May celebration", "a fifth May celebration"),
+        ("a 5 May celebration", "a May fifth celebration"),
+        ("every 1st May", "every first May"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

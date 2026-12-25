@@ -2,7 +2,7 @@
 
 use toml::Spanned;
 
-use super::super::format::{English, List, Numbers, Words};
+use super::super::format::{British, English, List, Numbers, Words};
 use super::Checker;
 use crate::LoadError;
 
@@ -20,12 +20,24 @@ impl Checker<'_, '_> {
         self.english_lists(english)?;
         self.all_filled(&strings(english))?;
         if let Some(british) = &english.british {
-            self.all_filled(&[(&british.the, "the"), (&british.of, "of")])?;
+            self.british(british)?;
         }
         english
             .plurals
             .iter()
             .try_for_each(|list| self.plurals(list))
+    }
+
+    /// `the` and `of` are not empty, and each `determiners` entry is one word.
+    fn british(&self, british: &British) -> Result<(), LoadError> {
+        self.all_filled(&[(&british.the, "the"), (&british.of, "of")])?;
+        let words = british.determiners.iter().flat_map(|list| list.get_ref());
+        let one_word = |text: &str| !text.is_empty() && !text.contains(char::is_whitespace);
+        let fault = words.into_iter().find(|word| !one_word(word.get_ref()));
+        fault.map_or(Ok(()), |word| {
+            let message = "a `determiners` entry is one word".to_owned();
+            Err(self.source.reject(word, message))
+        })
     }
 
     /// Each `plurals` entry names one word and gives its plural as one word.

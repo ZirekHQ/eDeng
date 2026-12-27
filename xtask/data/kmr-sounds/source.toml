@@ -1,0 +1,3 @@
+source = "https://github.com/common-voice/common-voice, server/data/kmr/sentence-collector.txt"
+commit = "913cb7a6eedc177d07eeef9b3ea3191072d5baaf"
+licence = "CC0-1.0"

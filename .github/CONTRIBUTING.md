@@ -140,6 +140,31 @@ at commit `8f008f021e88f8b71118a27ae655f1f3121162bc`. `types.tsv` gives the word
 row of `homographs.tsv` names one of those types. The held-out sentences are only for the test
 `tests/held_out.rs`. Do not tune the training by their results.
 
+## Kurmanji sound coverage lists
+
+`cargo xtask kmr-sounds <sentences.txt> <commit>` writes the lists in `xtask/data/kmr-sounds/` again
+from `server/data/kmr/sentence-collector.txt` of
+[Common Voice](https://github.com/common-voice/common-voice), which is under CC0 1.0. `<commit>` is
+the full id of the Common Voice commit the file comes from; the command writes it to `source.toml`.
+Do not add the corpus to the repository.
+
+- `words.tsv`: words that show the letters at the start, in the middle and at the end of a word, and
+  next to each other. No frequent word of two or more letters starts with `u` or `û`.
+- `sentences.tsv`: sentences that show which letters meet between two words.
+
+The command prints how many targets the lists cover and which targets they lack. A native speaker
+fills the `sounds`, `reviewer` and `date` columns. Do not fill `sounds` from `crates/edeng-kmr`, from
+`dengjen` or from eSpeak output. The design note gives the selection rules.
+
+A second run keeps each filled row as it is. When a new list lacks the text of a filled row, the
+command names the row, fails and changes no file. It does the same when it can not read a header or a
+row, for example after a spreadsheet saved the list with commas in place of tabs.
+
+`cargo xtask data` audits the lists. A row is empty after its first column, or it has the sounds, the
+person who transcribed it and the day as `YYYY-MM-DD`. A row that names eSpeak, `dengjen` or eDeng
+fails, and so does a `source.toml` that names another corpus or licence. The audit reads what a row
+says about itself. It can not tell whether sounds were copied, so ask the reviewer.
+
 ## Before you open a PR
 
 Run the gates CI runs:
@@ -154,7 +179,8 @@ pack does not load with its data files, when a file in a pack directory is not l
 entry in `language.toml`, when an entry names a missing file, or when the directory holds a symbolic
 link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `source`. When the
 pack's crate holds `provenance.toml`, the step also checks that log, as the page "Provenance log"
-describes. CI also builds the library crates with Rust 1.85.
+describes. The step also audits the Kurmanji sound coverage lists. CI also builds the library crates
+with Rust 1.85.
 
 `xtask/tests/cla.rs` runs the script of the `CLA` workflow against a fake `gh`. It runs on Linux
 only and needs `bash`, `jq` and GNU `base64`. `xtask/tests/release.rs` runs the published-format check of

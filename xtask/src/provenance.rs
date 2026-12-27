@@ -213,7 +213,7 @@ fn line(text: &str, offset: usize) -> usize {
 }
 
 /// Whether `text` is a day of the Gregorian calendar, as `YYYY-MM-DD`.
-fn is_date(text: &str) -> bool {
+pub fn is_date(text: &str) -> bool {
     let parts: Vec<&str> = text.split('-').collect();
     let [year, month, day] = parts.as_slice() else {
         return false;

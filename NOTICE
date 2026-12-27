@@ -42,3 +42,7 @@ data of Google (https://github.com/google-research-datasets/WikipediaHomographDa
 held-out test sentences are a copy of that data. The data is under the Apache License 2.0
 (`crates/edeng-eng-tagger/LICENSE-APACHE`), and its sentences come from Wikipedia. The copy
 joins the files and keeps the sense, the sentence and the place of the word.
+
+The words and sentences in `xtask/data/kmr-sounds/` come from the Kurmanji sentences of Mozilla
+Common Voice (https://github.com/common-voice/common-voice, `server/data/kmr/`), which are under
+CC0 1.0. `xtask/data/kmr-sounds/source.toml` names the commit.

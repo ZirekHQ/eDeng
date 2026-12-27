@@ -3,6 +3,13 @@
 use super::rows::{columns, header_fault};
 use super::table;
 
+/// A row of a list that a speaker filled, at least in part.
+struct Filled<'o> {
+    line: usize,
+    text: &'o str,
+    row: &'o str,
+}
+
 /// The list of `picked` with each filled row of the list `old` as it is. A text
 /// that several rows of `old` fill keeps them all. An empty `old` has no rows.
 ///
@@ -12,18 +19,20 @@ use super::table;
 /// each filled row whose text is not in `picked`.
 pub fn refilled(old: &str, first: &str, picked: &[String]) -> Result<String, String> {
     let filled = filled_rows(old, first)?;
-    let lost = |(text, _): &&(&str, &str)| !picked.iter().any(|new| new == text);
-    let lost: Vec<&str> = filled.iter().filter(lost).map(|(_, row)| *row).collect();
+    let lost = filled
+        .iter()
+        .filter(|old| !picked.iter().any(|new| new == old.text));
+    let lost: String = lost
+        .map(|old| format!("\nline {}: {}", old.line, old.row))
+        .collect();
     if !lost.is_empty() {
-        let lost = lost.join("\n");
-        return Err(format!("the new list lacks these filled rows:\n{lost}"));
+        return Err(format!("the new list lacks these filled rows:{lost}"));
     }
     let rows: String = picked.iter().map(|text| rows_of(text, &filled)).collect();
     Ok(table(first, &[]) + &rows)
 }
 
-/// The text of each filled row of `old`, and the row.
-fn filled_rows<'o>(old: &'o str, first: &str) -> Result<Vec<(&'o str, &'o str)>, String> {
+fn filled_rows<'o>(old: &'o str, first: &str) -> Result<Vec<Filled<'o>>, String> {
     if old.is_empty() {
         return Ok(Vec::new());
     }
@@ -31,22 +40,22 @@ fn filled_rows<'o>(old: &'o str, first: &str) -> Result<Vec<(&'o str, &'o str)>,
         return Err(format!("line 1: {fault}"));
     }
     let rows = (1..).zip(old.lines()).skip(1);
-    rows.map(|(line, row)| filled(row).map_err(|fault| format!("line {line}: {fault}")))
+    rows.map(|(line, row)| filled(line, row))
         .filter_map(Result::transpose)
         .collect()
 }
 
-/// The text of `row` and the row, when a column after the first holds anything.
-fn filled(row: &str) -> Result<Option<(&str, &str)>, String> {
-    let [text, rest @ ..] = columns(row)?;
+/// The row, when a column after the first holds anything.
+fn filled(line: usize, row: &str) -> Result<Option<Filled<'_>>, String> {
+    let [text, rest @ ..] = columns(row).map_err(|fault| format!("line {line}: {fault}"))?;
     let holds_any = rest.iter().any(|cell| !cell.is_empty());
-    Ok(holds_any.then_some((text, row)))
+    Ok(holds_any.then_some(Filled { line, text, row }))
 }
 
 /// The filled rows of `text`, or else its empty row.
-fn rows_of(text: &str, filled: &[(&str, &str)]) -> String {
-    let own = filled.iter().filter(|(of, _)| *of == text);
-    let rows: String = own.map(|(_, row)| format!("{row}\n")).collect();
+fn rows_of(text: &str, filled: &[Filled<'_>]) -> String {
+    let own = filled.iter().filter(|old| old.text == text);
+    let rows: String = own.map(|old| format!("{}\n", old.row)).collect();
     if rows.is_empty() {
         format!("{text}\t\t\t\n")
     } else {
@@ -108,6 +117,12 @@ mod tests {
     fn a_header_with_another_column_is_an_error() {
         let old = "word\tsounds\treviewer\tdate\tnote\nav\t\t\t\t\n";
         assert!(refill(old, &["av"]).is_err());
+    }
+
+    #[test]
+    fn a_lost_row_is_shown_with_its_line() {
+        let error = refusal(&format!("{HEADER}av\t\t\t\nnan\tnɑːn\t\t\n"));
+        assert!(error.ends_with("\nline 3: nan\tnɑːn\t\t"), "{error}");
     }
 
     fn refusal(old: &str) -> String {

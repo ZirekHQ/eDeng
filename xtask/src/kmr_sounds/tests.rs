@@ -22,11 +22,13 @@ fn no_file_changes_when_a_filled_row_would_be_lost() -> Result<(), Box<dyn Error
     let words = dir.path().join("words.tsv");
     fs::write(&words, table("word", &["nan".to_owned()]))?;
     let filled = "sentence\tsounds\treviewer\tdate\nNan e.\tnɑːn ɛ\tA. Speaker\t2026-12-27\n";
-    fs::write(dir.path().join("sentences.tsv"), filled)?;
+    let sentences = dir.path().join("sentences.tsv");
+    fs::write(&sentences, filled)?;
     let error = write_lists(dir.path(), &Lists::new("av av av\n"), COMMIT).err();
     let error = error.map(|e| e.to_string()).unwrap_or_default();
     assert!(error.contains("sentences.tsv: "), "{error}");
     assert!(error.contains("Nan e."), "{error}");
+    assert_eq!(fs::read_to_string(&sentences)?, filled);
     assert_eq!(
         fs::read_to_string(&words)?,
         table("word", &["nan".to_owned()])

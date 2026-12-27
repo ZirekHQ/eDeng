@@ -4,7 +4,8 @@ use std::mem;
 
 use edeng_normalize::{is_year, Amount, Digits, English, NumberData, Piece, Value};
 
-use super::revise::{counts, ends_in_one_part, is_magnitude, is_one};
+use super::revise::{counts, ends_in_one_part, is_magnitude, is_one, is_plural_magnitude};
+use crate::clause::ends_sentence;
 use crate::expand::{is_amount, key};
 use crate::token::{Token, TokenKind};
 use crate::visible::shows;
@@ -33,9 +34,24 @@ fn is_unit(token: &Token<'_>, data: &NumberData) -> bool {
     matches!(token.kind, TokenKind::Word(word) if data.units.contains_key(&key(word)))
 }
 
+/// Whether the tokens after a range start with a magnitude that makes its ends counts,
+/// as in `1200-1500 million`. A plural magnitude does so only at the end of a sentence
+/// or of the line: in `1939-1945 millions died`, the range is years.
+pub(crate) fn scales_range(after: &[Token<'_>], english: &English) -> bool {
+    let Some((scale, rest)) = after.split_first() else {
+        return false;
+    };
+    let last = match rest.first().map(|token| &token.kind) {
+        Some(TokenKind::Boundary(brk)) => ends_sentence(*brk),
+        Some(_) => false,
+        None => true,
+    };
+    names_magnitude(scale, english) || (last && is_plural_magnitude(scale, english))
+}
+
 /// Whether the token is the word for a magnitude, with or without the `'s` that
 /// [`endings`] leaves on it.
-pub(crate) fn names_magnitude(token: &Token<'_>, english: &English) -> bool {
+fn names_magnitude(token: &Token<'_>, english: &English) -> bool {
     let stem = parts(token).map(|[stem, _]| stem);
     is_magnitude(stem.as_ref().unwrap_or(token), english)
 }

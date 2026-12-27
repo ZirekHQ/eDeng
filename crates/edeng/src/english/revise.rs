@@ -201,8 +201,18 @@ fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
 }
 
 pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
-    let scales = [&english.thousand, &english.million, &english.billion];
+    let scales = scales(english);
     matches!(token.kind, TokenKind::Word(word) if scales.iter().any(|scale| shows(word, scale)))
+}
+
+/// Whether the token is the plural of the word for a magnitude, as in `millions`.
+pub(super) fn is_plural_magnitude(token: &Token<'_>, english: &English) -> bool {
+    let plurals = scales(english).map(|scale| english.plural(scale));
+    matches!(token.kind, TokenKind::Word(word) if plurals.iter().any(|plural| shows(word, plural)))
+}
+
+fn scales(english: &English) -> [&String; 3] {
+    [&english.thousand, &english.million, &english.billion]
 }
 
 /// The unit or currency after a fraction whose numerator is not 1, or after a

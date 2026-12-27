@@ -959,3 +959,24 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "1200-1500 millions.",
+            "one thousand two hundred to one thousand five hundred millions",
+        ),
+        (
+            "From 1939-1945 millions died.",
+            "from nineteen thirty nine to nineteen forty five millions died",
+        ),
+        (
+            "In 1945 millions were displaced.",
+            "in nineteen forty five millions were displaced",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

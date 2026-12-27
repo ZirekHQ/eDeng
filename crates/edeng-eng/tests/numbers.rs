@@ -440,6 +440,65 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
 }
 
 #[test]
+fn a_plural_magnitude_that_ends_the_sentence_leaves_range_ends_as_counts(
+) -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand two hundred to one thousand five hundred";
+    let said = |end: &str| format!("{counts} {end}");
+    let rows = [
+        ("1200-1500 millions", said("millions")),
+        ("1200-1500 thousands", said("thousands")),
+        ("1200-1500 billions", said("billions")),
+        ("1200-1500 mil\u{ad}lions", said("millions")),
+        ("1200-1500 millions.", said("millions")),
+        ("1200-1500 millions?", said("millions")),
+        ("1200-1500 millions! They left.", said("millions they left")),
+        ("(1200-1500 millions).", said("millions")),
+        ("“1200-1500 millions.”", said("millions")),
+        (
+            "1200-1500 millions\nwere displaced.",
+            said("millions were displaced"),
+        ),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn years_before_a_plural_magnitude_inside_a_sentence_stay_years() -> Result<(), Box<dyn Error>> {
+    let years = "nineteen thirty nine to nineteen forty five";
+    let said = |end: &str| format!("from {years} {end}");
+    let rows = [
+        (
+            "In 1945 millions were displaced.",
+            "in nineteen forty five millions were displaced".to_owned(),
+        ),
+        ("From 1939-1945 millions died.", said("millions died")),
+        (
+            "From 1939-1945 millions, perhaps more, died.",
+            said("millions perhaps more died"),
+        ),
+        (
+            "From 1939-1945 millions (mostly civilians) died.",
+            said("millions mostly civilians died"),
+        ),
+        (
+            "From 1939-1945 millions of people died.",
+            said("millions of people died"),
+        ),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (

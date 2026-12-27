@@ -718,7 +718,7 @@ fn holds_anything(sentence: &Sentence) -> bool {
     !sentence.clauses.is_empty() || unused
 }
 
-fn ends_sentence(brk: Break) -> bool {
+pub(crate) fn ends_sentence(brk: Break) -> bool {
     matches!(brk, Break::FullStop | Break::Question | Break::Exclamation)
 }
 

@@ -8,7 +8,7 @@ use super::days::range_days;
 use super::PERIODS;
 use crate::forms::{is_hyphen, is_range_mark};
 use crate::token::{is_letter, Token, TokenKind};
-use crate::visible::{shows, visible_chars};
+use crate::visible::{shows, shows_in_any_case, visible_chars};
 
 /// Rewrites the tokens whose reading depends on their neighbours.
 pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
@@ -215,10 +215,11 @@ fn move_currency<'a>(sign: &mut Token<'a>, scale: &mut Token<'a>, english: &Engl
     std::mem::swap(sign, scale);
 }
 
-/// Whether the token is read as the word for a magnitude, as in `million`, and as
-/// in `millions` after [`magnitudes`] made it singular.
+/// Whether the token is read as the word for a magnitude in any letter case, as in
+/// `million`, and as in `millions` after [`magnitudes`] made it singular.
 pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
-    let named = |word: &str| scales(english).iter().any(|scale| shows(word, scale));
+    let scales = scales(english);
+    let named = |word: &str| scales.iter().any(|scale| shows_in_any_case(word, scale));
     match &token.kind {
         TokenKind::Word(word) => named(word),
         TokenKind::Title { word, .. } => named(word),
@@ -238,7 +239,7 @@ fn singular_magnitude<'a>(token: &Token<'a>, english: &English) -> Option<TokenK
         return None;
     };
     let mut scales = scales(english).into_iter();
-    let word = scales.find(|scale| shows(written, &english.plural(scale)))?;
+    let word = scales.find(|scale| shows_in_any_case(written, &english.plural(scale)))?;
     Some(TokenKind::Title {
         written,
         word: word.clone(),

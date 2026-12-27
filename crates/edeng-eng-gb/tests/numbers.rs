@@ -987,6 +987,21 @@ fn a_sum_before_a_plural_magnitude_reads_as_before_the_singular() -> Result<(), 
 }
 
 #[test]
+fn a_magnitude_counts_as_one_in_any_letter_case() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 Million", "one thousand two hundred million"),
+        (
+            "1200-1500 MILLION",
+            "one thousand two hundred to one thousand five hundred million",
+        ),
+        ("£5 Million", "five million pounds"),
+        ("£1/2 Millions", "one half million pounds"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence_or_line(
 ) -> Result<(), Box<dyn Error>> {
     let pairs = [

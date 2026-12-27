@@ -11,7 +11,7 @@ use crate::forms::{self, chains, digits_len, field, follows, goes_on, is_hyphen,
 use crate::load::format::{self, Words};
 use crate::normalize::texts;
 use crate::token::is_letter;
-use crate::visible::visible_chars;
+use crate::visible::{lower, visible_chars};
 
 mod days;
 mod endings;
@@ -202,6 +202,13 @@ fn priced(data: &NumberData, before: &str) -> bool {
         .any(|sign| before.ends_with(sign.as_str()))
 }
 
+/// Whether `text` starts with `word` in any letter case and no letter follows.
+fn starts_with_word(text: &str, word: &str) -> bool {
+    let mut text = lower(text.chars());
+    let starts = lower(word.chars()).all(|c| text.next() == Some(c));
+    starts && !text.next().is_some_and(is_letter)
+}
+
 /// Whether the word for a magnitude or its plural starts `rest`, perhaps after
 /// spaces or a hyphen.
 fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
@@ -212,7 +219,7 @@ fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
         .strip_prefix(is_hyphen)
         .unwrap_or_else(|| rest.trim_start());
     let scales = [&english.thousand, &english.million, &english.billion];
-    let starts = |scale: &str| word(after, scale).is_some();
+    let starts = |scale: &str| !scale.is_empty() && starts_with_word(after, scale);
     let named = |scale: &&String| starts(scale) || starts(&english.plural(scale));
     scales.iter().any(named)
 }

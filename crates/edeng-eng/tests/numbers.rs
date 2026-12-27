@@ -1126,6 +1126,76 @@ fn a_plural_magnitude_without_a_sum_keeps_its_possessive_s() -> Result<(), Box<d
 }
 
 #[test]
+fn a_magnitude_counts_as_one_in_any_letter_case() -> Result<(), Box<dyn Error>> {
+    let range = "one thousand two hundred to one thousand five hundred";
+    let said = |end: &str| format!("{range} {end}");
+    let pairs = [
+        (
+            "1200 Million",
+            "one thousand two hundred million".to_owned(),
+        ),
+        (
+            "1200 mILLION",
+            "one thousand two hundred mILLION".to_owned(),
+        ),
+        ("1200-1500 Million", said("million")),
+        ("1200-1500 MILLION", said("million")),
+        ("1200-1500 Mil\u{ad}lion", said("million")),
+        ("1200-1500 Million's end", said("million's end")),
+        ("1200-1500 Thousands.", said("thousands")),
+        ("1200-1500 BILLIONS", said("billions")),
+        ("$5 Million", "five million dollars".to_owned()),
+        ("$5 MILLION", "five million dollars".to_owned()),
+        ("$5 Millions", "five million dollars".to_owned()),
+        ("$5 Million's end", "five million dollars end".to_owned()),
+        ("$5 BILLIONS'S end", "five billion dollars end".to_owned()),
+        ("$1/2 Million", "one half million dollars".to_owned()),
+        ("$1/2-MILLIONS", "one half million dollars".to_owned()),
+    ];
+    let pairs = pairs.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_word_that_starts_with_a_magnitude_in_capitals_is_none() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 Millionaires", "twelve hundred millionaires"),
+        ("$5 Millionaires", "five dollars millionaires"),
+        ("$1/2 Millionaires", "one dollar two millionaires"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_year_before_a_plural_magnitude_in_capitals_stays_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "In 1945 Millions died.",
+            "in nineteen forty five millions died",
+        ),
+        (
+            "From 1939-1945 Millions died.",
+            "from nineteen thirty nine to nineteen forty five millions died",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limit_of_a_year_before_a_name_that_starts_with_a_magnitude() -> Result<(), Box<dyn Error>>
+{
+    let pairs = [(
+        "In 2010 Thousand Oaks grew.",
+        "in two thousand ten thousand oaks grew",
+    )];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_title_that_is_read_as_a_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
     let manifest =
         edeng_eng::MANIFEST.replace("[numbers.titles]", "[numbers.titles]\nmn = \"million\"");

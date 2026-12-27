@@ -214,7 +214,8 @@ fn singular_word(last: &String, owner: &TokenKind<'_>, data: &NumberData) -> (bo
 }
 
 /// Whether the number that the last word counts is one: the hundredths of a sum
-/// that has some, else its whole part.
+/// that has some, else the whole part. Any other amount with a fraction, as in
+/// `1.0`, is not one.
 fn is_one(before: Option<&Token<'_>>, has_hundredth: bool) -> bool {
     let Some(TokenKind::Value(Value::Cardinal { amount, .. })) = before.map(|token| &token.kind)
     else {

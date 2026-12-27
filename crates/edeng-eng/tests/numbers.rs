@@ -730,7 +730,8 @@ fn a_possessive_s_after_an_amount_ends_its_last_word() -> Result<(), Box<dyn Err
     Ok(())
 }
 
-/// The pack with a unit and a currency whose words end in `s`.
+/// The pack with a unit and a currency whose words end in `s`, and with the rows
+/// `plurals` added to its table of plurals.
 fn with_words_in_s(plurals: &str) -> Result<Phonemizer, Box<dyn Error>> {
     let manifest = edeng_eng::MANIFEST
         .replace("plurals = { ", &format!("plurals = {{ {plurals}"))

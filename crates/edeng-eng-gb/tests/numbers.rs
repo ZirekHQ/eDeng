@@ -961,6 +961,23 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
 }
 
 #[test]
+fn a_range_with_a_short_year_stays_years_before_a_magnitude() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1980-90 million.", "nineteen eighty to ninety million"),
+        (
+            "1999-00 millions.",
+            "nineteen ninety nine to oh oh millions",
+        ),
+        (
+            "£1980-90 million",
+            "one thousand nine hundred and eighty to ninety million pounds",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (

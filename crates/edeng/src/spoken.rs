@@ -4,7 +4,7 @@ use edeng_normalize::{
     speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
 };
 
-use crate::english::{decade, names_one, possessive, scales_number};
+use crate::english::{decade, is_year_range, names_one, possessive, scales_number};
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -128,10 +128,19 @@ fn amount(value: &Value, after: &[Token<'_>], data: &NumberData) -> Vec<Piece> {
     counted.unwrap_or_else(|| speak(value, data))
 }
 
-/// The ends of a range before a magnitude, as in `1200-1500 million`.
+/// The ends of a range before a magnitude, as in `1200-1500 million`. None for a
+/// range that can only be years, as in `1980-90 million`, unless it is a sum.
 fn scaled(value: &Value, after: &[Token<'_>], data: &NumberData) -> Option<Vec<Piece>> {
     let english = data.english.as_ref()?;
-    scales_number(after, english).then(|| ends(value, data))?
+    let counted = !is_year_range(value) || is_sum(after);
+    (counted && scales_number(after, english)).then(|| ends(value, data))?
+}
+
+/// Whether the second of the tokens after a number is a currency, which follows the
+/// magnitude of a sum such as `$5 million`.
+fn is_sum(after: &[Token<'_>]) -> bool {
+    let currency = |token: &Token<'_>| matches!(token.kind.owner(), TokenKind::Currency { .. });
+    after.get(1).is_some_and(currency)
 }
 
 /// The two ends of a range as counts, which are never read as years, or none

@@ -322,6 +322,11 @@ fn next_group<'a>(data: &NumberData, text: &'a str) -> Option<(&'a str, &'a str)
     (digits.len() == 3).then_some((digits, rest))
 }
 
+/// Whether `value` is a range that can only be years, as in `1980-90` and `1999-00`.
+pub(crate) fn is_year_range(value: &Value) -> bool {
+    matches!(value, Value::Range { from, to, .. } if is_short_year(from, to))
+}
+
 /// A year and the last two digits of a later one in its century, or `00` of the
 /// next century.
 fn is_short_year(low: &Amount, high: &Amount) -> bool {

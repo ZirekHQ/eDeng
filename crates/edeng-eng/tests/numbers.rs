@@ -521,6 +521,45 @@ fn a_plural_magnitude_that_ends_the_line_leaves_range_ends_as_counts() -> Result
 }
 
 #[test]
+fn a_range_with_a_short_year_stays_years_before_a_magnitude() -> Result<(), Box<dyn Error>> {
+    let years = "nineteen eighty to ninety";
+    let said = |end: &str| format!("{years} {end}");
+    let rows = [
+        ("1980-90 million.", said("million")),
+        ("1980-90 millions.", said("millions")),
+        ("1980–90 Million", said("million")),
+        ("1980-90 million's end", said("million's end")),
+        (
+            "1999-00 millions.",
+            "nineteen ninety nine to oh oh millions".to_owned(),
+        ),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_sum_that_looks_like_a_short_year_stays_a_count() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand nine hundred eighty to ninety million";
+    let said = |end: &str| format!("{counts} {end}");
+    let rows = [
+        ("$1980-90 million", said("dollars")),
+        ("$1980-90 millions.", said("dollars")),
+        ("$1980-90 million's end", said("dollars end")),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn known_limits_of_a_range_before_a_plural_magnitude() -> Result<(), Box<dyn Error>> {
     let pairs = [
         (

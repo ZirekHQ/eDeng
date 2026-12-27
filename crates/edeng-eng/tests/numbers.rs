@@ -1090,6 +1090,62 @@ fn a_magnitude_without_a_currency_keeps_its_possessive_s() -> Result<(), Box<dyn
 }
 
 #[test]
+fn a_possessive_s_after_a_plural_magnitude_of_a_sum_ends_the_currency() -> Result<(), Box<dyn Error>>
+{
+    let pairs = [
+        ("$5 millions's end", "five million dollars end"),
+        ("$5 millions’s end", "five million dollars end"),
+        ("$5 mil\u{ad}lions's end", "five million dollars end"),
+        ("5€ billions's end", "five billion euros end"),
+        ("$1/2 millions's end", "one half million dollars end"),
+        ("$5-10 millions's end", "five to ten million dollars end"),
+        ("$5 millions' end", "five million dollars end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_plural_magnitude_without_a_sum_keeps_its_possessive_s() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let alone = say(&engine, "millions's");
+    let [five, end] = ["five", "end"].map(|word| say(&engine, word));
+    assert_ne!(alone, say(&engine, "millions"));
+    assert_eq!(
+        say(&engine, "5 millions's end"),
+        [five, alone, end].concat()
+    );
+    let sentences = engine.phonemize(&Input::text("5 millions's end")).sentences;
+    let clauses = sentences.iter().flat_map(|said| &said.clauses);
+    let spans: Vec<_> = clauses.flat_map(|c| &c.words).map(|w| w.span).collect();
+    assert_eq!(
+        spans,
+        [Span::new(0, 1), Span::new(2, 12), Span::new(13, 16)]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_title_that_is_read_as_a_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
+    let manifest =
+        edeng_eng::MANIFEST.replace("[numbers.titles]", "[numbers.titles]\nmn = \"million\"");
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("$5 mn", "five million dollars"),
+        ("$5-10 mn", "five to ten million dollars"),
+        ("1999 mn", "one thousand nine hundred ninety nine million"),
+        (
+            "1200-1500 mn",
+            "one thousand two hundred to one thousand five hundred million",
+        ),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_note_on_an_amount_covers_the_possessive_s_that_touches_it() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();

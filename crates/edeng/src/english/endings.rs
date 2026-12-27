@@ -11,9 +11,9 @@ use crate::token::{Token, TokenKind};
 use crate::visible::shows;
 use crate::Span;
 
-/// Splits the `'s` off each unit after an amount and each magnitude, as in
-/// `5 km's` and `$5 million's`, so that both are recognized. [`endings`] joins the
-/// parts. Changes nothing in a pack without English numbers.
+/// Splits the `'s` off each unit after an amount and each magnitude, singular or
+/// plural, as in `5 km's` and `$5 million's`, so that both are recognized.
+/// [`endings`] joins the parts. Changes nothing in a pack without English numbers.
 pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Vec<Token<'a>> {
     let Some(english) = &data.english else {
         return tokens;
@@ -22,12 +22,17 @@ pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Ve
     for token in tokens {
         let measures = |stem: &Token<'_>| is_amount(out.last()) && is_unit(stem, data);
         let parts = parts(&token);
-        match parts.filter(|[stem, _]| is_magnitude(stem, english) || measures(stem)) {
+        match parts.filter(|[stem, _]| scales(stem, english) || measures(stem)) {
             Some(parts) => out.extend(parts),
             None => out.push(token),
         }
     }
     out
+}
+
+/// Whether the token is the word for a magnitude or its plural.
+fn scales(token: &Token<'_>, english: &English) -> bool {
+    is_magnitude(token, english) || is_plural_magnitude(token, english)
 }
 
 fn is_unit(token: &Token<'_>, data: &NumberData) -> bool {
@@ -146,7 +151,7 @@ fn ending(tokens: &[Token<'_>], next: &Token<'_>, line: &str, english: &English)
     }
     let owned = shows(gap, "'") || shows(gap, "’");
     let possessive = is_number(&last.kind) || is_counted(last, english);
-    let written = || is_magnitude(last, english).then_some(Ending::Written);
+    let written = || scales(last, english).then_some(Ending::Written);
     let found = possessive.then_some(Ending::Possessive).or_else(written);
     found.filter(|_| owned)
 }

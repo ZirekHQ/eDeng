@@ -41,11 +41,13 @@ pub(crate) enum TokenKind<'a> {
     /// in 0, and the `s` that touches it.
     Decade(Box<TokenKind<'a>>),
     /// A currency sign, as the word of its currency, its code and the word for
-    /// one hundredth of it. The word for one hundredth has no code of its own.
+    /// one hundredth of it. With `hundredth`, `word` is the word for one
+    /// hundredth, as after the second amount of `5€50`.
     Currency {
         word: String,
-        code: Option<String>,
+        code: String,
         minor: Option<String>,
+        hundredth: bool,
     },
     /// A symbol with a fixed reading.
     Fixed(String),
@@ -372,7 +374,17 @@ fn rewritten<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> {
 /// `rewritten` for the kinds that the lists of a pack name.
 fn rewritten_listed<'a>(kind: TokenKind<'_>, written: &'a str) -> TokenKind<'a> {
     match kind {
-        TokenKind::Currency { word, code, minor } => TokenKind::Currency { word, code, minor },
+        TokenKind::Currency {
+            word,
+            code,
+            minor,
+            hundredth,
+        } => TokenKind::Currency {
+            word,
+            code,
+            minor,
+            hundredth,
+        },
         TokenKind::Fixed(symbol) => TokenKind::Fixed(symbol),
         TokenKind::Unit { word, .. } => TokenKind::Unit { written, word },
         TokenKind::Title { word, stop, .. } => TokenKind::Title {

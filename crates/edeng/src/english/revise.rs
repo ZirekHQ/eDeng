@@ -239,10 +239,16 @@ fn pluralized<'a>(kind: &TokenKind<'a>, english: &English) -> Option<TokenKind<'
             written,
             word: english.plural(word),
         }),
-        TokenKind::Currency { word, code, .. } => Some(TokenKind::Currency {
+        TokenKind::Currency {
+            word,
+            code,
+            hundredth,
+            ..
+        } => Some(TokenKind::Currency {
             word: english.plural(word),
             code: code.clone(),
             minor: None,
+            hundredth: *hundredth,
         }),
         _ => None,
     }

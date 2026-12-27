@@ -79,10 +79,13 @@ fn symbol<'a>(text: &str, data: &NumberData) -> Option<(TokenKind<'a>, usize)> {
     let signs = data.signs.iter();
     let currencies = signs.filter_map(|(sign, code)| {
         let len = met(text, sign)?;
-        let word = data.currencies.get(code)?.clone();
-        let minor = data.minor.get(code).cloned();
-        let code = Some(code.clone());
-        Some((TokenKind::Currency { word, code, minor }, len))
+        let kind = TokenKind::Currency {
+            word: data.currencies.get(code)?.clone(),
+            code: code.clone(),
+            minor: data.minor.get(code).cloned(),
+            hundredth: false,
+        };
+        Some((kind, len))
     });
     let fixed = data.fixed.iter().filter_map(|sign| {
         let len = met(text, sign)?;
@@ -127,6 +130,7 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
         word,
         code,
         minor: Some(minor),
+        ..
     } = &sign.kind
     else {
         return None;
@@ -134,11 +138,12 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     if !stands_between([whole, sign, hundredths], after.first()) {
         return None;
     }
-    let sign_token = |word: &String, code: Option<String>| Token {
+    let sign_token = |word: &String, hundredth: bool| Token {
         kind: TokenKind::Currency {
             word: word.clone(),
-            code,
+            code: code.clone(),
             minor: None,
+            hundredth,
         },
         span: sign.span,
     };
@@ -149,9 +154,9 @@ fn cents<'a>(window: &[Token<'a>]) -> Option<[Token<'a>; 4]> {
     };
     Some([
         whole.clone(),
-        sign_token(word, code.clone()),
+        sign_token(word, false),
         hundredths,
-        sign_token(minor, None),
+        sign_token(minor, true),
     ])
 }
 

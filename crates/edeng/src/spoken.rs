@@ -301,9 +301,12 @@ fn measure(
     let amount = amount.clone();
     match next {
         TokenKind::Unit { written, .. } => Some(unit(amount, key(written), data)),
-        TokenKind::Currency { word, code, .. } => {
-            money(value, amount, (word, code.as_deref()), data)
-        }
+        TokenKind::Currency {
+            word,
+            hundredth: true,
+            ..
+        } => hundredths(value, &amount, word, data),
+        TokenKind::Currency { code, .. } => money(amount, code, data),
         _ => None,
     }
 }
@@ -335,19 +338,21 @@ fn several(
     Some((ends(value, english, data)?, vec![word]))
 }
 
-/// `measure` for an English sum. The word for one hundredth has no currency
-/// code, so it is counted by itself.
-fn money(
+/// `measure` for the hundredths of an English sum, whose `word` is counted by
+/// itself.
+fn hundredths(
     value: &Value,
-    amount: Amount,
-    (word, code): (&str, Option<&str>),
+    amount: &Amount,
+    word: &str,
     data: &NumberData,
 ) -> Option<(Vec<Piece>, Vec<Piece>)> {
-    let english = data.english.as_ref()?;
-    let Some(code) = code else {
-        let word = Piece::Written(english.counted(&amount, word));
-        return Some((speak(value, data), vec![word]));
-    };
+    let word = data.english.as_ref()?.counted(amount, word);
+    Some((speak(value, data), vec![Piece::Written(word)]))
+}
+
+/// `measure` for an English sum.
+fn money(amount: Amount, code: &str, data: &NumberData) -> Option<(Vec<Piece>, Vec<Piece>)> {
+    data.english.as_ref()?;
     let zero = amount.integer.as_str() == "0";
     Some(split(&Value::money(amount, code.to_string()), zero, data))
 }

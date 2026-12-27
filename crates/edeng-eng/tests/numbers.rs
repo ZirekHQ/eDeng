@@ -866,6 +866,24 @@ fn a_plural_that_is_also_the_word_for_a_hundredth_stays_a_plural() -> Result<(),
 }
 
 #[test]
+fn a_split_sum_ignores_the_hundredth_word_of_another_currency() -> Result<(), Box<dyn Error>> {
+    let manifest = edeng_eng::MANIFEST.replace(
+        "[numbers.currencies]",
+        "[numbers.currencies]\nGRD = { sign = \"₯\", word = \"drachma\", minor = \"talaris\" }\nXTS = { sign = \"₰\", word = \"florin\", minor = \"talariss\" }",
+    );
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("5₯02's end", "five drachmas two talariss end"),
+        ("5₯01's end", "five drachmas one talaris's end"),
+        ("5₰01's end", "five florins one talariss's end"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_magnitude_without_a_currency_keeps_its_possessive_s() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("5 million's end", "five million's end"),

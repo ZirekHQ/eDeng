@@ -196,19 +196,21 @@ pub(crate) fn names_one(
 }
 
 /// Whether `last` is the singular word of `owner` as the pack lists it. With
-/// `hundredth`, only the word for the hundredth of a currency matches. The
-/// token's own word can already be a plural. The hundredth sign of a split sum
-/// has no code.
-fn is_singular(last: &String, owner: &TokenKind<'_>, hundredth: bool, data: &NumberData) -> bool {
+/// `counts_hundredths`, or for the hundredth sign of a split sum, only the word
+/// for the hundredth of that currency matches. The token's own word can already
+/// be a plural.
+fn is_singular(
+    last: &String,
+    owner: &TokenKind<'_>,
+    counts_hundredths: bool,
+    data: &NumberData,
+) -> bool {
     match owner {
         TokenKind::Unit { written, .. } => data.units.get(&key(written)) == Some(last),
         TokenKind::Currency {
-            code: Some(code), ..
-        } if hundredth => data.minor.get(code) == Some(last),
-        TokenKind::Currency {
-            code: Some(code), ..
-        } => data.currencies.get(code) == Some(last),
-        TokenKind::Currency { code: None, .. } => data.minor.values().any(|minor| minor == last),
+            code, hundredth, ..
+        } if counts_hundredths || *hundredth => data.minor.get(code) == Some(last),
+        TokenKind::Currency { code, .. } => data.currencies.get(code) == Some(last),
         _ => false,
     }
 }

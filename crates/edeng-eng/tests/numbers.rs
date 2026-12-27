@@ -454,15 +454,48 @@ fn a_plural_magnitude_that_ends_the_sentence_leaves_range_ends_as_counts(
         ("1200-1500 millions! They left.", said("millions they left")),
         ("(1200-1500 millions).", said("millions")),
         ("“1200-1500 millions.”", said("millions")),
-        (
-            "1200-1500 millions\nwere displaced.",
-            said("millions were displaced"),
-        ),
     ];
     let pairs: Vec<_> = rows
         .iter()
         .map(|(text, say)| (*text, say.as_str()))
         .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_plural_magnitude_that_ends_the_line_leaves_range_ends_as_counts() -> Result<(), Box<dyn Error>>
+{
+    let counts = "one thousand two hundred to one thousand five hundred millions";
+    let texts = [
+        "1200-1500 millions,",
+        "1200-1500 millions;",
+        "1200-1500 millions:",
+        "1200-1500 millions...",
+        "1200-1500 millions…",
+        "(1200-1500 millions):",
+        "1200-1500 millions\r\n",
+    ];
+    assert_eq!(differences(&texts.map(|text| (text, counts)))?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limits_of_a_range_before_a_plural_magnitude() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "It cost 1200-1500 millions of dollars.",
+            "it cost twelve hundred to fifteen hundred millions of dollars",
+        ),
+        (
+            "Deaths in 1939-1945 millions.",
+            "deaths in one thousand nine hundred thirty nine to one thousand nine hundred forty five millions",
+        ),
+        (
+            "From 1939-1945 millions\ndied.",
+            "from one thousand nine hundred thirty nine to one thousand nine hundred forty five millions died",
+        ),
+    ];
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }

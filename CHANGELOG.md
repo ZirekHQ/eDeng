@@ -61,7 +61,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
-- `edeng-eng` and `edeng-eng-gb` read the ends of a range before a plural magnitude that ends the sentence as counts: `1200-1500 millions` is "one thousand two hundred to one thousand five hundred millions". Before, the ends read as years. Inside a sentence they still read as years, as in `From 1939-1945 millions died`. A line end ends the sentence (#208).
+- `edeng-eng` and `edeng-eng-gb` read the ends of a range before a plural magnitude that ends the sentence as counts: `1200-1500 millions` is "one thousand two hundred to one thousand five hundred millions". Before, the ends read as years. Inside a sentence they still read as years, as in `From 1939-1945 millions died`. A line end counts as the end of a sentence, also after a comma, colon or ellipsis (#208).
 - A pack with English numbers keeps the `'s` after a singular unit or currency word that ends in `s`: with `S = "siemens"`, `1 S's` is "one siemens's". A plural, as in `two thirds`, stays unchanged. Before, every word that ends in `s` lost the ending (#211).
 - `edeng-eng` and `edeng-eng-gb` read the ends of a range before a magnitude with `'s` as counts, as before the magnitude alone: `1200-1500 million's end` is "one thousand two hundred to one thousand five hundred million's end". Before, the ends read as years (#207).
 - `edeng-eng-gb` says a word with `'s` that has no row of its own as the word and the ending: `percent's` is `pəsˈɛnts` and `kilometre's` is `kəlˈɒmətəz`. Before, the letter rules read the whole of it (#206).

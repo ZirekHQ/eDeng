@@ -961,9 +961,17 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
 }
 
 #[test]
-fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence(
+fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence_or_line(
 ) -> Result<(), Box<dyn Error>> {
     let pairs = [
+        (
+            "1200-1500 thousands",
+            "one thousand two hundred to one thousand five hundred thousands",
+        ),
+        (
+            "1200-1500 billions:",
+            "one thousand two hundred to one thousand five hundred billions",
+        ),
         (
             "1200-1500 millions.",
             "one thousand two hundred to one thousand five hundred millions",

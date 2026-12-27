@@ -41,12 +41,15 @@ pub(crate) fn scales_range(after: &[Token<'_>], english: &English) -> bool {
     let Some((scale, rest)) = after.split_first() else {
         return false;
     };
-    let last = match rest.first().map(|token| &token.kind) {
-        Some(TokenKind::Boundary(brk)) => ends_sentence(*brk),
-        Some(_) => false,
-        None => true,
-    };
-    names_magnitude(scale, english) || (last && is_plural_magnitude(scale, english))
+    names_magnitude(scale, english) || (is_plural_magnitude(scale, english) && is_end(rest))
+}
+
+/// Whether the tokens start with the end of a sentence, or are only breaks up to the line end.
+fn is_end(rest: &[Token<'_>]) -> bool {
+    let breaks = |token: &Token<'_>| matches!(token.kind, TokenKind::Boundary(_));
+    let stops =
+        |token: &Token<'_>| matches!(token.kind, TokenKind::Boundary(brk) if ends_sentence(brk));
+    rest.first().is_some_and(stops) || rest.iter().all(breaks)
 }
 
 /// Whether the token is the word for a magnitude, with or without the `'s` that

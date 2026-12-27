@@ -822,6 +822,8 @@ fn a_fraction_of_one_counts_an_unchanged_plural_as_singular() -> Result<(), Box<
     let notes = [
         ("1/2 S's end", (0, 3), "seven siemens's end"),
         ("3/4 S's end", (0, 3), "seven siemens end"),
+        ("1₯'s end", (0, 1), "seven talaris's end"),
+        ("1.00₯'s end", (0, 4), "seven talaris end"),
     ];
     for (text, (start, end), spoken) in notes {
         let note = Note::Respell("seven".to_owned());

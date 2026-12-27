@@ -181,7 +181,8 @@ pub(super) fn joins_numbers(c: char) -> bool {
     is_range_mark(c) || matches!(c, '/' | ':' | '.')
 }
 
-/// Puts the currency of a sum after its magnitude, as in `$5 million`.
+/// Puts the currency of a sum after its magnitude, as in `$5 million`. The plural
+/// magnitude of a sum is read as the singular, so `$5 millions` reads the same.
 fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
     for at in 2..tokens.len() {
         let Some([amount, sign, scale]) = tokens.get_mut(at - 2..=at) else {
@@ -192,23 +193,57 @@ fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
             amount.kind,
             TokenKind::Value(Value::Cardinal { .. } | Value::Range { .. } | Value::Fraction { .. })
         );
-        let moves = currency && counted && is_magnitude(scale, english);
-        if let Some(plural) = pluralized(&sign.kind, english).filter(|_| moves) {
-            sign.kind = plural;
-            std::mem::swap(sign, scale);
+        if currency && counted {
+            move_currency(sign, scale, english);
         }
     }
 }
 
+/// Swaps the currency and the token after it, if that token is a magnitude.
+fn move_currency<'a>(sign: &mut Token<'a>, scale: &mut Token<'a>, english: &English) {
+    let single = singular_magnitude(scale, english);
+    if single.is_none() && !is_magnitude(scale, english) {
+        return;
+    }
+    let Some(plural) = pluralized(&sign.kind, english) else {
+        return;
+    };
+    sign.kind = plural;
+    if let Some(single) = single {
+        scale.kind = single;
+    }
+    std::mem::swap(sign, scale);
+}
+
+/// Whether the token is read as the word for a magnitude, as in `million`, and as
+/// in `millions` after [`magnitudes`] made it singular.
 pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
-    let scales = scales(english);
-    matches!(token.kind, TokenKind::Word(word) if scales.iter().any(|scale| shows(word, scale)))
+    let named = |word: &str| scales(english).iter().any(|scale| shows(word, scale));
+    match &token.kind {
+        TokenKind::Word(word) => named(word),
+        TokenKind::Title { word, .. } => named(word),
+        _ => false,
+    }
 }
 
 /// Whether the token is the plural of the word for a magnitude, as in `millions`.
 pub(super) fn is_plural_magnitude(token: &Token<'_>, english: &English) -> bool {
-    let plurals = scales(english).map(|scale| english.plural(scale));
-    matches!(token.kind, TokenKind::Word(word) if plurals.iter().any(|plural| shows(word, plural)))
+    singular_magnitude(token, english).is_some()
+}
+
+/// Returns the singular for the plural of the word for a magnitude, and `None`
+/// for any other token.
+fn singular_magnitude<'a>(token: &Token<'a>, english: &English) -> Option<TokenKind<'a>> {
+    let TokenKind::Word(written) = token.kind else {
+        return None;
+    };
+    let mut scales = scales(english).into_iter();
+    let word = scales.find(|scale| shows(written, &english.plural(scale)))?;
+    Some(TokenKind::Title {
+        written,
+        word: word.clone(),
+        stop: None,
+    })
 }
 
 fn scales(english: &English) -> [&String; 3] {

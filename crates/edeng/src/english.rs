@@ -202,8 +202,8 @@ fn priced(data: &NumberData, before: &str) -> bool {
         .any(|sign| before.ends_with(sign.as_str()))
 }
 
-/// Whether the word for a magnitude starts `rest`, perhaps after spaces or a
-/// hyphen.
+/// Whether the word for a magnitude or its plural starts `rest`, perhaps after
+/// spaces or a hyphen.
 fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
     let Some(english) = data.english.as_ref() else {
         return false;
@@ -212,7 +212,9 @@ fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
         .strip_prefix(is_hyphen)
         .unwrap_or_else(|| rest.trim_start());
     let scales = [&english.thousand, &english.million, &english.billion];
-    scales.iter().any(|scale| word(after, scale).is_some())
+    let starts = |scale: &str| word(after, scale).is_some();
+    let named = |scale: &&String| starts(scale) || starts(&english.plural(scale));
+    scales.iter().any(named)
 }
 
 /// A proper fraction with a denominator of 2 to 10, 16, 32 or 100 that is no

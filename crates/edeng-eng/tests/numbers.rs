@@ -605,6 +605,61 @@ fn a_range_of_a_sum_keeps_its_magnitude() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_sum_before_a_plural_magnitude_reads_as_before_the_singular() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$5 millions", "five million dollars"),
+        ("$5 mil\u{ad}lions", "five million dollars"),
+        ("5€ billions", "five billion euros"),
+        ("-$5 thousands", "minus five thousand dollars"),
+        ("$2.5 billions", "two point five billion dollars"),
+        ("$2 1/2 millions", "two and one half million dollars"),
+        ("$1/2 millions", "one half million dollars"),
+        (
+            "$1999 millions",
+            "one thousand nine hundred ninety nine million dollars",
+        ),
+        (
+            "$1200-1500 millions",
+            "one thousand two hundred to one thousand five hundred million dollars",
+        ),
+        (
+            "They lost $1200-1500 millions in May.",
+            "They lost one thousand two hundred to one thousand five hundred million dollars in May",
+        ),
+        (
+            "It cost $5 millions. They left.",
+            "It cost five million dollars They left",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_plural_magnitude_without_a_sum_stays_plural() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 millions", "five millions"),
+        ("$5, millions", "five dollars millions"),
+        ("millions $5", "millions five dollars"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_note_on_a_plural_magnitude_of_a_sum_replaces_it() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let note = Note::Respell("seven".to_owned());
+    let input = Input::text("$5 millions").with_note(Span::new(3, 11), note)?;
+    let read = |input: &Input| {
+        let said = engine.phonemize(input).sentences;
+        said.iter().map(Sentence::text).collect::<Vec<_>>()
+    };
+    assert_eq!(read(&input), read(&Input::text("five seven dollars")));
+    Ok(())
+}
+
+#[test]
 fn a_range_does_not_run_into_a_time_or_an_ordinal() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let to = say(&engine, "to");

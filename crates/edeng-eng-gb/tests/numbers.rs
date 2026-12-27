@@ -974,6 +974,19 @@ fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_sum_before_a_plural_magnitude_reads_as_before_the_singular() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("£5 millions", "five million pounds"),
+        (
+            "$1200-1500 millions",
+            "one thousand two hundred to one thousand five hundred million dollars",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence_or_line(
 ) -> Result<(), Box<dyn Error>> {
     let pairs = [

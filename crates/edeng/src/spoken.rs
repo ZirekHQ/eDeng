@@ -63,7 +63,7 @@ fn reading(
     match &token.kind {
         TokenKind::Possessive(owner) => {
             let said = said(before, owner, None, format);
-            let singular = names_one(&said, before.last(), owner, &format.numbers);
+            let singular = names_one(&said, before, owner, &format.numbers);
             possessive(said, singular)
         }
         TokenKind::Decade(years) => decade(said(before, years, None, format), &format.numbers),

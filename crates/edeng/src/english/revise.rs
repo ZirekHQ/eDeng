@@ -208,15 +208,29 @@ pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
 /// The unit or currency after a fraction whose numerator is not 1, or after a
 /// whole number and a fraction, in the plural, as in `3/4 km` and `2 1/2 km`.
 fn plural_unit<'a>(tokens: &[Token<'a>], at: usize, english: &English) -> Option<TokenKind<'a>> {
-    let TokenKind::Value(Value::Fraction { numerator, .. }) = &before(tokens, at, 1)?.kind else {
-        return None;
-    };
-    let whole = before(tokens, at, 2).map(|token| &token.kind);
-    let mixed = matches!(whole, Some(TokenKind::Value(Value::Cardinal { .. })));
-    if !mixed && numerator.as_str().trim_start_matches('0') == "1" {
+    let fraction = matches!(
+        before(tokens, at, 1)?.kind,
+        TokenKind::Value(Value::Fraction { .. })
+    );
+    if !fraction || ends_in_one_part(tokens.get(..at)?) {
         return None;
     }
     pluralized(&tokens.get(at)?.kind, english)
+}
+
+/// Whether `tokens` end in a fraction whose numerator is 1, with no whole number
+/// before it, as in `1/2`.
+pub(super) fn ends_in_one_part(tokens: &[Token<'_>]) -> bool {
+    let mut last = tokens.iter().rev().map(|token| &token.kind);
+    let Some(TokenKind::Value(Value::Fraction { numerator, .. })) = last.next() else {
+        return false;
+    };
+    let mixed = matches!(last.next(), Some(TokenKind::Value(Value::Cardinal { .. })));
+    !mixed && is_one(numerator)
+}
+
+pub(super) fn is_one(digits: &Digits) -> bool {
+    digits.as_str().trim_start_matches('0') == "1"
 }
 
 fn pluralized<'a>(kind: &TokenKind<'a>, english: &English) -> Option<TokenKind<'a>> {

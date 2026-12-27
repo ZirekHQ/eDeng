@@ -244,21 +244,26 @@ fn seen<'a>(line: &str, tokens: Vec<Token<'a>>, format: &TokenFormat) -> Vec<See
 
 /// Reads a unit or currency by itself when a note replaces its amount.
 fn unmeasure(tokens: &mut [Seen<'_>], replaced: &[Span], at: usize, data: &NumberData) {
-    let mut gone = None;
-    for (token, end, said) in tokens {
-        let amount = gone.as_ref();
-        if let Some(alone) = amount.and_then(|amount| uncounted(token, amount, data)) {
+    if replaced.is_empty() {
+        return;
+    }
+    let all: Vec<Token<'_>> = tokens.iter().map(|(token, ..)| token.clone()).collect();
+    let mut gone = false;
+    for (index, (token, end, said)) in tokens.iter_mut().enumerate() {
+        let before = all.get(..index).filter(|_| gone);
+        if let Some(alone) = before.and_then(|before| uncounted(token, before, data)) {
             *said = alone;
         }
         let span = Span::new(at + token.span.start, at + *end);
-        let replaces = matches!(token.kind, TokenKind::Value(_)) && within(replaced, span);
-        gone = replaces.then(|| token.clone());
+        gone = matches!(token.kind, TokenKind::Value(_)) && within(replaced, span);
     }
 }
 
-/// The word of a unit or currency without its `amount`. A sign written before the
-/// amount has no `'s`, because the amount's span holds it.
-fn uncounted(token: &Token<'_>, amount: &Token<'_>, data: &NumberData) -> Option<Vec<Reading>> {
+/// The word of a unit or currency without the amount at the end of `before`, and
+/// never the word for its hundredth. A sign written before the amount has no
+/// `'s`, because the amount's span holds it.
+fn uncounted(token: &Token<'_>, before: &[Token<'_>], data: &NumberData) -> Option<Vec<Reading>> {
+    let amount = before.last()?;
     let owner = token.kind.owner();
     let (TokenKind::Unit { word, .. } | TokenKind::Currency { word, .. }) = owner else {
         return None;
@@ -268,8 +273,16 @@ fn uncounted(token: &Token<'_>, amount: &Token<'_>, data: &NumberData) -> Option
     if *owner == token.kind || token.span.start <= amount.span.start {
         return Some(alone);
     }
-    let singular = names_one(&alone, Some(amount), owner, data);
+    let singular = names_one(&alone, before, &without_hundredth(owner), data);
     Some(possessive(alone, singular))
+}
+
+fn without_hundredth<'a>(owner: &TokenKind<'a>) -> TokenKind<'a> {
+    let mut owner = owner.clone();
+    if let TokenKind::Currency { minor, .. } = &mut owner {
+        *minor = None;
+    }
+    owner
 }
 
 /// The stray characters of a line that no note replaces.

@@ -588,6 +588,73 @@ fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_number_before_a_plural_magnitude_that_ends_the_sentence_or_line_is_no_year(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 millions", "one thousand two hundred millions"),
+        ("1200 thousands.", "one thousand two hundred thousands"),
+        ("1200 BILLIONS?", "one thousand two hundred billions"),
+        ("1200 mil\u{ad}lions.", "one thousand two hundred millions"),
+        (
+            "It cost 1200 millions! They left.",
+            "it cost one thousand two hundred millions they left",
+        ),
+        ("(1200 millions).", "one thousand two hundred millions"),
+        ("1200 millions,", "one thousand two hundred millions"),
+        ("1200 millions...", "one thousand two hundred millions"),
+        ("1200 millions\r\n", "one thousand two hundred millions"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_year_before_a_plural_magnitude_inside_a_sentence_stays_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "In 1945 millions of people died.",
+            "in nineteen forty five millions of people died",
+        ),
+        (
+            "In 1945 millions, perhaps more, died.",
+            "in nineteen forty five millions perhaps more died",
+        ),
+        (
+            "It ended in 1945. Millions.",
+            "it ended in nineteen forty five millions",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limits_of_a_number_before_a_plural_magnitude() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "It cost 1200 millions of dollars.",
+            "it cost twelve hundred millions of dollars",
+        ),
+        (
+            "In 1945 millions\ndied.",
+            "in one thousand nine hundred forty five millions died",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_between_a_month_and_a_final_plural_magnitude_is_no_day() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("In May 5 millions.", "in May five millions"),
+        ("In May 5 millions left.", "in May fifth millions left"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn an_ordinal_of_a_billion_or_more_is_read_as_one() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1000000000th", "one billionth"),

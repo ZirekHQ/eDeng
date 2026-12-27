@@ -5,6 +5,7 @@
 use edeng_normalize::{is_year, Agreement, Digits, English, Meridiem, NumberData, Value};
 
 use super::days::range_days;
+use super::endings::scales_number;
 use super::PERIODS;
 use crate::forms::{is_hyphen, is_range_mark};
 use crate::token::{is_letter, Token, TokenKind};
@@ -35,8 +36,8 @@ fn before<'t, 'a>(tokens: &'t [Token<'a>], at: usize, back: usize) -> Option<&'t
 }
 
 /// The digits of a number that is written as bare digits, with no sign, no mark
-/// that joins it to another number, and no unit, currency, `%`, magnitude word
-/// or fraction after it. Invisible characters in the number do not count.
+/// that joins it to another number, and nothing after it that [`makes_amount`]
+/// accepts. Invisible characters in the number do not count.
 fn bare<'t>(
     tokens: &'t [Token<'_>],
     at: usize,
@@ -50,16 +51,18 @@ fn bare<'t>(
     let written = line.get(token.span.start..token.span.end)?;
     let plain = shows(written, amount.integer.as_str()) && !amount.negative;
     let signed = before(tokens, at, 1).is_some_and(|last| last.kind == TokenKind::Minus);
-    let next = tokens.get(at + 1);
-    let counted = next.is_some_and(|next| makes_amount(next, english));
-    let alone = !signed && !counted && !joined(line, token);
+    let after = tokens.get(at + 1..).unwrap_or_default();
+    let alone = !signed && !makes_amount(after, english) && !joined(line, token);
     (plain && alone).then_some(&amount.integer)
 }
 
-/// Whether the token makes the number before it an amount.
-fn makes_amount(next: &Token<'_>, english: &English) -> bool {
-    let fraction = matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
-    fraction || counts(next) || is_magnitude(next, english)
+/// Whether the tokens after a number make it an amount.
+fn makes_amount(after: &[Token<'_>], english: &English) -> bool {
+    let fraction = |next: &Token<'_>| matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
+    let measured = after
+        .first()
+        .is_some_and(|next| fraction(next) || counts(next));
+    measured || scales_number(after, english)
 }
 
 /// A bare four-digit number, read as a year.
@@ -111,8 +114,8 @@ fn month_days<'a>(
         return None;
     };
     let days = range_days(value, english)?;
-    let next = tokens.get(at + 1);
-    let amount = next.is_some_and(|next| makes_amount(next, english) || half(next).is_some());
+    let next = tokens.get(at + 1..).unwrap_or_default();
+    let amount = makes_amount(next, english) || next.first().and_then(half).is_some();
     let after = line.get(token.span.end..)?;
     let alone = !amount && !joined(line, token) && !starts_compound(after);
     let dated = follows_month(before(tokens, at, 1), line, token.span.start, english);

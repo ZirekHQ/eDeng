@@ -39,10 +39,10 @@ fn is_unit(token: &Token<'_>, data: &NumberData) -> bool {
     matches!(token.kind, TokenKind::Word(word) if data.units.contains_key(&key(word)))
 }
 
-/// Whether the tokens after a range start with a magnitude that makes its ends counts,
-/// as in `1200-1500 million`. A plural magnitude does so only at the end of a sentence
-/// or of the line: in `1939-1945 millions died`, the range is years.
-pub(crate) fn scales_range(after: &[Token<'_>], english: &English) -> bool {
+/// Whether the tokens after a number or a range start with a magnitude that makes it a
+/// count, as in `1200 million` and `1200-1500 million`. A plural magnitude does so only
+/// at the end of a sentence or of the line: in `1945 millions died`, the number is a year.
+pub(crate) fn scales_number(after: &[Token<'_>], english: &English) -> bool {
     let Some((scale, rest)) = after.split_first() else {
         return false;
     };

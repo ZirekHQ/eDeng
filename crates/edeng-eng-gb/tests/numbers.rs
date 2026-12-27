@@ -1002,6 +1002,19 @@ fn a_magnitude_counts_as_one_in_any_letter_case() -> Result<(), Box<dyn Error>> 
 }
 
 #[test]
+fn a_number_before_a_plural_magnitude_that_ends_the_sentence_or_line_is_a_count(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 millions.", "one thousand two hundred millions"),
+        ("1200 thousands:", "one thousand two hundred thousands"),
+        ("In May 5 millions.", "in May five millions"),
+        ("In May 5-6 millions.", "in May five to six millions"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence_or_line(
 ) -> Result<(), Box<dyn Error>> {
     let pairs = [

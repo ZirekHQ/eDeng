@@ -441,6 +441,27 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
   - Limit: a word with another sound in British English, such as `aluminium` or `aeroplane`, is not a spelling and has no pair.
 - Limit: the rules leave the other unstressed vowels as CMUdict has them, such as those of `market`, `cabin` and `possible`, where British speakers differ or the letters do not decide. Names get the rules of common words.
 
+### Kurmanji sound coverage lists
+
+`cargo xtask kmr-sounds <sentences.txt> <commit>` picks the words and sentences that native speakers transcribe for the clean Kurmanji tables (#81). The lists show the letters at the start, in the middle and at the end of a word, alone as a word, next to each other in a word, and across the gap between two words. No candidate word of two or more letters starts with `u` or `û`, so the lists lack those two starts. The command prints each target that the lists lack.
+
+- **Source:** the Kurmanji sentences of [Common Voice](https://github.com/common-voice/common-voice), `server/data/kmr/sentence-collector.txt`, under CC0 1.0. `source.toml` beside the lists names the commit. The corpus is not in the repository.
+- **Place:** `xtask/data/kmr-sounds/`. The lists have no sounds yet and belong to no pack. `crates/edeng-kmr` holds the eSpeak-derived data under GPL-3.0-or-later, so a list there would mix the two origins. The clean pack takes the rows when it exists.
+  - Alternative, `crates/edeng-kmr/tests/`: not taken, because #81 asks that no row of the new tables comes from that folder, and the audit of that folder could not tell the two origins apart.
+  - Alternative, a new pack crate now: not taken, because a pack needs rules and a sound set, and neither exists.
+- **Candidates:** a word is a candidate when the corpus writes it at least 3 times in lower case with only the 31 letters of the alphabet. A name is always written with a capital, so it is never counted. A typing error is rare, so it stays under the limit.
+  - Alternative, every word of the corpus: not taken, because names, foreign words and typing errors bring letter pairs that Kurmanji does not have, and speakers do not know the words.
+- **Selection:** a greedy set cover. Each step takes the word with the most targets that the list lacks, then the most frequent word, then the first in the alphabet. It runs three times, for words of frequency 50, 10 and 3, so that a frequent word is taken before a rare one. The same corpus gives the same list.
+  - Alternative, one run over all candidates: not taken, because it prefers long rare words, which speakers know less well.
+  - Alternative, the smallest possible list: not taken, because the exact problem is NP-hard and the greedy list is small enough to review.
+- **Sentences:** a sentence is a candidate when it has 2 to 8 words and each is a candidate word. Two letters meet across words only when no punctuation stands between the words. Of two sentences with the same gain, the shorter is taken.
+- **No sounds:** the command writes no sounds. Only a native speaker fills the `sounds`, `reviewer` and `date` columns.
+- **Second run:** the command keeps each filled row as it is. When a new list lacks the text of a filled row, it names the row, fails and changes no file. A header or a row that it can not read is an error too, because a list saved with another separator would otherwise look empty and lose its sounds.
+  - Alternative, add the lost row to the new list: not taken, because the list would then no longer follow from the corpus alone, and nobody would decide whether the row still belongs there.
+  - Alternative, refuse to run when any row is filled: not taken, because nobody could then take a newer corpus.
+- **Audit:** the `data` step of `cargo xtask check` rejects a row that names eSpeak, `dengjen` or eDeng, a row that is filled only in part, and a `source.toml` that names another corpus or licence. A source name counts only at the start of a word or after a mark in it, so the reviewer `James Peake` is valid.
+  - Alternative, reject a row whose sounds equal those of `crates/edeng-kmr`: not taken, because a speaker who transcribes a word correctly can give the same sounds. The audit can not see that sounds were copied, so a reviewer still asks the speaker.
+
 ## 12. Licence and distribution
 
 - eDeng is MPL-2.0, except `edeng-kmr`, which is GPL-3.0-or-later. A program that includes `edeng-kmr` is distributed under GPL-3.0-or-later.

@@ -2,9 +2,9 @@
 
 use std::mem;
 
-use edeng_normalize::{is_year, Amount, English, NumberData, Piece, Value};
+use edeng_normalize::{is_year, Amount, Digits, English, NumberData, Piece, Value};
 
-use super::revise::{counts, is_magnitude};
+use super::revise::{counts, ends_in_one_part, is_magnitude, is_one};
 use crate::expand::{is_amount, key};
 use crate::token::{Token, TokenKind};
 use crate::visible::shows;
@@ -164,13 +164,88 @@ fn is_round(amount: &Amount) -> bool {
     amount.fraction.is_none() && amount.integer.as_str().ends_with('0')
 }
 
-/// `said` with `'s` at the end of its last word. A plural, as in `two thirds`,
-/// sounds the same with the ending and stays as it is.
-pub(crate) fn possessive(mut said: Vec<Piece>) -> Vec<Piece> {
-    if let Some(word) = last_word(&mut said).filter(|word| !word.ends_with('s')) {
+/// `said` with `'s` at the end of its last word. A plural that ends in `s`, as in
+/// `two thirds`, sounds the same with the ending and stays as it is. `singular`
+/// says that the last word is no plural.
+pub(crate) fn possessive(mut said: Vec<Piece>, singular: bool) -> Vec<Piece> {
+    let takes = |word: &&mut String| singular || !word.ends_with('s');
+    if let Some(word) = last_word(&mut said).filter(takes) {
         word.push_str("'s");
     }
     said
+}
+
+/// Whether `said` ends in the singular word of the unit or currency `owner`,
+/// which counts the amount at the end of `before`. A word whose plural is the
+/// word itself is singular only for an amount of one or a fraction such as `1/2`.
+pub(crate) fn names_one(
+    said: &[Piece],
+    before: &[Token<'_>],
+    owner: &TokenKind<'_>,
+    data: &NumberData,
+) -> bool {
+    let Some((Piece::Word(last) | Piece::Written(last), english)) =
+        said.last().zip(data.english.as_ref())
+    else {
+        return false;
+    };
+    let counted = before.last().and_then(|amount| counted(amount, owner));
+    let hundredth = matches!(counted, Some(Counted::Hundredths(_)));
+    let one = || ends_in_one_part(before) || counted.is_some_and(Counted::is_one);
+    is_singular(last, owner, hundredth, data) && (english.plural(last) != *last || one())
+}
+
+/// Whether `last` is the singular word of `owner` as the pack lists it. With
+/// `counts_hundredths`, or for the hundredth sign of a split sum, only the word
+/// for the hundredth of that currency matches. The token's own word can already
+/// be a plural.
+fn is_singular(
+    last: &String,
+    owner: &TokenKind<'_>,
+    counts_hundredths: bool,
+    data: &NumberData,
+) -> bool {
+    match owner {
+        TokenKind::Unit { written, .. } => data.units.get(&key(written)) == Some(last),
+        TokenKind::Currency {
+            code, hundredth, ..
+        } if counts_hundredths || *hundredth => data.minor.get(code) == Some(last),
+        TokenKind::Currency { code, .. } => data.currencies.get(code) == Some(last),
+        _ => false,
+    }
+}
+
+/// The digits that the last word of an amount counts.
+#[derive(Clone, Copy)]
+enum Counted<'t> {
+    Whole(&'t Digits),
+    Hundredths(&'t Digits),
+}
+
+impl Counted<'_> {
+    fn is_one(self) -> bool {
+        let (Self::Whole(digits) | Self::Hundredths(digits)) = self;
+        is_one(digits)
+    }
+}
+
+/// The digits of `amount` that its last word counts: a whole number, or the
+/// hundredths of a sum, or the whole part of a sum whose hundredths are `00`.
+/// Any other amount, as in `1.0` and `1/2`, has none.
+fn counted<'t>(amount: &'t Token<'_>, owner: &TokenKind<'_>) -> Option<Counted<'t>> {
+    let TokenKind::Value(Value::Cardinal { amount, .. }) = &amount.kind else {
+        return None;
+    };
+    let whole = Counted::Whole(&amount.integer);
+    let Some(part) = &amount.fraction else {
+        return Some(whole);
+    };
+    let sum = matches!(owner, TokenKind::Currency { minor: Some(_), .. });
+    let counted = match part.as_str() {
+        "00" => whole,
+        _ => Counted::Hundredths(part),
+    };
+    (sum && part.as_str().len() == 2).then_some(counted)
 }
 
 /// `said` with its last word in the plural.

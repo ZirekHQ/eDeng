@@ -4,7 +4,7 @@ use edeng_normalize::{
     speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
 };
 
-use crate::english::{decade, names_magnitude, possessive};
+use crate::english::{decade, names_magnitude, names_one, possessive};
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -61,7 +61,11 @@ fn reading(
     format: &TokenFormat,
 ) -> Vec<Piece> {
     match &token.kind {
-        TokenKind::Possessive(number) => possessive(said(before, number, None, format)),
+        TokenKind::Possessive(owner) => {
+            let said = said(before, owner, None, format);
+            let singular = names_one(&said, before, owner, &format.numbers);
+            possessive(said, singular)
+        }
         TokenKind::Decade(years) => decade(said(before, years, None, format), &format.numbers),
         kind => said(before, kind, next, format),
     }
@@ -297,9 +301,12 @@ fn measure(
     let amount = amount.clone();
     match next {
         TokenKind::Unit { written, .. } => Some(unit(amount, key(written), data)),
-        TokenKind::Currency { word, code, .. } => {
-            money(value, amount, (word, code.as_deref()), data)
-        }
+        TokenKind::Currency {
+            word,
+            hundredth: true,
+            ..
+        } => hundredths(value, &amount, word, data),
+        TokenKind::Currency { code, .. } => money(amount, code, data),
         _ => None,
     }
 }
@@ -331,19 +338,21 @@ fn several(
     Some((ends(value, english, data)?, vec![word]))
 }
 
-/// `measure` for an English sum. The word for one hundredth has no currency
-/// code, so it is counted by itself.
-fn money(
+/// `measure` for the hundredths of an English sum, whose `word` is counted by
+/// itself.
+fn hundredths(
     value: &Value,
-    amount: Amount,
-    (word, code): (&str, Option<&str>),
+    amount: &Amount,
+    word: &str,
     data: &NumberData,
 ) -> Option<(Vec<Piece>, Vec<Piece>)> {
-    let english = data.english.as_ref()?;
-    let Some(code) = code else {
-        let word = Piece::Written(english.counted(&amount, word));
-        return Some((speak(value, data), vec![word]));
-    };
+    let word = data.english.as_ref()?.counted(amount, word);
+    Some((speak(value, data), vec![Piece::Written(word)]))
+}
+
+/// `measure` for an English sum.
+fn money(amount: Amount, code: &str, data: &NumberData) -> Option<(Vec<Piece>, Vec<Piece>)> {
+    data.english.as_ref()?;
     let zero = amount.integer.as_str() == "0";
     Some(split(&Value::money(amount, code.to_string()), zero, data))
 }

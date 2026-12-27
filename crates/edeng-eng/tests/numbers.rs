@@ -730,6 +730,159 @@ fn a_possessive_s_after_an_amount_ends_its_last_word() -> Result<(), Box<dyn Err
     Ok(())
 }
 
+/// The pack with a unit and a currency whose words end in `s`, and with the rows
+/// `plurals` added to its table of plurals.
+fn with_words_in_s(plurals: &str) -> Result<Phonemizer, Box<dyn Error>> {
+    let manifest = edeng_eng::MANIFEST
+        .replace("plurals = { ", &format!("plurals = {{ {plurals}"))
+        .replace("[numbers.units]", "[numbers.units]\nS = \"siemens\"")
+        .replace(
+            "[numbers.currencies]",
+            "[numbers.currencies]\nGRD = { sign = \"₯\", word = \"talaris\", minor = \"leptas\" }",
+        );
+    Ok(Phonemizer::from_toml_named("language.toml", &manifest)?)
+}
+
+#[test]
+fn a_singular_word_that_ends_in_s_keeps_its_possessive_s() -> Result<(), Box<dyn Error>> {
+    let engine = with_words_in_s("")?;
+    let pairs = [
+        ("1 S's end", "one siemens's end"),
+        ("1 S’s end", "one siemens's end"),
+        ("-1 S's end", "minus one siemens's end"),
+        ("₯1's end", "one talaris's end"),
+        ("1₯'s end", "one talaris's end"),
+        ("₯0.01's end", "one leptas's end"),
+        ("₯1.01's end", "one talaris and one leptas's end"),
+        ("5 S's end", "five siemenss end"),
+        ("2/3's end", "two thirds end"),
+        ("5₯01's end", "five talaris one leptas's end"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    let notes = [
+        ("1 S's end", (0, 1), "seven siemens's end"),
+        ("3/4 S's end", (0, 3), "seven siemenss end"),
+        ("3/4 km's end", (0, 3), "seven kilometers end"),
+    ];
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    for (text, (start, end), spoken) in notes {
+        let note = Note::Respell("seven".to_owned());
+        let input = Input::text(text).with_note(Span::new(start, end), note)?;
+        let said = engine.phonemize(&input).sentences;
+        let plain = engine.phonemize(&Input::text(spoken)).sentences;
+        assert_eq!(texts(&said), texts(&plain), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_unchanged_plural_that_ends_in_s_gets_no_second_possessive_s() -> Result<(), Box<dyn Error>> {
+    let plurals = "siemens = \"siemens\", talaris = \"talaris\", leptas = \"leptas\", ";
+    let engine = with_words_in_s(plurals)?;
+    let pairs = [
+        ("1 S's end", "one siemens's end"),
+        ("5 S's end", "five siemens end"),
+        ("5-10 S's end", "five to ten siemens end"),
+        ("1.00 S's end", "one point zero zero siemens end"),
+        ("₯1's end", "one talaris's end"),
+        ("₯1.00's end", "one talaris's end"),
+        ("₯0.01's end", "one leptas's end"),
+        ("₯1.01's end", "one talaris and one leptas's end"),
+        ("₯2.01's end", "two talaris and one leptas's end"),
+        ("₯1.02's end", "one talaris and two leptas end"),
+        ("₯2.00's end", "two talaris end"),
+        ("5₯01's end", "five talaris one leptas's end"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_fraction_of_one_counts_an_unchanged_plural_as_singular() -> Result<(), Box<dyn Error>> {
+    let changed = with_words_in_s("")?;
+    let unchanged = with_words_in_s("siemens = \"siemens\", talaris = \"talaris\", ")?;
+    for engine in [&changed, &unchanged] {
+        let said = say(engine, "1/2 S's end");
+        assert_eq!(said, say(engine, "one half siemens's end"));
+        let said = say(engine, "1/2₯'s end");
+        assert_eq!(said, say(engine, "one half talaris's end"));
+    }
+    let pairs = [
+        ("3/4 S's end", "three quarters siemens end"),
+        ("2 1/2 S's end", "two and one half siemens end"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&unchanged, text), say(&unchanged, spoken), "{text}");
+    }
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let notes = [
+        ("1/2 S's end", (0, 3), "seven siemens's end"),
+        ("3/4 S's end", (0, 3), "seven siemens end"),
+        ("1₯'s end", (0, 1), "seven talaris's end"),
+        ("1.00₯'s end", (0, 4), "seven talaris end"),
+    ];
+    for (text, (start, end), spoken) in notes {
+        let note = Note::Respell("seven".to_owned());
+        let input = Input::text(text).with_note(Span::new(start, end), note)?;
+        let said = unchanged.phonemize(&input).sentences;
+        let plain = unchanged.phonemize(&Input::text(spoken)).sentences;
+        assert_eq!(texts(&said), texts(&plain), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_plural_that_is_also_the_word_for_a_hundredth_stays_a_plural() -> Result<(), Box<dyn Error>> {
+    let manifest = edeng_eng::MANIFEST.replace(
+        "[numbers.currencies]",
+        "[numbers.currencies]\nGRD = { sign = \"₯\", word = \"talaris\", minor = \"talariss\" }",
+    );
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("₯1's end", "one talaris's end"),
+        ("₯2's end", "two talariss end"),
+        ("₯2.00's end", "two talariss end"),
+        (
+            "₯5.01 million's end",
+            "five point zero one million talariss end",
+        ),
+        ("₯0.01's end", "one talariss's end"),
+        ("₯2.01's end", "two talariss and one talariss's end"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    let note = Note::Respell("seven".to_owned());
+    let input = Input::text("2.01₯'s end").with_note(Span::new(0, 4), note)?;
+    let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();
+    let said = engine.phonemize(&input).sentences;
+    let plain = engine.phonemize(&Input::text("seven talaris's end"));
+    assert_eq!(texts(&said), texts(&plain.sentences));
+    Ok(())
+}
+
+#[test]
+fn a_split_sum_ignores_the_hundredth_word_of_another_currency() -> Result<(), Box<dyn Error>> {
+    let manifest = edeng_eng::MANIFEST.replace(
+        "[numbers.currencies]",
+        "[numbers.currencies]\nGRD = { sign = \"₯\", word = \"drachma\", minor = \"talaris\" }\nXTS = { sign = \"₰\", word = \"florin\", minor = \"talariss\" }",
+    );
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("5₯02's end", "five drachmas two talariss end"),
+        ("5₯01's end", "five drachmas one talaris's end"),
+        ("5₰01's end", "five florins one talariss's end"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
 #[test]
 fn a_magnitude_without_a_currency_keeps_its_possessive_s() -> Result<(), Box<dyn Error>> {
     let pairs = [

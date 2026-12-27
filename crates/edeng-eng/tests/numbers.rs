@@ -420,6 +420,46 @@ fn counted_range_ends_are_no_years() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand two hundred to one thousand five hundred";
+    let people = format!("{counts} people");
+    let pairs = [
+        ("1,200-1,500 people", people.as_str()),
+        ("1,200–1,500 people", people.as_str()),
+        ("1,200-1500 people", people.as_str()),
+        ("1200-1,500 people", people.as_str()),
+        ("1,200-1,500", counts),
+        (
+            "1,200.5-1,500",
+            "one thousand two hundred point five to one thousand five hundred",
+        ),
+        (
+            "1200-1500 people",
+            "twelve hundred to fifteen hundred people",
+        ),
+        (
+            "1914-1918, he said",
+            "nineteen fourteen to nineteen eighteen he said",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_with_a_group_mark_starts_no_short_year_or_decade() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1,980-90", "one thousand nine hundred eighty ninety"),
+        (
+            "1,980-1,990s",
+            "one thousand nine hundred eighty to one thousand nine hundred ninety s",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Error>> {
     let counts = "one thousand two hundred to one thousand five hundred";
     let said = |end: &str| format!("{counts} {end}");

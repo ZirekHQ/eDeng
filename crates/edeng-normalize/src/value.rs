@@ -137,6 +137,8 @@ pub enum Value {
         from: Amount,
         /// Where the span ends.
         to: Amount,
+        /// Whether both ends are counts, which are never read as years.
+        counted: bool,
     },
     /// An abbreviation as written.
     #[non_exhaustive]
@@ -212,9 +214,16 @@ impl Value {
         }
     }
 
-    /// Builds a [`Value::Range`].
+    /// Builds a [`Value::Range`] whose ends may be years.
     pub fn range(from: Amount, to: Amount) -> Self {
-        Self::Range { from, to }
+        let counted = false;
+        Self::Range { from, to, counted }
+    }
+
+    /// Builds a [`Value::Range`] whose ends are counts.
+    pub fn count_range(from: Amount, to: Amount) -> Self {
+        let counted = true;
+        Self::Range { from, to, counted }
     }
 
     /// Builds a [`Value::Abbreviation`].

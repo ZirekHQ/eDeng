@@ -234,15 +234,28 @@ fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value
 
 /// Two numbers joined by a hyphen or a dash, the second the higher or the last
 /// two digits of a later year, as in `5-10` and `2024-25`. No hyphen or dash
-/// joins a third number to them.
+/// joins a third number to them. A group mark in either end makes both counts,
+/// as in `1,200-1,500`.
 fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &'a str)> {
     let (from, low, rest) = end(data, text)?;
     let (to, high, rest) = end(data, rest.strip_prefix(is_range_mark)?)?;
     let joined = chains(visible_chars(before).rev()) || follows_ordinal(data, before);
     let alone = !joined && !chains(visible_chars(rest)) && !continues(data, rest);
-    let rising = from < to || is_short_year(&low, &high);
+    let grouped = is_grouped(data, text.strip_suffix(rest)?);
+    let rising = from < to || (!grouped && is_short_year(&low, &high));
     let found = alone && rising && !is_phone(&low, &high);
-    found.then(|| (Value::range(low, high), rest))
+    found.then(|| (span(grouped, low, high), rest))
+}
+
+fn span(counted: bool, low: Amount, high: Amount) -> Value {
+    if counted {
+        return Value::count_range(low, high);
+    }
+    Value::range(low, high)
+}
+
+fn is_grouped(data: &NumberData, written: &str) -> bool {
+    !data.group.is_empty() && written.contains(data.group.as_str())
 }
 
 /// Whether `before` ends with an ordinal in digits and a hyphen or an en dash,

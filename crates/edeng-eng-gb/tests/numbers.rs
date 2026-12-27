@@ -961,6 +961,19 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
 }
 
 #[test]
+fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "1,200-1,550 people",
+            "one thousand two hundred to one thousand five hundred and fifty people",
+        ),
+        ("1200-1550 people", "twelve hundred to fifteen fifty people"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence_or_line(
 ) -> Result<(), Box<dyn Error>> {
     let pairs = [

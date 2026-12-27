@@ -169,11 +169,13 @@ fn is_counted(token: &Token<'_>, english: &English) -> bool {
 }
 
 /// Whether the number is a year that ends in 0, or a range from a year to a whole
-/// number that ends in 0, as in `1990-2000` and `1980-90`.
+/// number that ends in 0, as in `1990-2000` and `1980-90`. A range of counts is neither.
 fn ends_in_decade(kind: &TokenKind<'_>) -> bool {
     match kind {
         TokenKind::Value(Value::Year { digits, .. }) => digits.as_str().ends_with('0'),
-        TokenKind::Value(Value::Range { from, to, .. }) => is_year(from) && is_round(to),
+        TokenKind::Value(Value::Range {
+            from, to, counted, ..
+        }) => !counted && is_year(from) && is_round(to),
         _ => false,
     }
 }

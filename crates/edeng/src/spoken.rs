@@ -131,20 +131,16 @@ fn amount(value: &Value, after: &[Token<'_>], data: &NumberData) -> Vec<Piece> {
 /// The ends of a range before a magnitude, as in `1200-1500 million`.
 fn scaled(value: &Value, after: &[Token<'_>], data: &NumberData) -> Option<Vec<Piece>> {
     let english = data.english.as_ref()?;
-    scales_range(after, english).then(|| ends(value, english, data))?
+    scales_range(after, english).then(|| ends(value, data))?
 }
 
 /// The two ends of a range as counts, which are never read as years, or none
 /// when `value` is no range.
-fn ends(value: &Value, english: &English, data: &NumberData) -> Option<Vec<Piece>> {
+fn ends(value: &Value, data: &NumberData) -> Option<Vec<Piece>> {
     let Value::Range { from, to, .. } = value else {
         return None;
     };
-    let count = |end: &Amount| speak(&Value::cardinal(end.clone(), Agreement::default()), data);
-    let mut out = count(from);
-    out.push(Piece::Word(english.to.clone()));
-    out.extend(count(to));
-    Some(out)
+    Some(speak(&Value::count_range(from.clone(), to.clone()), data))
 }
 
 /// What is said for a number, after "and" if it is the fraction of a mixed
@@ -337,7 +333,7 @@ fn several(
         return None;
     };
     let word = Piece::Written(english.plural(word));
-    Some((ends(value, english, data)?, vec![word]))
+    Some((ends(value, data)?, vec![word]))
 }
 
 /// `measure` for the hundredths of an English sum, whose `word` is counted by

@@ -115,6 +115,11 @@ fn frequencies_leave_out_tokens_with_other_characters() {
 }
 
 #[test]
+fn a_word_with_a_combining_mark_is_not_counted_without_the_mark() {
+    assert!(frequencies("he\u{0302} \u{0327}ce").is_empty());
+}
+
+#[test]
 fn cover_picks_the_word_with_the_most_new_targets_first() {
     let candidates = [word("ab", 9), word("abab", 1)];
     assert_eq!(picked(&candidates, &[1]), ["abab"]);

@@ -103,9 +103,14 @@ fn is_word(word: &str) -> bool {
     !word.is_empty() && word.chars().all(is_letter)
 }
 
-/// A token without the punctuation around it.
+fn is_combining_mark(c: char) -> bool {
+    ('\u{0300}'..='\u{036F}').contains(&c)
+}
+
+/// A token without the punctuation around it. A combining mark stays, so that
+/// the token is no word instead of another word.
 fn core(token: &str) -> &str {
-    token.trim_matches(|c: char| !c.is_alphanumeric())
+    token.trim_matches(|c: char| !c.is_alphanumeric() && !is_combining_mark(c))
 }
 
 /// How often the corpus writes each word in lower case with Kurmanji letters
@@ -178,7 +183,7 @@ fn gain(candidate: &Candidate, missing: &BTreeSet<Target>) -> usize {
 }
 
 /// The candidate of at least rank `tier` with the most missing targets, then
-/// the highest rank, then the first text.
+/// the highest rank, then the first text in code point order.
 fn best<'c>(
     candidates: &'c [Candidate],
     missing: &BTreeSet<Target>,
@@ -308,7 +313,9 @@ fn list(old: &Current, file: &Path, first: &str, picked: &[String]) -> Result<St
 }
 
 /// Writes the lists and their source file to `dir`, or nothing when a filled
-/// row would be lost or a list there can not be read.
+/// row would be lost or a list there can not be read. Writes the two lists,
+/// then `source.toml`, so an error while writing can leave some of them old.
+/// The next run that succeeds writes all three.
 fn write_lists(dir: &Path, lists: &Lists, commit: &str) -> Result<(), Box<dyn Error>> {
     let (words, sentences) = (dir.join("words.tsv"), dir.join("sentences.tsv"));
     let old_words = Current::read(words.clone())?;

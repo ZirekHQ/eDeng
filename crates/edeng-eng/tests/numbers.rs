@@ -654,6 +654,34 @@ fn a_range_with_a_short_year_stays_years_before_a_magnitude() -> Result<(), Box<
 }
 
 #[test]
+fn a_range_with_a_short_year_stays_years_before_a_unit() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1980-90 km", "nineteen eighty to ninety kilometers"),
+        ("1980–90km", "nineteen eighty to ninety kilometers"),
+        (
+            "1980-90 km's end",
+            "nineteen eighty to ninety kilometers end",
+        ),
+        ("1999-00 km", "nineteen ninety nine to oh oh kilometers"),
+        ("1980-90%", "nineteen eighty to ninety percent"),
+        (
+            "1200-1500 km",
+            "one thousand two hundred to one thousand five hundred kilometers",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_sum_with_a_short_end_stays_a_count_without_a_magnitude() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand nine hundred eighty to ninety dollars";
+    let pairs = [("$1980-90", counts), ("1980-90 $", counts)];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_sum_that_looks_like_a_short_year_stays_a_count() -> Result<(), Box<dyn Error>> {
     let counts = "one thousand nine hundred eighty to ninety million";
     let said = |end: &str| format!("{counts} {end}");

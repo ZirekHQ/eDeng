@@ -331,7 +331,8 @@ fn split(named: &Value, zero: bool, data: &NumberData) -> (Vec<Piece>, Vec<Piece
     (before, from)
 }
 
-/// `measure` for a range, whose unit or currency is plural.
+/// `measure` for a range, whose unit or currency is plural. The ends are counts,
+/// but a range that can only be years keeps them before a unit.
 fn several(
     value: &Value,
     next: &TokenKind<'_>,
@@ -342,7 +343,13 @@ fn several(
         return None;
     };
     let word = Piece::Written(english.plural(word));
-    Some((ends(value, data)?, vec![word]))
+    let years = matches!(next, TokenKind::Unit { .. }) && is_year_range(value);
+    let said = if years {
+        speak(value, data)
+    } else {
+        ends(value, data)?
+    };
+    Some((said, vec![word]))
 }
 
 /// `measure` for the hundredths of an English sum, whose `word` is counted by

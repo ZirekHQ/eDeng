@@ -964,6 +964,7 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
 fn a_range_with_a_short_year_stays_years_before_a_magnitude() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1980-90 million.", "nineteen eighty to ninety million"),
+        ("1980-90 km", "nineteen eighty to ninety kilometres"),
         (
             "1999-00 millions.",
             "nineteen ninety nine to oh oh millions",

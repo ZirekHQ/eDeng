@@ -4,7 +4,7 @@ use edeng_normalize::{Amount, Digits, English, NumberData, Value};
 use unicode_normalization::char::is_combining_mark;
 
 use super::endings::is_round;
-use super::revise::{joins_numbers, scales};
+use super::revise::{joins_numbers, names_scale, scales};
 use super::{end, ends_run, is_grouped, starts_run};
 use crate::expand::key;
 use crate::forms::{is_hyphen, is_range_mark};
@@ -135,10 +135,13 @@ fn has_phone_digits(low: &Amount, high: &Amount) -> bool {
     whole && is_code(low.integer.as_str()) && high.integer.as_str().len() == 4
 }
 
-/// Whether a currency sign at the end of `before`, perhaps before a gap, belongs
-/// to the number after it, and not to one before it as in `5€ 555-1234`.
+/// Whether a currency sign at the end of `before`, perhaps before a gap or a minus
+/// sign, belongs to the number after it, and not to one before it as in
+/// `5€ 555-1234`.
 fn sign_leads(data: &NumberData, before: &str) -> bool {
     let text = before.trim_end_matches(is_gap);
+    let text = text.strip_suffix(['-', '−']).unwrap_or(text);
+    let text = text.trim_end_matches(is_gap);
     let apart = text.len() < before.len();
     let taken = |more: &str| apart && more.ends_with(|c: char| c.is_ascii_digit());
     let mut signs = data.signs.keys();
@@ -184,7 +187,8 @@ fn word_after(rest: &str) -> &str {
 }
 
 /// Whether the word at the start of `rest`, perhaps after a gap or a hyphen, is
-/// the word for a unit, a currency or its hundredths, a percentage or a magnitude.
+/// the word for a unit, a currency or its hundredths, a percentage or a magnitude,
+/// or a title that is read as a magnitude.
 fn name_follows(data: &NumberData, rest: &str) -> bool {
     let Some(english) = &data.english else {
         return false;
@@ -194,7 +198,8 @@ fn name_follows(data: &NumberData, rest: &str) -> bool {
         let shown = |word: &str| !word.is_empty() && shows_in_any_case(written, word);
         shown(word) || shown(&english.plural(word))
     };
-    names(data, english).any(named)
+    let title = data.titles.get(&key(written));
+    names(data, english).any(named) || title.is_some_and(|word| names_scale(word, english))
 }
 
 /// The words for the units, the currencies and their hundredths, a percentage and

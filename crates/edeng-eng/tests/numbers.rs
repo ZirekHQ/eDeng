@@ -1580,6 +1580,52 @@ fn a_title_that_is_read_as_a_magnitude_counts_as_one() -> Result<(), Box<dyn Err
 }
 
 #[test]
+fn a_title_that_is_read_as_a_magnitude_makes_three_digits_and_four_a_range(
+) -> Result<(), Box<dyn Error>> {
+    let titles = "[numbers.titles]\nmn = \"million\"\nmns = \"millions\"";
+    let manifest = edeng_eng::MANIFEST.replace("[numbers.titles]", titles);
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("555-1234 mn", "555-1234 million"),
+        ("212 555-1234 mn", "212 555-1234 million"),
+        ("555-1234 mns.", "555-1234 millions."),
+        ("555-1234 Dr", "555-1234 doctor"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_title_that_is_read_as_a_plural_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
+    let titles = "[numbers.titles]\nmns = \"millions\"";
+    let manifest = edeng_eng::MANIFEST.replace("[numbers.titles]", titles);
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("$5 mns", "five million dollars"),
+        ("$5 mns. of debt", "five million dollars of debt"),
+        ("$5-10 mns", "five to ten million dollars"),
+        ("1200 mns.", "one thousand two hundred millions."),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_minus_sign_after_a_currency_sign_keeps_the_amount() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let telephone = say(&engine, "five five five one two three four").join(" ");
+    for text in ["$-555-1234", "$−555-1234", "$ -555-1234", "$-212-555-1234"] {
+        let said = say(&engine, text).join(" ");
+        assert!(!said.contains(&telephone), "{text}: {said}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_note_on_an_amount_covers_the_possessive_s_that_touches_it() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();

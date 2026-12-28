@@ -238,16 +238,34 @@ pub(super) fn is_plural_magnitude(token: &Token<'_>, english: &English) -> bool 
 /// Returns the singular for the plural of the word for a magnitude, and `None`
 /// for any other token.
 fn singular_magnitude<'a>(token: &Token<'a>, english: &English) -> Option<TokenKind<'a>> {
-    let TokenKind::Word(written) = token.kind else {
-        return None;
+    let (written, spoken, stop) = match &token.kind {
+        TokenKind::Word(written) => (*written, *written, None),
+        TokenKind::Title {
+            written,
+            word,
+            stop,
+        } => (*written, word.as_str(), *stop),
+        _ => return None,
     };
-    let mut scales = scales(english).into_iter();
-    let word = scales.find(|scale| shows_in_any_case(written, &english.plural(scale)))?;
+    let word = singular_scale(spoken, english)?.clone();
     Some(TokenKind::Title {
         written,
-        word: word.clone(),
-        stop: None,
+        word,
+        stop,
     })
+}
+
+/// The word for a magnitude whose plural is `word` in any letter case.
+fn singular_scale<'a>(word: &str, english: &'a English) -> Option<&'a String> {
+    let mut scales = scales(english).into_iter();
+    scales.find(|scale| shows_in_any_case(word, &english.plural(scale)))
+}
+
+/// Whether `word` is the word for a magnitude or its plural, in any letter case.
+pub(super) fn names_scale(word: &str, english: &English) -> bool {
+    let mut scales = scales(english).into_iter();
+    let single = scales.any(|scale| shows_in_any_case(word, scale));
+    single || singular_scale(word, english).is_some()
 }
 
 pub(super) fn scales(english: &English) -> [&String; 3] {

@@ -5,10 +5,12 @@
 use edeng_normalize::{is_year, Agreement, Digits, English, Meridiem, NumberData, Value};
 
 use super::days::range_days;
+use super::endings::scales_number;
 use super::PERIODS;
+use crate::expand::key;
 use crate::forms::{is_hyphen, is_range_mark};
 use crate::token::{is_letter, Token, TokenKind};
-use crate::visible::{shows, visible_chars};
+use crate::visible::{shows, shows_in_any_case, visible_chars};
 
 /// Rewrites the tokens whose reading depends on their neighbours.
 pub(crate) fn revise(tokens: &mut [Token<'_>], line: &str, data: &NumberData) {
@@ -35,8 +37,8 @@ fn before<'t, 'a>(tokens: &'t [Token<'a>], at: usize, back: usize) -> Option<&'t
 }
 
 /// The digits of a number that is written as bare digits, with no sign, no mark
-/// that joins it to another number, and no unit, currency, `%`, magnitude word
-/// or fraction after it. Invisible characters in the number do not count.
+/// that joins it to another number, and nothing after it that [`makes_amount`]
+/// accepts. Invisible characters in the number do not count.
 fn bare<'t>(
     tokens: &'t [Token<'_>],
     at: usize,
@@ -50,16 +52,18 @@ fn bare<'t>(
     let written = line.get(token.span.start..token.span.end)?;
     let plain = shows(written, amount.integer.as_str()) && !amount.negative;
     let signed = before(tokens, at, 1).is_some_and(|last| last.kind == TokenKind::Minus);
-    let next = tokens.get(at + 1);
-    let counted = next.is_some_and(|next| makes_amount(next, english));
-    let alone = !signed && !counted && !joined(line, token);
+    let after = tokens.get(at + 1..).unwrap_or_default();
+    let alone = !signed && !makes_amount(after, english) && !joined(line, token);
     (plain && alone).then_some(&amount.integer)
 }
 
-/// Whether the token makes the number before it an amount.
-fn makes_amount(next: &Token<'_>, english: &English) -> bool {
-    let fraction = matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
-    fraction || counts(next) || is_magnitude(next, english)
+/// Whether the tokens after a number make it an amount.
+fn makes_amount(after: &[Token<'_>], english: &English) -> bool {
+    let fraction = |next: &Token<'_>| matches!(next.kind, TokenKind::Value(Value::Fraction { .. }));
+    let measured = after
+        .first()
+        .is_some_and(|next| fraction(next) || counts(next));
+    measured || scales_number(after, english)
 }
 
 /// A bare four-digit number, read as a year.
@@ -111,8 +115,8 @@ fn month_days<'a>(
         return None;
     };
     let days = range_days(value, english)?;
-    let next = tokens.get(at + 1);
-    let amount = next.is_some_and(|next| makes_amount(next, english) || half(next).is_some());
+    let next = tokens.get(at + 1..).unwrap_or_default();
+    let amount = makes_amount(next, english) || next.first().and_then(half).is_some();
     let after = line.get(token.span.end..)?;
     let alone = !amount && !joined(line, token) && !starts_compound(after);
     let dated = follows_month(before(tokens, at, 1), line, token.span.start, english);
@@ -181,7 +185,8 @@ pub(super) fn joins_numbers(c: char) -> bool {
     is_range_mark(c) || matches!(c, '/' | ':' | '.')
 }
 
-/// Puts the currency of a sum after its magnitude, as in `$5 million`.
+/// Puts the currency of a sum after its magnitude, as in `$5 million`. The plural
+/// magnitude of a sum is read as the singular, so `$5 millions` reads the same.
 fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
     for at in 2..tokens.len() {
         let Some([amount, sign, scale]) = tokens.get_mut(at - 2..=at) else {
@@ -192,17 +197,87 @@ fn magnitudes(tokens: &mut [Token<'_>], english: &English) {
             amount.kind,
             TokenKind::Value(Value::Cardinal { .. } | Value::Range { .. } | Value::Fraction { .. })
         );
-        let moves = currency && counted && is_magnitude(scale, english);
-        if let Some(plural) = pluralized(&sign.kind, english).filter(|_| moves) {
-            sign.kind = plural;
-            std::mem::swap(sign, scale);
+        if currency && counted {
+            move_currency(sign, scale, english);
         }
     }
 }
 
+/// Swaps the currency and the token after it, if that token is a magnitude.
+fn move_currency<'a>(sign: &mut Token<'a>, scale: &mut Token<'a>, english: &English) {
+    let single = singular_magnitude(scale, english);
+    if single.is_none() && !is_magnitude(scale, english) {
+        return;
+    }
+    let Some(plural) = pluralized(&sign.kind, english) else {
+        return;
+    };
+    sign.kind = plural;
+    if let Some(single) = single {
+        scale.kind = single;
+    }
+    std::mem::swap(sign, scale);
+}
+
+/// Whether the token is read as the word for a magnitude in any letter case, as in
+/// `million`, and as in `millions` after [`magnitudes`] made it singular.
 pub(crate) fn is_magnitude(token: &Token<'_>, english: &English) -> bool {
-    let scales = [&english.thousand, &english.million, &english.billion];
-    matches!(token.kind, TokenKind::Word(word) if scales.iter().any(|scale| shows(word, scale)))
+    let scales = scales(english);
+    let named = |word: &str| scales.iter().any(|scale| shows_in_any_case(word, scale));
+    match &token.kind {
+        TokenKind::Word(word) => named(word),
+        TokenKind::Title { word, .. } => named(word),
+        _ => false,
+    }
+}
+
+/// Whether the token is the plural of the word for a magnitude, as in `millions`.
+pub(super) fn is_plural_magnitude(token: &Token<'_>, english: &English) -> bool {
+    singular_magnitude(token, english).is_some()
+}
+
+/// Returns the singular for the plural of the word for a magnitude, and `None`
+/// for any other token.
+fn singular_magnitude<'a>(token: &Token<'a>, english: &English) -> Option<TokenKind<'a>> {
+    let (written, spoken, stop) = match &token.kind {
+        TokenKind::Word(written) => (*written, *written, None),
+        TokenKind::Title {
+            written,
+            word,
+            stop,
+        } => (*written, word.as_str(), *stop),
+        _ => return None,
+    };
+    let word = singular_scale(spoken, english)?.clone();
+    Some(TokenKind::Title {
+        written,
+        word,
+        stop,
+    })
+}
+
+/// The word for a magnitude whose plural is `word` in any letter case.
+fn singular_scale<'a>(word: &str, english: &'a English) -> Option<&'a String> {
+    let mut scales = scales(english).into_iter();
+    scales.find(|scale| shows_in_any_case(word, &english.plural(scale)))
+}
+
+/// Whether the pack lists `written` as a title that is read as a magnitude or its
+/// plural.
+pub(super) fn titles_scale(written: &str, data: &NumberData, english: &English) -> bool {
+    let title = data.titles.get(&key(written));
+    title.is_some_and(|word| names_scale(word, english))
+}
+
+/// Whether `word` is the word for a magnitude or its plural, in any letter case.
+fn names_scale(word: &str, english: &English) -> bool {
+    let mut scales = scales(english).into_iter();
+    let single = scales.any(|scale| shows_in_any_case(word, scale));
+    single || singular_scale(word, english).is_some()
+}
+
+pub(super) fn scales(english: &English) -> [&String; 3] {
+    [&english.thousand, &english.million, &english.billion]
 }
 
 /// The unit or currency after a fraction whose numerator is not 1, or after a

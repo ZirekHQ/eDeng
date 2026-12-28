@@ -959,3 +959,151 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
     assert_eq!(differences(&pairs)?, "");
     Ok(())
 }
+
+#[test]
+fn a_range_with_a_short_year_stays_years_before_a_magnitude() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1980-90 million.", "nineteen eighty to ninety million"),
+        ("1980-90 km", "nineteen eighty to ninety kilometres"),
+        (
+            "1999-00 millions.",
+            "nineteen ninety nine to oh oh millions",
+        ),
+        (
+            "£1980-90 million",
+            "one thousand nine hundred and eighty to ninety million pounds",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "1,200-1,550 people",
+            "one thousand two hundred to one thousand five hundred and fifty people",
+        ),
+        ("1200-1550 people", "twelve hundred to fifteen fifty people"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_and_four_digits_that_count_are_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "500-1,500 people",
+            "five hundred to one thousand five hundred people",
+        ),
+        (
+            "500-1500 km",
+            "five hundred to one thousand five hundred kilometres",
+        ),
+        (
+            "£500-1500",
+            "five hundred to one thousand five hundred pounds",
+        ),
+        ("500-1500 pence", "five hundred to fifteen hundred pence"),
+        ("100-1000 people", "one hundred to one thousand people"),
+        (
+            "Call 555-1234 now.",
+            "call five five five one two three four now",
+        ),
+        (
+            "(212) 555-1234",
+            "two one two five five five one two three four",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_sum_before_a_plural_magnitude_reads_as_before_the_singular() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("£5 millions", "five million pounds"),
+        (
+            "$1200-1500 millions",
+            "one thousand two hundred to one thousand five hundred million dollars",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_magnitude_counts_as_one_in_any_letter_case() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 Million", "one thousand two hundred million"),
+        (
+            "1200-1500 MILLION",
+            "one thousand two hundred to one thousand five hundred million",
+        ),
+        ("£5 Million", "five million pounds"),
+        ("£1/2 Millions", "one half million pounds"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_before_a_plural_magnitude_that_ends_the_sentence_or_line_is_a_count(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 millions.", "one thousand two hundred millions"),
+        ("1200 thousands:", "one thousand two hundred thousands"),
+        ("In May 5 millions.", "in May five millions"),
+        ("In May 5-6 millions.", "in May five to six millions"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_title_that_is_read_as_a_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
+    let titles = "[numbers.titles]\nmns = \"millions\"";
+    let manifest = edeng_eng_gb::MANIFEST.replace("[numbers.titles]", titles);
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("£5 mns", "five million pounds"),
+        ("£5 mns's end", "£5 millions's end"),
+        ("£1/2 mns", "one half million pounds"),
+        ("555-1234 mns", "555-1234 millions"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence_or_line(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "1200-1500 thousands",
+            "one thousand two hundred to one thousand five hundred thousands",
+        ),
+        (
+            "1200-1500 billions:",
+            "one thousand two hundred to one thousand five hundred billions",
+        ),
+        (
+            "1200-1500 millions.",
+            "one thousand two hundred to one thousand five hundred millions",
+        ),
+        (
+            "From 1939-1945 millions died.",
+            "from nineteen thirty nine to nineteen forty five millions died",
+        ),
+        (
+            "In 1945 millions were displaced.",
+            "in nineteen forty five millions were displaced",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}

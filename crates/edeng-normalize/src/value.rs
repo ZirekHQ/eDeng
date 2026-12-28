@@ -122,6 +122,12 @@ pub enum Value {
         /// The digits as written.
         digits: Digits,
     },
+    /// A telephone number, read digit by digit.
+    #[non_exhaustive]
+    Telephone {
+        /// All its digits, without the marks between them.
+        digits: Digits,
+    },
     /// A vulgar fraction.
     #[non_exhaustive]
     Fraction {
@@ -137,6 +143,8 @@ pub enum Value {
         from: Amount,
         /// Where the span ends.
         to: Amount,
+        /// Whether both ends are counts, which are never read as years.
+        counted: bool,
     },
     /// An abbreviation as written.
     #[non_exhaustive]
@@ -204,6 +212,11 @@ impl Value {
         Self::Year { digits }
     }
 
+    /// Builds a [`Value::Telephone`].
+    pub fn telephone(digits: Digits) -> Self {
+        Self::Telephone { digits }
+    }
+
     /// Builds a [`Value::Fraction`].
     pub fn fraction(numerator: Digits, denominator: Digits) -> Self {
         Self::Fraction {
@@ -212,9 +225,16 @@ impl Value {
         }
     }
 
-    /// Builds a [`Value::Range`].
+    /// Builds a [`Value::Range`] whose ends may be years.
     pub fn range(from: Amount, to: Amount) -> Self {
-        Self::Range { from, to }
+        let counted = false;
+        Self::Range { from, to, counted }
+    }
+
+    /// Builds a [`Value::Range`] whose ends are counts.
+    pub fn count_range(from: Amount, to: Amount) -> Self {
+        let counted = true;
+        Self::Range { from, to, counted }
     }
 
     /// Builds a [`Value::Abbreviation`].

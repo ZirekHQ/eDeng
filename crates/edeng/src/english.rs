@@ -11,14 +11,15 @@ use crate::forms::{self, chains, digits_len, field, follows, goes_on, is_hyphen,
 use crate::load::format::{self, Words};
 use crate::normalize::texts;
 use crate::token::is_letter;
-use crate::visible::visible_chars;
+use crate::visible::{lower, visible_chars};
 
 mod days;
 mod endings;
+mod phone;
 mod revise;
 
 pub(crate) use days::days;
-pub(crate) use endings::{decade, endings, names_magnitude, names_one, possessive, split_endings};
+pub(crate) use endings::{decade, endings, names_one, possessive, scales_number, split_endings};
 pub(crate) use revise::revise;
 
 /// The halves of the day, as written.
@@ -105,6 +106,7 @@ pub(crate) fn form(data: &NumberData, line: &str, at: usize) -> Option<(Value, u
     let found = named_date(data, english, text)
         .or_else(|| half_day(data, line, at))
         .or_else(|| fraction(data, before, text))
+        .or_else(|| phone::with_area_code(data, before, text))
         .or_else(|| range(data, before, text));
     let (value, rest) = found?;
     Some((value, text.len() - rest.len()))
@@ -202,8 +204,15 @@ fn priced(data: &NumberData, before: &str) -> bool {
         .any(|sign| before.ends_with(sign.as_str()))
 }
 
-/// Whether the word for a magnitude starts `rest`, perhaps after spaces or a
-/// hyphen.
+/// Whether `text` starts with `word` in any letter case and no letter follows.
+fn starts_with_word(text: &str, word: &str) -> bool {
+    let mut text = lower(text.chars());
+    let starts = lower(word.chars()).all(|c| text.next() == Some(c));
+    starts && !text.next().is_some_and(is_letter)
+}
+
+/// Whether the word for a magnitude or its plural, or a title that is read as one,
+/// starts `rest`, perhaps after spaces or a hyphen.
 fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
     let Some(english) = data.english.as_ref() else {
         return false;
@@ -211,8 +220,10 @@ fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
     let after = rest
         .strip_prefix(is_hyphen)
         .unwrap_or_else(|| rest.trim_start());
-    let scales = [&english.thousand, &english.million, &english.billion];
-    scales.iter().any(|scale| word(after, scale).is_some())
+    let starts = |scale: &str| !scale.is_empty() && starts_with_word(after, scale);
+    let named = |scale: &&String| starts(scale) || starts(&english.plural(scale));
+    let titled = || revise::titles_scale(phone::word_after(rest), data, english);
+    revise::scales(english).iter().any(named) || titled()
 }
 
 /// A proper fraction with a denominator of 2 to 10, 16, 32 or 100 that is no
@@ -234,15 +245,44 @@ fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value
 
 /// Two numbers joined by a hyphen or a dash, the second the higher or the last
 /// two digits of a later year, as in `5-10` and `2024-25`. No hyphen or dash
-/// joins a third number to them.
+/// joins a third number to them. A group mark in either end makes both counts,
+/// as in `1,200-1,500`. Two numbers that are a local telephone number are returned
+/// as one, and a country code before an area code starts no range.
 fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &'a str)> {
     let (from, low, rest) = end(data, text)?;
     let (to, high, rest) = end(data, rest.strip_prefix(is_range_mark)?)?;
-    let joined = chains(visible_chars(before).rev()) || follows_ordinal(data, before);
-    let alone = !joined && !chains(visible_chars(rest)) && !continues(data, rest);
-    let rising = from < to || is_short_year(&low, &high);
-    let found = alone && rising && !is_phone(&low, &high);
-    found.then(|| (Value::range(low, high), rest))
+    let alone = starts_run(data, before) && ends_run(data, rest);
+    let grouped = is_grouped(data, text.strip_suffix(rest)?);
+    if alone && !grouped && phone::is_phone(data, before, [&low, &high], rest) {
+        let value = phone::telephone(&[low.integer.as_str(), high.integer.as_str()])?;
+        return Some((value, rest));
+    }
+    let rising = from < to || (!grouped && is_short_year(&low, &high));
+    let found = alone && rising && !phone::starts_with_country_code(data, text);
+    found.then(|| (span(grouped, low, high), rest))
+}
+
+/// Whether no hyphen or dash joins a number or an ordinal at the end of `before`
+/// to the number after it.
+fn starts_run(data: &NumberData, before: &str) -> bool {
+    !chains(visible_chars(before).rev()) && !follows_ordinal(data, before)
+}
+
+/// Whether nothing at the start of `rest` carries on the number before it: no
+/// further number, time or ordinal suffix.
+fn ends_run(data: &NumberData, rest: &str) -> bool {
+    !chains(visible_chars(rest)) && !continues(data, rest)
+}
+
+fn span(counted: bool, low: Amount, high: Amount) -> Value {
+    if counted {
+        return Value::count_range(low, high);
+    }
+    Value::range(low, high)
+}
+
+fn is_grouped(data: &NumberData, written: &str) -> bool {
+    !data.group.is_empty() && written.contains(data.group.as_str())
 }
 
 /// Whether `before` ends with an ordinal in digits and a hyphen or an en dash,
@@ -300,6 +340,11 @@ fn next_group<'a>(data: &NumberData, text: &'a str) -> Option<(&'a str, &'a str)
     (digits.len() == 3).then_some((digits, rest))
 }
 
+/// Whether `value` is a range that can only be years, as in `1980-90` and `1999-00`.
+pub(crate) fn is_year_range(value: &Value) -> bool {
+    matches!(value, Value::Range { from, to, .. } if is_short_year(from, to))
+}
+
 /// A year and the last two digits of a later one in its century, or `00` of the
 /// next century.
 fn is_short_year(low: &Amount, high: &Amount) -> bool {
@@ -308,11 +353,4 @@ fn is_short_year(low: &Amount, high: &Amount) -> bool {
     let (from, to) = (number(low).map(|low| low % 100), number(high));
     let later = from < to || (to == Some(0) && from > to);
     is_year(low) && short && later
-}
-
-/// Three digits and four with no decimal part, as a local telephone number is
-/// written.
-fn is_phone(low: &Amount, high: &Amount) -> bool {
-    let whole = low.fraction.is_none() && high.fraction.is_none();
-    whole && low.integer.as_str().len() == 3 && high.integer.as_str().len() == 4
 }

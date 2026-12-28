@@ -4,15 +4,18 @@ use std::mem;
 
 use edeng_normalize::{is_year, Amount, Digits, English, NumberData, Piece, Value};
 
-use super::revise::{counts, ends_in_one_part, is_magnitude, is_one};
+use super::revise::titles_scale;
+use super::revise::{counts, ends_in_one_part, is_magnitude, is_one, is_plural_magnitude};
+use crate::clause::ends_sentence;
 use crate::expand::{is_amount, key};
 use crate::token::{Token, TokenKind};
 use crate::visible::shows;
 use crate::Span;
 
-/// Splits the `'s` off each unit after an amount and each magnitude, as in
-/// `5 km's` and `$5 million's`, so that both are recognized. [`endings`] joins the
-/// parts. Changes nothing in a pack without English numbers.
+/// Splits the `'s` off each unit after an amount and each magnitude, singular,
+/// plural or a title that is read as one, as in `5 km's` and `$5 million's`, so that
+/// both are recognized.
+/// [`endings`] joins the parts. Changes nothing in a pack without English numbers.
 pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Vec<Token<'a>> {
     let Some(english) = &data.english else {
         return tokens;
@@ -20,8 +23,9 @@ pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Ve
     let mut out: Vec<Token<'a>> = Vec::with_capacity(tokens.len());
     for token in tokens {
         let measures = |stem: &Token<'_>| is_amount(out.last()) && is_unit(stem, data);
+        let scaled = |stem: &Token<'_>| scales(stem, english) || is_title(stem, data, english);
         let parts = parts(&token);
-        match parts.filter(|[stem, _]| is_magnitude(stem, english) || measures(stem)) {
+        match parts.filter(|[stem, _]| scaled(stem) || measures(stem)) {
             Some(parts) => out.extend(parts),
             None => out.push(token),
         }
@@ -29,13 +33,41 @@ pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Ve
     out
 }
 
+/// Whether the token is the word for a magnitude or its plural.
+fn scales(token: &Token<'_>, english: &English) -> bool {
+    is_magnitude(token, english) || is_plural_magnitude(token, english)
+}
+
+/// Whether the token is a title that is read as a magnitude or its plural.
+fn is_title(token: &Token<'_>, data: &NumberData, english: &English) -> bool {
+    matches!(token.kind, TokenKind::Word(word) if titles_scale(word, data, english))
+}
+
 fn is_unit(token: &Token<'_>, data: &NumberData) -> bool {
     matches!(token.kind, TokenKind::Word(word) if data.units.contains_key(&key(word)))
 }
 
+/// Whether the tokens after a number or a range start with a magnitude that makes it a
+/// count, as in `1200 million` and `1200-1500 million`. A plural magnitude does so only
+/// at the end of a sentence or of the line: in `1945 millions died`, the number is a year.
+pub(crate) fn scales_number(after: &[Token<'_>], english: &English) -> bool {
+    let Some((scale, rest)) = after.split_first() else {
+        return false;
+    };
+    names_magnitude(scale, english) || (is_plural_magnitude(scale, english) && is_end(rest))
+}
+
+/// Whether the tokens start with the end of a sentence, or are only breaks up to the line end.
+fn is_end(rest: &[Token<'_>]) -> bool {
+    let breaks = |token: &Token<'_>| matches!(token.kind, TokenKind::Boundary(_));
+    let stops =
+        |token: &Token<'_>| matches!(token.kind, TokenKind::Boundary(brk) if ends_sentence(brk));
+    rest.first().is_some_and(stops) || rest.iter().all(breaks)
+}
+
 /// Whether the token is the word for a magnitude, with or without the `'s` that
 /// [`endings`] leaves on it.
-pub(crate) fn names_magnitude(token: &Token<'_>, english: &English) -> bool {
+fn names_magnitude(token: &Token<'_>, english: &English) -> bool {
     let stem = parts(token).map(|[stem, _]| stem);
     is_magnitude(stem.as_ref().unwrap_or(token), english)
 }
@@ -127,7 +159,7 @@ fn ending(tokens: &[Token<'_>], next: &Token<'_>, line: &str, english: &English)
     }
     let owned = shows(gap, "'") || shows(gap, "’");
     let possessive = is_number(&last.kind) || is_counted(last, english);
-    let written = || is_magnitude(last, english).then_some(Ending::Written);
+    let written = || scales(last, english).then_some(Ending::Written);
     let found = possessive.then_some(Ending::Possessive).or_else(written);
     found.filter(|_| owned)
 }
@@ -150,17 +182,19 @@ fn is_counted(token: &Token<'_>, english: &English) -> bool {
 }
 
 /// Whether the number is a year that ends in 0, or a range from a year to a whole
-/// number that ends in 0, as in `1990-2000` and `1980-90`.
+/// number that ends in 0, as in `1990-2000` and `1980-90`. A range of counts is neither.
 fn ends_in_decade(kind: &TokenKind<'_>) -> bool {
     match kind {
         TokenKind::Value(Value::Year { digits, .. }) => digits.as_str().ends_with('0'),
-        TokenKind::Value(Value::Range { from, to, .. }) => is_year(from) && is_round(to),
+        TokenKind::Value(Value::Range {
+            from, to, counted, ..
+        }) => !counted && is_year(from) && is_round(to),
         _ => false,
     }
 }
 
 /// Whether `amount` is a whole number that ends in 0.
-fn is_round(amount: &Amount) -> bool {
+pub(super) fn is_round(amount: &Amount) -> bool {
     amount.fraction.is_none() && amount.integer.as_str().ends_with('0')
 }
 

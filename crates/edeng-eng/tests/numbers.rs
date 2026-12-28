@@ -81,10 +81,6 @@ fn look_alikes_are_left_as_plain_numbers() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("24/7", "twenty four seven"),
         ("10-5", "ten five"),
-        (
-            "555-1234",
-            "five hundred fifty five one thousand two hundred thirty four",
-        ),
         ("5 may go", "five may go"),
     ];
     assert_eq!(differences(&pairs)?, "");
@@ -420,6 +416,280 @@ fn counted_range_ends_are_no_years() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand two hundred to one thousand five hundred";
+    let people = format!("{counts} people");
+    let pairs = [
+        ("1,200-1,500 people", people.as_str()),
+        ("1,200–1,500 people", people.as_str()),
+        ("1,200-1500 people", people.as_str()),
+        ("1200-1,500 people", people.as_str()),
+        ("1,200-1,500", counts),
+        (
+            "1,200.5-1,500",
+            "one thousand two hundred point five to one thousand five hundred",
+        ),
+        (
+            "1200-1500 people",
+            "twelve hundred to fifteen hundred people",
+        ),
+        (
+            "1914-1918, he said",
+            "nineteen fourteen to nineteen eighteen he said",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_and_four_digits_with_a_group_mark_are_a_range() -> Result<(), Box<dyn Error>> {
+    let counts = "five hundred to one thousand five hundred";
+    let people = format!("{counts} people");
+    let pairs = [
+        ("500-1,500 people", people.as_str()),
+        ("500–1,500 people", people.as_str()),
+        ("500-1,500", counts),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_and_four_digits_before_what_they_count_are_a_range() -> Result<(), Box<dyn Error>> {
+    let said = |end: &str| format!("five hundred to one thousand five hundred {end}");
+    let rows = [
+        ("500-1500 km", said("kilometers")),
+        ("500-1500km", said("kilometers")),
+        ("500\u{2011}1500 k\u{ad}m", said("kilometers")),
+        (
+            "500-1500%",
+            "five hundred to fifteen hundred percent".into(),
+        ),
+        ("500-1500 million", said("million")),
+        ("500-1500 Mil\u{ad}lion", said("million")),
+        ("500-1500 millions.", said("millions")),
+        ("$500-1500", said("dollars")),
+        ("€ 500-1500", said("euros")),
+        ("500-1500€", said("euros")),
+        ("500-1500 €", said("euros")),
+        ("$500-1500 million", said("million dollars")),
+        (
+            "500-1500 dollars",
+            "five hundred to fifteen hundred dollars".into(),
+        ),
+        (
+            "500-1500 Kilometers",
+            "five hundred to fifteen hundred kilometers".into(),
+        ),
+        (
+            "500-1500 percent",
+            "five hundred to fifteen hundred percent".into(),
+        ),
+        (
+            "500-1500 % 10 years ago",
+            "five hundred to fifteen hundred percent ten years ago".into(),
+        ),
+        (
+            "500-1500 cents",
+            "five hundred to fifteen hundred cents".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_and_four_digits_that_start_with_0_or_1_are_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("100-1000 people", "one hundred to one thousand people"),
+        (
+            "150-1200 people",
+            "one hundred fifty to twelve hundred people",
+        ),
+        ("099-1200", "zero nine nine to twelve hundred"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_telephone_number_is_read_digit_by_digit() -> Result<(), Box<dyn Error>> {
+    let number = "five five five one two three four";
+    let said = |before: &str, after: &str| format!("{before}{number}{after}");
+    let rows = [
+        ("Call 555-1234 now.", said("call ", " now")),
+        ("Call 555-1234, 5% off.", said("call ", " five percent off")),
+        ("Call 555-1234 $5 fee", said("call ", " five dollars fee")),
+        (
+            "Call 555-1234 $.99 fee",
+            said("call ", " ninety nine cents fee"),
+        ),
+        ("Call 555-1234 $-5", said("call ", " minus five dollars")),
+        ("It costs 5€ 555-1234", said("it costs five euros ", "")),
+        ("555-1234 & more", said("", " and more")),
+        ("555-1234 kmart", said("", " kmart")),
+        ("555–1234's end", said("", "'s end")),
+        ("867-5300", "eight six seven five three zero zero".into()),
+        ("555-0123", "five five five zero one two three".into()),
+        ("800-0100", "eight zero zero zero one zero zero".into()),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_telephone_number_with_its_area_code_is_read_digit_by_digit() -> Result<(), Box<dyn Error>> {
+    let number = "two one two five five five one two three four";
+    let said = |before: &str, after: &str| format!("{before}{number}{after}");
+    let rows = [
+        ("212-555-1234", said("", "")),
+        ("212\u{ad}\u{2011}\u{ad}555\u{2010}1234", said("", "")),
+        ("(212) 555-1234", said("", "")),
+        ("(212)555-1234", said("", "")),
+        ("(212)-555-1234", said("", "")),
+        ("(212)  555-1234", said("", "")),
+        ("(212)\u{2009}555-1234", said("", "")),
+        ("1-212 555-1234", said("one ", "")),
+        (
+            "1-212 555-1234 Thousand Oaks",
+            said("one ", " thousand oaks"),
+        ),
+        (
+            "1-800 500-1000",
+            "one eight zero zero five zero zero one zero zero zero".into(),
+        ),
+        ("(212)\u{a0}555-1234", said("", "")),
+        ("212 555-1234", said("", "")),
+        ("Call (212) 555-1234, now.", said("call ", " now")),
+        (
+            "Call 212-555-1234 Thousand Oaks",
+            said("call ", " thousand oaks"),
+        ),
+        ("1-212-555-1234", said("one ", "")),
+        ("1 (212) 555-1234", said("one ", "")),
+        ("(1-212-555-1234)", said("one ", "")),
+        (
+            "212-550-1230",
+            "two one two five five zero one two three zero".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn numbers_that_only_look_like_an_area_code_are_not_joined() -> Result<(), Box<dyn Error>> {
+    let local = "five five five one two three four";
+    let chain = "five hundred fifty five one thousand two hundred thirty four";
+    let rows = [
+        ("112 555-1234", format!("one hundred twelve {local}")),
+        ("5€ 555-1234", format!("five euros {local}")),
+        (
+            "$212 555-1234",
+            format!("two hundred twelve dollars {local}"),
+        ),
+        ("212) 555-1234", format!("two hundred twelve {local}")),
+        (
+            "300 500-1500 km",
+            "three hundred five hundred to one thousand five hundred kilometers".into(),
+        ),
+        ("2-212-555-1234", format!("two two hundred twelve {chain}")),
+        ("212-555-1234-5", format!("two hundred twelve {chain} five")),
+        ("212-555-1,234", format!("two hundred twelve {chain}")),
+        ("112-555-1234", format!("one hundred twelve {chain}")),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn round_numbers_of_three_and_four_digits_are_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("500-1500 people", "five hundred to fifteen hundred people"),
+        ("250–1250", "two hundred fifty to twelve fifty"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_and_four_digits_before_an_era_are_years() -> Result<(), Box<dyn Error>> {
+    let years = "four hundred seventy six to fourteen fifty three";
+    let rows = [
+        ("476-1453 AD", format!("{years} AD")),
+        ("476–1453 CE", format!("{years} CE")),
+        ("476-1453AD", format!("{years} AD")),
+        ("476-1453 A.D.", format!("{years} A D")),
+        ("476-1453 BC, then", format!("{years} BC then")),
+        ("476-1453 B\u{ad}CE.", format!("{years} BCE")),
+        ("476-1453 B.C.E. end", format!("{years} B C E end")),
+        ("555-1234 ad", "five five five one two three four ad".into()),
+        (
+            "555-1234 ADs",
+            "five five five one two three four ADs".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_numbers_with_a_currency_or_a_unit_are_no_telephone_number() -> Result<(), Box<dyn Error>> {
+    let chain = "five hundred fifty five one thousand two hundred thirty four";
+    let count = format!("two hundred twelve {chain}");
+    let rows = [
+        ("212-555-1234 km", format!("{count} kilometers")),
+        ("212-555-1234km", format!("{count} kilometers")),
+        ("212-555-1234%", format!("{count} percent")),
+        ("212-555-1234 €", format!("{count} euros")),
+        (
+            "$212-555-1234",
+            format!("two hundred twelve dollars {chain}"),
+        ),
+        (
+            "212-555-1234 $5",
+            "two one two five five five one two three four five dollars".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limits_of_three_and_four_digits_before_a_noun() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("476-1453", "four seven six one four five three"),
+        ("255-1024 people", "two five five one zero two four people"),
+        (
+            "Call 555-1234 Thousand Oaks",
+            "call five hundred fifty five to one thousand two hundred thirty four thousand oaks",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_with_a_group_mark_starts_no_short_year_or_decade() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1,980-90", "one thousand nine hundred eighty ninety"),
+        (
+            "1,980-1,990s",
+            "one thousand nine hundred eighty to one thousand nine hundred ninety s",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Error>> {
     let counts = "one thousand two hundred to one thousand five hundred";
     let said = |end: &str| format!("{counts} {end}");
@@ -430,6 +700,165 @@ fn a_possessive_magnitude_leaves_range_ends_as_counts() -> Result<(), Box<dyn Er
         ("1200-1500 thousand's end", said("thousand's end")),
         ("1200-1500 billion's end", said("billion's end")),
         ("1200-1500 mil\u{ad}lion's end", said("million's end")),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_plural_magnitude_that_ends_the_sentence_leaves_range_ends_as_counts(
+) -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand two hundred to one thousand five hundred";
+    let said = |end: &str| format!("{counts} {end}");
+    let rows = [
+        ("1200-1500 millions", said("millions")),
+        ("1200-1500 thousands", said("thousands")),
+        ("1200-1500 billions", said("billions")),
+        ("1200-1500 mil\u{ad}lions", said("millions")),
+        ("1200-1500 millions.", said("millions")),
+        ("1200-1500 millions?", said("millions")),
+        ("1200-1500 millions! They left.", said("millions they left")),
+        ("(1200-1500 millions).", said("millions")),
+        ("“1200-1500 millions.”", said("millions")),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_plural_magnitude_that_ends_the_line_leaves_range_ends_as_counts() -> Result<(), Box<dyn Error>>
+{
+    let counts = "one thousand two hundred to one thousand five hundred millions";
+    let texts = [
+        "1200-1500 millions,",
+        "1200-1500 millions;",
+        "1200-1500 millions:",
+        "1200-1500 millions...",
+        "1200-1500 millions…",
+        "(1200-1500 millions):",
+        "1200-1500 millions\r\n",
+    ];
+    assert_eq!(differences(&texts.map(|text| (text, counts)))?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_with_a_short_year_stays_years_before_a_magnitude() -> Result<(), Box<dyn Error>> {
+    let years = "nineteen eighty to ninety";
+    let said = |end: &str| format!("{years} {end}");
+    let rows = [
+        ("1980-90 million.", said("million")),
+        ("1980-90 millions.", said("millions")),
+        ("1980–90 Million", said("million")),
+        ("1980-90 million's end", said("million's end")),
+        (
+            "1999-00 millions.",
+            "nineteen ninety nine to oh oh millions".to_owned(),
+        ),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_range_with_a_short_year_stays_years_before_a_unit() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1980-90 km", "nineteen eighty to ninety kilometers"),
+        ("1980–90km", "nineteen eighty to ninety kilometers"),
+        (
+            "1980-90 km's end",
+            "nineteen eighty to ninety kilometers end",
+        ),
+        ("1999-00 km", "nineteen ninety nine to oh oh kilometers"),
+        ("1980-90%", "nineteen eighty to ninety percent"),
+        (
+            "1200-1500 km",
+            "one thousand two hundred to one thousand five hundred kilometers",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_sum_with_a_short_end_stays_a_count_without_a_magnitude() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand nine hundred eighty to ninety dollars";
+    let pairs = [("$1980-90", counts), ("1980-90 $", counts)];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_sum_that_looks_like_a_short_year_stays_a_count() -> Result<(), Box<dyn Error>> {
+    let counts = "one thousand nine hundred eighty to ninety million";
+    let said = |end: &str| format!("{counts} {end}");
+    let rows = [
+        ("$1980-90 million", said("dollars")),
+        ("$1980-90 millions.", said("dollars")),
+        ("$1980-90 million's end", said("dollars end")),
+    ];
+    let pairs: Vec<_> = rows
+        .iter()
+        .map(|(text, say)| (*text, say.as_str()))
+        .collect();
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limits_of_a_range_before_a_plural_magnitude() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "It cost 1200-1500 millions of dollars.",
+            "it cost twelve hundred to fifteen hundred millions of dollars",
+        ),
+        (
+            "Deaths in 1939-1945 millions.",
+            "deaths in one thousand nine hundred thirty nine to one thousand nine hundred forty five millions",
+        ),
+        (
+            "From 1939-1945 millions\ndied.",
+            "from one thousand nine hundred thirty nine to one thousand nine hundred forty five millions died",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn years_before_a_plural_magnitude_inside_a_sentence_stay_years() -> Result<(), Box<dyn Error>> {
+    let years = "nineteen thirty nine to nineteen forty five";
+    let said = |end: &str| format!("from {years} {end}");
+    let rows = [
+        (
+            "In 1945 millions were displaced.",
+            "in nineteen forty five millions were displaced".to_owned(),
+        ),
+        ("From 1939-1945 millions died.", said("millions died")),
+        (
+            "From 1939-1945 millions, perhaps more, died.",
+            said("millions perhaps more died"),
+        ),
+        (
+            "From 1939-1945 millions (mostly civilians) died.",
+            said("millions mostly civilians died"),
+        ),
+        (
+            "From 1939-1945 millions of people died.",
+            said("millions of people died"),
+        ),
     ];
     let pairs: Vec<_> = rows
         .iter()
@@ -456,6 +885,73 @@ fn a_number_before_a_magnitude_is_no_year() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_number_before_a_plural_magnitude_that_ends_the_sentence_or_line_is_no_year(
+) -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 millions", "one thousand two hundred millions"),
+        ("1200 thousands.", "one thousand two hundred thousands"),
+        ("1200 BILLIONS?", "one thousand two hundred billions"),
+        ("1200 mil\u{ad}lions.", "one thousand two hundred millions"),
+        (
+            "It cost 1200 millions! They left.",
+            "it cost one thousand two hundred millions they left",
+        ),
+        ("(1200 millions).", "one thousand two hundred millions"),
+        ("1200 millions,", "one thousand two hundred millions"),
+        ("1200 millions...", "one thousand two hundred millions"),
+        ("1200 millions\r\n", "one thousand two hundred millions"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_year_before_a_plural_magnitude_inside_a_sentence_stays_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "In 1945 millions of people died.",
+            "in nineteen forty five millions of people died",
+        ),
+        (
+            "In 1945 millions, perhaps more, died.",
+            "in nineteen forty five millions perhaps more died",
+        ),
+        (
+            "It ended in 1945. Millions.",
+            "it ended in nineteen forty five millions",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limits_of_a_number_before_a_plural_magnitude() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "It cost 1200 millions of dollars.",
+            "it cost twelve hundred millions of dollars",
+        ),
+        (
+            "In 1945 millions\ndied.",
+            "in one thousand nine hundred forty five millions died",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_number_between_a_month_and_a_final_plural_magnitude_is_no_day() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("In May 5 millions.", "in May five millions"),
+        ("In May 5 millions left.", "in May fifth millions left"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn an_ordinal_of_a_billion_or_more_is_read_as_one() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1000000000th", "one billionth"),
@@ -469,6 +965,61 @@ fn an_ordinal_of_a_billion_or_more_is_read_as_one() -> Result<(), Box<dyn Error>
 fn a_range_of_a_sum_keeps_its_magnitude() -> Result<(), Box<dyn Error>> {
     let pairs = [("$5-10 million", "five to ten million dollars")];
     assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_sum_before_a_plural_magnitude_reads_as_before_the_singular() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("$5 millions", "five million dollars"),
+        ("$5 mil\u{ad}lions", "five million dollars"),
+        ("5€ billions", "five billion euros"),
+        ("-$5 thousands", "minus five thousand dollars"),
+        ("$2.5 billions", "two point five billion dollars"),
+        ("$2 1/2 millions", "two and one half million dollars"),
+        ("$1/2 millions", "one half million dollars"),
+        (
+            "$1999 millions",
+            "one thousand nine hundred ninety nine million dollars",
+        ),
+        (
+            "$1200-1500 millions",
+            "one thousand two hundred to one thousand five hundred million dollars",
+        ),
+        (
+            "They lost $1200-1500 millions in May.",
+            "They lost one thousand two hundred to one thousand five hundred million dollars in May",
+        ),
+        (
+            "It cost $5 millions. They left.",
+            "It cost five million dollars They left",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_plural_magnitude_without_a_sum_stays_plural() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("5 millions", "five millions"),
+        ("$5, millions", "five dollars millions"),
+        ("millions $5", "millions five dollars"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_note_on_a_plural_magnitude_of_a_sum_replaces_it() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let note = Note::Respell("seven".to_owned());
+    let input = Input::text("$5 millions").with_note(Span::new(3, 11), note)?;
+    let read = |input: &Input| {
+        let said = engine.phonemize(input).sentences;
+        said.iter().map(Sentence::text).collect::<Vec<_>>()
+    };
+    assert_eq!(read(&input), read(&Input::text("five seven dollars")));
     Ok(())
 }
 
@@ -899,6 +1450,210 @@ fn a_magnitude_without_a_currency_keeps_its_possessive_s() -> Result<(), Box<dyn
         spans,
         [Span::new(0, 1), Span::new(2, 11), Span::new(12, 15)]
     );
+    Ok(())
+}
+
+#[test]
+fn a_possessive_s_after_a_plural_magnitude_of_a_sum_ends_the_currency() -> Result<(), Box<dyn Error>>
+{
+    let pairs = [
+        ("$5 millions's end", "five million dollars end"),
+        ("$5 millions’s end", "five million dollars end"),
+        ("$5 mil\u{ad}lions's end", "five million dollars end"),
+        ("5€ billions's end", "five billion euros end"),
+        ("$1/2 millions's end", "one half million dollars end"),
+        ("$5-10 millions's end", "five to ten million dollars end"),
+        ("$5 millions' end", "five million dollars end"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_plural_magnitude_without_a_sum_keeps_its_possessive_s() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let alone = say(&engine, "millions's");
+    let [five, end] = ["five", "end"].map(|word| say(&engine, word));
+    assert_ne!(alone, say(&engine, "millions"));
+    assert_eq!(
+        say(&engine, "5 millions's end"),
+        [five, alone, end].concat()
+    );
+    let sentences = engine.phonemize(&Input::text("5 millions's end")).sentences;
+    let clauses = sentences.iter().flat_map(|said| &said.clauses);
+    let spans: Vec<_> = clauses.flat_map(|c| &c.words).map(|w| w.span).collect();
+    assert_eq!(
+        spans,
+        [Span::new(0, 1), Span::new(2, 12), Span::new(13, 16)]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_magnitude_counts_as_one_in_any_letter_case() -> Result<(), Box<dyn Error>> {
+    let range = "one thousand two hundred to one thousand five hundred";
+    let said = |end: &str| format!("{range} {end}");
+    let pairs = [
+        (
+            "1200 Million",
+            "one thousand two hundred million".to_owned(),
+        ),
+        (
+            "1200 mILLION",
+            "one thousand two hundred mILLION".to_owned(),
+        ),
+        ("1200-1500 Million", said("million")),
+        ("1200-1500 MILLION", said("million")),
+        ("1200-1500 Mil\u{ad}lion", said("million")),
+        ("1200-1500 Million's end", said("million's end")),
+        ("1200-1500 Thousands.", said("thousands")),
+        ("1200-1500 BILLIONS", said("billions")),
+        ("$5 Million", "five million dollars".to_owned()),
+        ("$5 MILLION", "five million dollars".to_owned()),
+        ("$5 Millions", "five million dollars".to_owned()),
+        ("$5 Million's end", "five million dollars end".to_owned()),
+        ("$5 BILLIONS'S end", "five billion dollars end".to_owned()),
+        ("$1/2 Million", "one half million dollars".to_owned()),
+        ("$1/2-MILLIONS", "one half million dollars".to_owned()),
+    ];
+    let pairs = pairs.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_word_that_starts_with_a_magnitude_in_capitals_is_none() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("1200 Millionaires", "twelve hundred millionaires"),
+        ("$5 Millionaires", "five dollars millionaires"),
+        ("$1/2 Millionaires", "one dollar two millionaires"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_year_before_a_plural_magnitude_in_capitals_stays_a_year() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "In 1945 Millions died.",
+            "in nineteen forty five millions died",
+        ),
+        (
+            "From 1939-1945 Millions died.",
+            "from nineteen thirty nine to nineteen forty five millions died",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limit_of_a_year_before_a_name_that_starts_with_a_magnitude() -> Result<(), Box<dyn Error>>
+{
+    let pairs = [(
+        "In 2010 Thousand Oaks grew.",
+        "in two thousand ten thousand oaks grew",
+    )];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_title_that_is_read_as_a_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
+    let manifest =
+        edeng_eng::MANIFEST.replace("[numbers.titles]", "[numbers.titles]\nmn = \"million\"");
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("$5 mn", "five million dollars"),
+        ("$5-10 mn", "five to ten million dollars"),
+        ("1999 mn", "one thousand nine hundred ninety nine million"),
+        (
+            "1200-1500 mn",
+            "one thousand two hundred to one thousand five hundred million",
+        ),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_title_that_is_read_as_a_magnitude_makes_three_digits_and_four_a_range(
+) -> Result<(), Box<dyn Error>> {
+    let titles = "[numbers.titles]\nmn = \"million\"\nmns = \"millions\"";
+    let manifest = edeng_eng::MANIFEST.replace("[numbers.titles]", titles);
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("555-1234 mn", "555-1234 million"),
+        ("212 555-1234 mn", "212 555-1234 million"),
+        ("555-1234 mns.", "555-1234 millions."),
+        ("555-1234 Dr", "555-1234 doctor"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_title_that_is_read_as_a_plural_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
+    let titles = "[numbers.titles]\nmn = \"million\"\nmns = \"millions\"";
+    let manifest = edeng_eng::MANIFEST.replace("[numbers.titles]", titles);
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("$5 mn's end", "$5 million's end"),
+        ("$5 mns's end", "$5 millions's end"),
+        ("$1/2 mn", "one half million dollars"),
+        ("$1/2 mns", "one half million dollars"),
+        ("$1/2 mns's end", "$1/2 millions's end"),
+        ("$1/2 Dr", "$1/2 doctor"),
+        ("$5 mns", "five million dollars"),
+        ("$5 mns. of debt", "five million dollars of debt"),
+        ("$5-10 mns", "five to ten million dollars"),
+        ("1200 mns.", "one thousand two hundred millions."),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_minus_sign_after_a_currency_sign_keeps_the_amount() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let range = "minus five hundred fifty five to one thousand two hundred thirty four dollars";
+    let coded = "minus two hundred twelve dollars five hundred fifty five \
+                 one thousand two hundred thirty four";
+    let pairs = [
+        ("$-555-1234", range),
+        ("$−555-1234", range),
+        ("$ -555-1234", range),
+        ("$-212-555-1234", coded),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_spaced_hyphen_after_a_currency_sign_starts_a_telephone_number() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let local = "five five five one two three four";
+    let pairs = [
+        ("5 € - 555-1234", format!("five euros {local}")),
+        ("5€ - 555-1234", format!("five euros {local}")),
+        ("Fee 20 $ - 555-1234", format!("fee twenty dollars {local}")),
+        (
+            "Fee 20 $ - 212-555-1234",
+            format!("fee twenty dollars two one two {local}"),
+        ),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, &spoken), "{text}");
+    }
     Ok(())
 }
 

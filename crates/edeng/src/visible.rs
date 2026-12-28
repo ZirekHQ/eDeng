@@ -57,6 +57,17 @@ pub(crate) fn shows(written: &str, text: &str) -> bool {
     visible_chars(written).eq(text.chars())
 }
 
+/// Whether `written` is `text` in any letter case once its invisible characters
+/// are removed.
+pub(crate) fn shows_in_any_case(written: &str, text: &str) -> bool {
+    lower(visible_chars(written)).eq(lower(text.chars()))
+}
+
+/// The lowercase of each of `chars`.
+pub(crate) fn lower(chars: impl Iterator<Item = char>) -> impl Iterator<Item = char> {
+    chars.flat_map(char::to_lowercase)
+}
+
 /// The characters of `text` without its invisible ones.
 pub(crate) fn visible_chars(text: &str) -> impl DoubleEndedIterator<Item = char> + '_ {
     text.chars().filter(|c| !is_invisible(*c))

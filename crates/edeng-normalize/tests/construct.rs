@@ -23,6 +23,8 @@ fn numbers_keep_their_parts() -> Outcome {
     assert!(matches!(ordinal, Value::Ordinal { form, .. } if form == "nd"));
     let year = Value::year(digits("2000")?);
     assert!(matches!(year, Value::Year { digits: value, .. } if value.as_str() == "2000"));
+    let phone = Value::telephone(digits("5550123")?);
+    assert!(matches!(phone, Value::Telephone { digits: value, .. } if value.as_str() == "5550123"));
     let half = Value::fraction(digits("1")?, digits("2")?);
     assert!(matches!(half, Value::Fraction { denominator, .. } if denominator.as_str() == "2"));
     Ok(())

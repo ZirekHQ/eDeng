@@ -49,11 +49,15 @@ impl Say<'_> {
             Value::Cardinal { amount, .. } => self.amount(amount),
             Value::Ordinal { value, .. } => self.ordinal_of(value),
             Value::Year { digits } => self.year_of(digits),
+            Value::Telephone { digits } => self.digits(digits),
             Value::Fraction {
                 numerator,
                 denominator,
             } => self.fraction(numerator, denominator),
-            Value::Range { from, to } => self.range(from, to),
+            Value::Range { from, to, counted } if *counted => {
+                self.joined(self.amount(from), self.amount(to))
+            }
+            Value::Range { from, to, .. } => self.range(from, to),
             other => self.calendar(other),
         }
     }
@@ -322,6 +326,7 @@ impl Say<'_> {
         out
     }
 
+    /// A range whose ends are read as years where they can be.
     fn range(&self, from: &Amount, to: &Amount) -> Vec<String> {
         let end = |amount: &Amount| match is_year(amount) {
             true => self.year_of(&amount.integer),
@@ -329,13 +334,17 @@ impl Say<'_> {
         };
         let pair = to.integer.as_str().len() == 2 && to.fraction.is_none() && !to.negative;
         let short = is_year(from) && pair;
-        let mut out = end(from);
-        out.push(self.english.to.clone());
-        match to.integer.as_str().parse() {
-            Ok(number) if short => out.extend(self.pair(number)),
-            _ => out.extend(end(to)),
-        }
-        out
+        let last = match to.integer.as_str().parse() {
+            Ok(number) if short => self.pair(number),
+            _ => end(to),
+        };
+        self.joined(end(from), last)
+    }
+
+    fn joined(&self, mut from: Vec<String>, to: Vec<String>) -> Vec<String> {
+        from.push(self.english.to.clone());
+        from.extend(to);
+        from
     }
 
     /// `word` for one, else its plural.

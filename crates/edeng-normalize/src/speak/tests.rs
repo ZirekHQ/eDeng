@@ -338,6 +338,15 @@ fn a_negative_range_end_is_no_year() -> Outcome {
 }
 
 #[test]
+fn a_range_of_counts_has_no_years() -> Outcome {
+    let value = Value::count_range(amount("1200")?, amount("1500")?);
+    assert_eq!(in_english(&value), "u1 Th u2 H to u1 Th u5 H");
+    let value = Value::count_range(amount("2024")?, amount("25")?);
+    assert_eq!(in_english(&value), "u2 Th t2 u4 to t2 u5");
+    Ok(())
+}
+
+#[test]
 fn a_range_end_with_a_fraction_or_a_sign_is_no_short_year() -> Outcome {
     let value = Value::range(amount("2024")?, amount("25.5")?);
     assert_eq!(in_english(&value), "t2 t2 u4 to t2 u5 point u5");

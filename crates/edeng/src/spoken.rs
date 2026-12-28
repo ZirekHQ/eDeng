@@ -4,7 +4,7 @@ use edeng_normalize::{
     speak, Agreement, Amount, British, Digits, English, NumberData, Piece, Value,
 };
 
-use crate::english::{decade, names_magnitude, names_one, possessive};
+use crate::english::{decade, is_year_range, names_one, possessive, scales_number};
 use crate::expand::key;
 use crate::token::{Token, TokenFormat, TokenKind};
 
@@ -20,7 +20,8 @@ pub(crate) fn readings(tokens: &[Token<'_>], format: &TokenFormat) -> Vec<Vec<Pi
     let each = tokens.iter().enumerate();
     let said = each.map(|(at, token)| {
         let before = tokens.get(..at).unwrap_or_default();
-        let mut said = reading(before, token, tokens.get(at + 1), format);
+        let after = tokens.get(at + 1..).unwrap_or_default();
+        let mut said = reading(before, token, after, format);
         said.retain(filled);
         said
     });
@@ -57,17 +58,17 @@ fn filled(piece: &Piece) -> bool {
 fn reading(
     before: &[Token<'_>],
     token: &Token<'_>,
-    next: Option<&Token<'_>>,
+    after: &[Token<'_>],
     format: &TokenFormat,
 ) -> Vec<Piece> {
     match &token.kind {
         TokenKind::Possessive(owner) => {
-            let said = said(before, owner, None, format);
+            let said = said(before, owner, &[], format);
             let singular = names_one(&said, before, owner, &format.numbers);
             possessive(said, singular)
         }
-        TokenKind::Decade(years) => decade(said(before, years, None, format), &format.numbers),
-        kind => said(before, kind, next, format),
+        TokenKind::Decade(years) => decade(said(before, years, &[], format), &format.numbers),
+        kind => said(before, kind, after, format),
     }
 }
 
@@ -76,12 +77,12 @@ fn reading(
 fn said(
     before: &[Token<'_>],
     kind: &TokenKind<'_>,
-    next: Option<&Token<'_>>,
+    after: &[Token<'_>],
     format: &TokenFormat,
 ) -> Vec<Piece> {
     let data = &format.numbers;
     match kind {
-        TokenKind::Value(value) => number(before, value, next, format),
+        TokenKind::Value(value) => number(before, value, after, format),
         TokenKind::Ordinal { value, .. } => speak(value, data),
         TokenKind::Days { from, to } => days(before, *from, *to, format),
         TokenKind::Minus => vec![Piece::Word(data.words.minus.clone())],
@@ -119,30 +120,36 @@ fn fixed(symbol: &str, format: &TokenFormat) -> Vec<Piece> {
 
 /// The words of a number. Before a unit or an English currency, only those said
 /// before its word.
-fn amount(value: &Value, next: Option<&Token<'_>>, data: &NumberData) -> Vec<Piece> {
+fn amount(value: &Value, after: &[Token<'_>], data: &NumberData) -> Vec<Piece> {
+    let next = after.first();
     let measured = next.and_then(|next| measure(value, next.kind.owner(), data));
     let counted = measured.map(|(before, _)| before);
-    let counted = counted.or_else(|| scaled(value, next?, data));
+    let counted = counted.or_else(|| scaled(value, after, data));
     counted.unwrap_or_else(|| speak(value, data))
 }
 
-/// The ends of a range before a magnitude, as in `1200-1500 million`.
-fn scaled(value: &Value, next: &Token<'_>, data: &NumberData) -> Option<Vec<Piece>> {
+/// The ends of a range before a magnitude, as in `1200-1500 million`. None for a
+/// range that can only be years, as in `1980-90 million`, unless it is a sum.
+fn scaled(value: &Value, after: &[Token<'_>], data: &NumberData) -> Option<Vec<Piece>> {
     let english = data.english.as_ref()?;
-    names_magnitude(next, english).then(|| ends(value, english, data))?
+    let counted = !is_year_range(value) || is_sum(after);
+    (counted && scales_number(after, english)).then(|| ends(value, data))?
+}
+
+/// Whether the second of the tokens after a number is a currency, which follows the
+/// magnitude of a sum such as `$5 million`.
+fn is_sum(after: &[Token<'_>]) -> bool {
+    let currency = |token: &Token<'_>| matches!(token.kind.owner(), TokenKind::Currency { .. });
+    after.get(1).is_some_and(currency)
 }
 
 /// The two ends of a range as counts, which are never read as years, or none
 /// when `value` is no range.
-fn ends(value: &Value, english: &English, data: &NumberData) -> Option<Vec<Piece>> {
+fn ends(value: &Value, data: &NumberData) -> Option<Vec<Piece>> {
     let Value::Range { from, to, .. } = value else {
         return None;
     };
-    let count = |end: &Amount| speak(&Value::cardinal(end.clone(), Agreement::default()), data);
-    let mut out = count(from);
-    out.push(Piece::Word(english.to.clone()));
-    out.extend(count(to));
-    Some(out)
+    Some(speak(&Value::count_range(from.clone(), to.clone()), data))
 }
 
 /// What is said for a number, after "and" if it is the fraction of a mixed
@@ -150,13 +157,13 @@ fn ends(value: &Value, english: &English, data: &NumberData) -> Option<Vec<Piece
 fn number(
     before: &[Token<'_>],
     value: &Value,
-    next: Option<&Token<'_>>,
+    after: &[Token<'_>],
     format: &TokenFormat,
 ) -> Vec<Piece> {
     let data = &format.numbers;
     let last = before.last();
     let joint = mixed_and(last, value, data).or_else(|| month_the(before, value, format));
-    let said = amount(value, next, data).into_iter();
+    let said = amount(value, after, data).into_iter();
     let written = usize::from(the_is_replaced(before, value, format));
     joint.into_iter().chain(said.skip(written)).collect()
 }
@@ -324,7 +331,8 @@ fn split(named: &Value, zero: bool, data: &NumberData) -> (Vec<Piece>, Vec<Piece
     (before, from)
 }
 
-/// `measure` for a range, whose unit or currency is plural.
+/// `measure` for a range, whose unit or currency is plural. The ends are counts,
+/// but a range that can only be years keeps them before a unit.
 fn several(
     value: &Value,
     next: &TokenKind<'_>,
@@ -335,7 +343,13 @@ fn several(
         return None;
     };
     let word = Piece::Written(english.plural(word));
-    Some((ends(value, english, data)?, vec![word]))
+    let years = matches!(next, TokenKind::Unit { .. }) && is_year_range(value);
+    let said = if years {
+        speak(value, data)
+    } else {
+        ends(value, data)?
+    };
+    Some((said, vec![word]))
 }
 
 /// `measure` for the hundredths of an English sum, whose `word` is counted by

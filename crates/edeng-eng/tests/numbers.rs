@@ -1599,10 +1599,16 @@ fn a_title_that_is_read_as_a_magnitude_makes_three_digits_and_four_a_range(
 
 #[test]
 fn a_title_that_is_read_as_a_plural_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
-    let titles = "[numbers.titles]\nmns = \"millions\"";
+    let titles = "[numbers.titles]\nmn = \"million\"\nmns = \"millions\"";
     let manifest = edeng_eng::MANIFEST.replace("[numbers.titles]", titles);
     let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
     let pairs = [
+        ("$5 mn's end", "$5 million's end"),
+        ("$5 mns's end", "$5 millions's end"),
+        ("$1/2 mn", "one half million dollars"),
+        ("$1/2 mns", "one half million dollars"),
+        ("$1/2 mns's end", "$1/2 millions's end"),
+        ("$1/2 Dr", "$1/2 doctor"),
         ("$5 mns", "five million dollars"),
         ("$5 mns. of debt", "five million dollars of debt"),
         ("$5-10 mns", "five to ten million dollars"),
@@ -1617,10 +1623,17 @@ fn a_title_that_is_read_as_a_plural_magnitude_counts_as_one() -> Result<(), Box<
 #[test]
 fn a_minus_sign_after_a_currency_sign_keeps_the_amount() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
-    let telephone = say(&engine, "five five five one two three four").join(" ");
-    for text in ["$-555-1234", "$−555-1234", "$ -555-1234", "$-212-555-1234"] {
-        let said = say(&engine, text).join(" ");
-        assert!(!said.contains(&telephone), "{text}: {said}");
+    let range = "minus five hundred fifty five to one thousand two hundred thirty four dollars";
+    let coded = "minus two hundred twelve dollars five hundred fifty five \
+                 one thousand two hundred thirty four";
+    let pairs = [
+        ("$-555-1234", range),
+        ("$−555-1234", range),
+        ("$ -555-1234", range),
+        ("$-212-555-1234", coded),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
     }
     Ok(())
 }

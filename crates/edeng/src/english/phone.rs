@@ -4,7 +4,7 @@ use edeng_normalize::{Amount, Digits, English, NumberData, Value};
 use unicode_normalization::char::is_combining_mark;
 
 use super::endings::is_round;
-use super::revise::{joins_numbers, names_scale, scales};
+use super::revise::{joins_numbers, scales, titles_scale};
 use super::{end, ends_run, is_grouped, starts_run};
 use crate::expand::key;
 use crate::forms::{is_hyphen, is_range_mark};
@@ -179,7 +179,7 @@ fn starts_with_amount(data: &NumberData, text: &str) -> bool {
 
 /// The word at the start of `rest`, perhaps after a gap or a hyphen, or an empty
 /// text.
-fn word_after(rest: &str) -> &str {
+pub(super) fn word_after(rest: &str) -> &str {
     let after = rest.strip_prefix(is_hyphen).unwrap_or(rest);
     let after = after.trim_start_matches(is_gap);
     let in_word = |c| is_letter(c) || is_combining_mark(c) || is_invisible(c);
@@ -198,8 +198,7 @@ fn name_follows(data: &NumberData, rest: &str) -> bool {
         let shown = |word: &str| !word.is_empty() && shows_in_any_case(written, word);
         shown(word) || shown(&english.plural(word))
     };
-    let title = data.titles.get(&key(written));
-    names(data, english).any(named) || title.is_some_and(|word| names_scale(word, english))
+    names(data, english).any(named) || titles_scale(written, data, english)
 }
 
 /// The words for the units, the currencies and their hundredths, a percentage and

@@ -4,6 +4,7 @@ use std::mem;
 
 use edeng_normalize::{is_year, Amount, Digits, English, NumberData, Piece, Value};
 
+use super::revise::titles_scale;
 use super::revise::{counts, ends_in_one_part, is_magnitude, is_one, is_plural_magnitude};
 use crate::clause::ends_sentence;
 use crate::expand::{is_amount, key};
@@ -11,8 +12,9 @@ use crate::token::{Token, TokenKind};
 use crate::visible::shows;
 use crate::Span;
 
-/// Splits the `'s` off each unit after an amount and each magnitude, singular or
-/// plural, as in `5 km's` and `$5 million's`, so that both are recognized.
+/// Splits the `'s` off each unit after an amount and each magnitude, singular,
+/// plural or a title that is read as one, as in `5 km's` and `$5 million's`, so that
+/// both are recognized.
 /// [`endings`] joins the parts. Changes nothing in a pack without English numbers.
 pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Vec<Token<'a>> {
     let Some(english) = &data.english else {
@@ -21,8 +23,9 @@ pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Ve
     let mut out: Vec<Token<'a>> = Vec::with_capacity(tokens.len());
     for token in tokens {
         let measures = |stem: &Token<'_>| is_amount(out.last()) && is_unit(stem, data);
+        let scaled = |stem: &Token<'_>| scales(stem, english) || is_title(stem, data, english);
         let parts = parts(&token);
-        match parts.filter(|[stem, _]| scales(stem, english) || measures(stem)) {
+        match parts.filter(|[stem, _]| scaled(stem) || measures(stem)) {
             Some(parts) => out.extend(parts),
             None => out.push(token),
         }
@@ -33,6 +36,11 @@ pub(crate) fn split_endings<'a>(tokens: Vec<Token<'a>>, data: &NumberData) -> Ve
 /// Whether the token is the word for a magnitude or its plural.
 fn scales(token: &Token<'_>, english: &English) -> bool {
     is_magnitude(token, english) || is_plural_magnitude(token, english)
+}
+
+/// Whether the token is a title that is read as a magnitude or its plural.
+fn is_title(token: &Token<'_>, data: &NumberData, english: &English) -> bool {
+    matches!(token.kind, TokenKind::Word(word) if titles_scale(word, data, english))
 }
 
 fn is_unit(token: &Token<'_>, data: &NumberData) -> bool {

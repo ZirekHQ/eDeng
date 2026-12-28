@@ -211,8 +211,8 @@ fn starts_with_word(text: &str, word: &str) -> bool {
     starts && !text.next().is_some_and(is_letter)
 }
 
-/// Whether the word for a magnitude or its plural starts `rest`, perhaps after
-/// spaces or a hyphen.
+/// Whether the word for a magnitude or its plural, or a title that is read as one,
+/// starts `rest`, perhaps after spaces or a hyphen.
 fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
     let Some(english) = data.english.as_ref() else {
         return false;
@@ -222,7 +222,8 @@ fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
         .unwrap_or_else(|| rest.trim_start());
     let starts = |scale: &str| !scale.is_empty() && starts_with_word(after, scale);
     let named = |scale: &&String| starts(scale) || starts(&english.plural(scale));
-    revise::scales(english).iter().any(named)
+    let titled = || revise::titles_scale(phone::word_after(rest), data, english);
+    revise::scales(english).iter().any(named) || titled()
 }
 
 /// A proper fraction with a denominator of 2 to 10, 16, 32 or 100 that is no

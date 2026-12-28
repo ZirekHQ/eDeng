@@ -1063,6 +1063,23 @@ fn a_number_before_a_plural_magnitude_that_ends_the_sentence_or_line_is_a_count(
 }
 
 #[test]
+fn a_title_that_is_read_as_a_magnitude_counts_as_one() -> Result<(), Box<dyn Error>> {
+    let titles = "[numbers.titles]\nmns = \"millions\"";
+    let manifest = edeng_eng_gb::MANIFEST.replace("[numbers.titles]", titles);
+    let engine = Phonemizer::from_toml_named("language.toml", &manifest)?;
+    let pairs = [
+        ("£5 mns", "five million pounds"),
+        ("£5 mns's end", "£5 millions's end"),
+        ("£1/2 mns", "one half million pounds"),
+        ("555-1234 mns", "555-1234 millions"),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_range_before_a_plural_magnitude_is_a_count_only_at_the_end_of_a_sentence_or_line(
 ) -> Result<(), Box<dyn Error>> {
     let pairs = [

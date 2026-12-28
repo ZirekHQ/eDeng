@@ -7,6 +7,7 @@ use edeng_normalize::{is_year, Agreement, Digits, English, Meridiem, NumberData,
 use super::days::range_days;
 use super::endings::scales_number;
 use super::PERIODS;
+use crate::expand::key;
 use crate::forms::{is_hyphen, is_range_mark};
 use crate::token::{is_letter, Token, TokenKind};
 use crate::visible::{shows, shows_in_any_case, visible_chars};
@@ -261,8 +262,15 @@ fn singular_scale<'a>(word: &str, english: &'a English) -> Option<&'a String> {
     scales.find(|scale| shows_in_any_case(word, &english.plural(scale)))
 }
 
+/// Whether the pack lists `written` as a title that is read as a magnitude or its
+/// plural.
+pub(super) fn titles_scale(written: &str, data: &NumberData, english: &English) -> bool {
+    let title = data.titles.get(&key(written));
+    title.is_some_and(|word| names_scale(word, english))
+}
+
 /// Whether `word` is the word for a magnitude or its plural, in any letter case.
-pub(super) fn names_scale(word: &str, english: &English) -> bool {
+fn names_scale(word: &str, english: &English) -> bool {
     let mut scales = scales(english).into_iter();
     let single = scales.any(|scale| shows_in_any_case(word, scale));
     single || singular_scale(word, english).is_some()

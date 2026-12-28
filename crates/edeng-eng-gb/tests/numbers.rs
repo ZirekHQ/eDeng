@@ -1010,7 +1010,11 @@ fn three_and_four_digits_that_count_are_a_range() -> Result<(), Box<dyn Error>> 
         ("100-1000 people", "one hundred to one thousand people"),
         (
             "Call 555-1234 now.",
-            "call five hundred and fifty five one thousand two hundred and thirty four now",
+            "call five five five one two three four now",
+        ),
+        (
+            "(212) 555-1234",
+            "two one two five five five one two three four",
         ),
     ];
     assert_eq!(differences(&pairs)?, "");

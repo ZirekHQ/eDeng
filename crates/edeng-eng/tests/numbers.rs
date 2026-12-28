@@ -81,10 +81,6 @@ fn look_alikes_are_left_as_plain_numbers() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("24/7", "twenty four seven"),
         ("10-5", "ten five"),
-        (
-            "555-1234",
-            "five hundred fifty five one thousand two hundred thirty four",
-        ),
         ("5 may go", "five may go"),
     ];
     assert_eq!(differences(&pairs)?, "");
@@ -519,8 +515,8 @@ fn three_and_four_digits_that_start_with_0_or_1_are_a_range() -> Result<(), Box<
 }
 
 #[test]
-fn a_telephone_number_is_no_range() -> Result<(), Box<dyn Error>> {
-    let number = "five hundred fifty five one thousand two hundred thirty four";
+fn a_telephone_number_is_read_digit_by_digit() -> Result<(), Box<dyn Error>> {
+    let number = "five five five one two three four";
     let said = |before: &str, after: &str| format!("{before}{number}{after}");
     let rows = [
         ("Call 555-1234 now.", said("call ", " now")),
@@ -534,7 +530,10 @@ fn a_telephone_number_is_no_range() -> Result<(), Box<dyn Error>> {
         ("It costs 5€ 555-1234", said("it costs five euros ", "")),
         ("555-1234 & more", said("", " and more")),
         ("555-1234 kmart", said("", " kmart")),
-        ("212-555-1234", said("two hundred twelve ", "")),
+        ("555–1234's end", said("", "'s end")),
+        ("867-5300", "eight six seven five three zero zero".into()),
+        ("555-0123", "five five five zero one two three".into()),
+        ("800-0100", "eight zero zero zero one zero zero".into()),
     ];
     let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
     assert_eq!(differences(&pairs)?, "");
@@ -542,12 +541,78 @@ fn a_telephone_number_is_no_range() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_telephone_number_with_its_area_code_is_read_digit_by_digit() -> Result<(), Box<dyn Error>> {
+    let number = "two one two five five five one two three four";
+    let said = |before: &str, after: &str| format!("{before}{number}{after}");
+    let rows = [
+        ("212-555-1234", said("", "")),
+        ("212\u{ad}\u{2011}\u{ad}555\u{2010}1234", said("", "")),
+        ("(212) 555-1234", said("", "")),
+        ("(212)555-1234", said("", "")),
+        ("(212)-555-1234", said("", "")),
+        ("(212)  555-1234", said("", "")),
+        ("(212)\u{2009}555-1234", said("", "")),
+        ("1-212 555-1234", said("one ", "")),
+        ("(212)\u{a0}555-1234", said("", "")),
+        ("212 555-1234", said("", "")),
+        ("Call (212) 555-1234, now.", said("call ", " now")),
+        (
+            "Call 212-555-1234 Thousand Oaks",
+            said("call ", " thousand oaks"),
+        ),
+        ("1-212-555-1234", said("one ", "")),
+        ("1 (212) 555-1234", said("one ", "")),
+        ("(1-212-555-1234)", said("one ", "")),
+        (
+            "212-550-1230",
+            "two one two five five zero one two three zero".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn numbers_that_only_look_like_an_area_code_are_not_joined() -> Result<(), Box<dyn Error>> {
+    let local = "five five five one two three four";
+    let chain = "five hundred fifty five one thousand two hundred thirty four";
+    let rows = [
+        ("112 555-1234", format!("one hundred twelve {local}")),
+        ("5€ 555-1234", format!("five euros {local}")),
+        (
+            "$212 555-1234",
+            format!("two hundred twelve dollars {local}"),
+        ),
+        ("212) 555-1234", format!("two hundred twelve {local}")),
+        (
+            "300 500-1500 km",
+            "three hundred five hundred to one thousand five hundred kilometers".into(),
+        ),
+        ("2-212-555-1234", format!("two two hundred twelve {chain}")),
+        ("212-555-1234-5", format!("two hundred twelve {chain} five")),
+        ("212-555-1,234", format!("two hundred twelve {chain}")),
+        ("112-555-1234", format!("one hundred twelve {chain}")),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn round_numbers_of_three_and_four_digits_are_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("500-1500 people", "five hundred to fifteen hundred people"),
+        ("250–1250", "two hundred fifty to twelve fifty"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn known_limits_of_three_and_four_digits_before_a_noun() -> Result<(), Box<dyn Error>> {
     let pairs = [
-        (
-            "500-1500 people",
-            "five hundred one thousand five hundred people",
-        ),
+        ("255-1024 people", "two five five one zero two four people"),
         (
             "Call 555-1234 Thousand Oaks",
             "call five hundred fifty five to one thousand two hundred thirty four thousand oaks",

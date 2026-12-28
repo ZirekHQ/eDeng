@@ -106,6 +106,7 @@ pub(crate) fn form(data: &NumberData, line: &str, at: usize) -> Option<(Value, u
     let found = named_date(data, english, text)
         .or_else(|| half_day(data, line, at))
         .or_else(|| fraction(data, before, text))
+        .or_else(|| phone::with_area_code(data, before, text))
         .or_else(|| range(data, before, text));
     let (value, rest) = found?;
     Some((value, text.len() - rest.len()))
@@ -244,17 +245,32 @@ fn fraction<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value
 /// Two numbers joined by a hyphen or a dash, the second the higher or the last
 /// two digits of a later year, as in `5-10` and `2024-25`. No hyphen or dash
 /// joins a third number to them. A group mark in either end makes both counts,
-/// as in `1,200-1,500`.
+/// as in `1,200-1,500`. Two numbers that are a local telephone number are returned
+/// as one, and a country code before an area code starts no range.
 fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &'a str)> {
     let (from, low, rest) = end(data, text)?;
     let (to, high, rest) = end(data, rest.strip_prefix(is_range_mark)?)?;
-    let joined = chains(visible_chars(before).rev()) || follows_ordinal(data, before);
-    let alone = !joined && !chains(visible_chars(rest)) && !continues(data, rest);
+    let alone = starts_run(data, before) && ends_run(data, rest);
     let grouped = is_grouped(data, text.strip_suffix(rest)?);
+    if alone && !grouped && phone::is_phone(data, before, [&low, &high], rest) {
+        let value = phone::telephone(&[low.integer.as_str(), high.integer.as_str()])?;
+        return Some((value, rest));
+    }
     let rising = from < to || (!grouped && is_short_year(&low, &high));
-    let phone = || !grouped && phone::is_phone(data, before, [&low, &high], rest);
-    let found = alone && rising && !phone();
+    let found = alone && rising && !phone::starts_with_country_code(data, text);
     found.then(|| (span(grouped, low, high), rest))
+}
+
+/// Whether no hyphen or dash joins a number or an ordinal at the end of `before`
+/// to the number after it.
+fn starts_run(data: &NumberData, before: &str) -> bool {
+    !chains(visible_chars(before).rev()) && !follows_ordinal(data, before)
+}
+
+/// Whether nothing at the start of `rest` carries on the number before it: no
+/// further number, time or ordinal suffix.
+fn ends_run(data: &NumberData, rest: &str) -> bool {
+    !chains(visible_chars(rest)) && !continues(data, rest)
 }
 
 fn span(counted: bool, low: Amount, high: Amount) -> Value {

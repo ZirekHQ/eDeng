@@ -186,7 +186,7 @@ fn ends_in_decade(kind: &TokenKind<'_>) -> bool {
 }
 
 /// Whether `amount` is a whole number that ends in 0.
-fn is_round(amount: &Amount) -> bool {
+pub(super) fn is_round(amount: &Amount) -> bool {
     amount.fraction.is_none() && amount.integer.as_str().ends_with('0')
 }
 

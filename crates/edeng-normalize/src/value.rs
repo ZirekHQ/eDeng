@@ -122,6 +122,12 @@ pub enum Value {
         /// The digits as written.
         digits: Digits,
     },
+    /// A telephone number, read digit by digit.
+    #[non_exhaustive]
+    Telephone {
+        /// All its digits, without the marks between them.
+        digits: Digits,
+    },
     /// A vulgar fraction.
     #[non_exhaustive]
     Fraction {
@@ -204,6 +210,11 @@ impl Value {
     /// Builds a [`Value::Year`].
     pub fn year(digits: Digits) -> Self {
         Self::Year { digits }
+    }
+
+    /// Builds a [`Value::Telephone`].
+    pub fn telephone(digits: Digits) -> Self {
+        Self::Telephone { digits }
     }
 
     /// Builds a [`Value::Fraction`].

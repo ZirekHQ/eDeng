@@ -1,24 +1,100 @@
-//! Which two joined numbers are a local telephone number.
+//! Which numbers are a telephone number.
 
-use edeng_normalize::{Amount, English, NumberData};
+use edeng_normalize::{Amount, Digits, English, NumberData, Value};
 use unicode_normalization::char::is_combining_mark;
 
-use super::revise::scales;
+use super::endings::is_round;
+use super::revise::{joins_numbers, scales};
+use super::{end, ends_run, is_grouped, starts_run};
 use crate::expand::key;
-use crate::forms::is_hyphen;
+use crate::forms::{is_hyphen, is_range_mark};
 use crate::token::is_letter;
 use crate::visible::{is_invisible, shows_in_any_case};
 
+/// The telephone number with an area code at the start of `text`, and the text
+/// after it, as in `212-555-1234` and, after an opening parenthesis,
+/// `212) 555-1234`. After a space alone, as in `212 555-1234`, the rest must be a
+/// local telephone number. A `1-` may come before it.
+pub(super) fn with_area_code<'a>(
+    data: &NumberData,
+    before: &str,
+    text: &'a str,
+) -> Option<(Value, &'a str)> {
+    let (area, rest) = text.split_at_checked(3).filter(|(area, _)| is_code(area))?;
+    let local = after_mark(before, rest);
+    let (low, high, rest) = local_number(
+        data,
+        local.or_else(|| rest.strip_prefix(char::is_whitespace))?,
+    )?;
+    let sure = || local.is_some() || is_phone(data, before, [&low, &high], rest);
+    let alone = starts_run(data, before) || follows_country_code(before);
+    let found = alone && ends_run(data, rest) && has_phone_digits(&low, &high) && sure();
+    let value = telephone(&[area, low.integer.as_str(), high.integer.as_str()])?;
+    found.then_some((value, rest))
+}
+
+/// The telephone number whose digits are those of `parts`.
+pub(super) fn telephone(parts: &[&str]) -> Option<Value> {
+    Digits::new(&parts.concat()).map(Value::telephone)
+}
+
+/// Whether `text` starts with the country code 1, a hyphen or a dash, and a
+/// telephone number with an area code, as in `1-212 555-1234`.
+pub(super) fn starts_with_country_code(data: &NumberData, text: &str) -> bool {
+    let code = text.strip_prefix('1');
+    let number = code.and_then(|rest| rest.strip_prefix(is_range_mark));
+    number.is_some_and(|number| with_area_code(data, "", number).is_some())
+}
+
+/// The text after the mark that joins an area code to the number after it: a
+/// hyphen, a dash, or a closing parenthesis when `before` ends with the opening
+/// one. Spaces, a hyphen or a dash may follow the parenthesis.
+fn after_mark<'a>(before: &str, rest: &'a str) -> Option<&'a str> {
+    let closed = rest.strip_prefix(')').filter(|_| before.ends_with('('));
+    let spaced = |rest: &'a str| rest.trim_start_matches(char::is_whitespace);
+    let closed = closed.map(|rest| {
+        rest.strip_prefix(is_range_mark)
+            .unwrap_or_else(|| spaced(rest))
+    });
+    closed.or_else(|| rest.strip_prefix(is_range_mark))
+}
+
+/// The two numbers without a group mark that a hyphen or a dash joins at the start
+/// of `text`, and the text after them.
+fn local_number<'a>(data: &NumberData, text: &'a str) -> Option<(Amount, Amount, &'a str)> {
+    let (_, low, rest) = end(data, text)?;
+    let (_, high, rest) = end(data, rest.strip_prefix(is_range_mark)?)?;
+    let grouped = is_grouped(data, text.strip_suffix(rest)?);
+    (!grouped).then_some((low, high, rest))
+}
+
+/// Whether `before` ends with the country code 1 and a hyphen or a dash, as in
+/// `1-212-555-1234`.
+fn follows_country_code(before: &str) -> bool {
+    let code = before.strip_suffix(is_range_mark);
+    let more = code.and_then(|code| code.strip_suffix('1'));
+    more.is_some_and(|more| !more.ends_with(|c: char| c.is_ascii_digit() || joins_numbers(c)))
+}
+
+/// Whether `digits` are three digits, the first neither 0 nor 1, as in an area code.
+fn is_code(digits: &str) -> bool {
+    let written = digits.bytes().all(|digit| digit.is_ascii_digit());
+    written && digits.len() == 3 && !digits.starts_with(['0', '1'])
+}
+
 /// Whether `low` and `high`, joined by a hyphen or a dash between `before` and
 /// `rest`, are a local telephone number, as in `555-1234`. A sum is none, and
-/// neither are numbers before a percent sign, a unit, a currency or a magnitude.
+/// neither are numbers before a percent sign, a unit, a currency or a magnitude,
+/// or two numbers that both end in 0, unless the second starts with 0.
 pub(super) fn is_phone(
     data: &NumberData,
     before: &str,
     [low, high]: [&Amount; 2],
     rest: &str,
 ) -> bool {
-    let counts = || sign_leads(data, before) || sign_follows(data, rest);
+    let led = high.integer.as_str().starts_with('0');
+    let round = !led && is_round(low) && is_round(high);
+    let counts = || round || sign_leads(data, before) || sign_follows(data, rest);
     has_phone_digits(low, high) && !counts() && !name_follows(data, rest)
 }
 
@@ -26,8 +102,7 @@ pub(super) fn is_phone(
 /// four, with no decimal part in either.
 fn has_phone_digits(low: &Amount, high: &Amount) -> bool {
     let whole = low.fraction.is_none() && high.fraction.is_none();
-    let (low, high) = (low.integer.as_str(), high.integer.as_str());
-    whole && low.len() == 3 && high.len() == 4 && !low.starts_with(['0', '1'])
+    whole && is_code(low.integer.as_str()) && high.integer.as_str().len() == 4
 }
 
 /// Whether a currency sign at the end of `before`, perhaps before a gap, belongs

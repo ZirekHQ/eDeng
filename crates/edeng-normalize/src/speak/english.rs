@@ -49,6 +49,7 @@ impl Say<'_> {
             Value::Cardinal { amount, .. } => self.amount(amount),
             Value::Ordinal { value, .. } => self.ordinal_of(value),
             Value::Year { digits } => self.year_of(digits),
+            Value::Telephone { digits } => self.digits(digits),
             Value::Fraction {
                 numerator,
                 denominator,

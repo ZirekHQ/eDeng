@@ -136,11 +136,10 @@ fn has_phone_digits(low: &Amount, high: &Amount) -> bool {
 }
 
 /// Whether a currency sign at the end of `before`, perhaps before a gap or a minus
-/// sign, belongs to the number after it, and not to one before it as in
-/// `5€ 555-1234`.
+/// sign that touches the number, belongs to the number after it, and not to one
+/// before it as in `5€ 555-1234`.
 fn sign_leads(data: &NumberData, before: &str) -> bool {
-    let text = before.trim_end_matches(is_gap);
-    let text = text.strip_suffix(['-', '−']).unwrap_or(text);
+    let text = before.strip_suffix(['-', '−']).unwrap_or(before);
     let text = text.trim_end_matches(is_gap);
     let apart = text.len() < before.len();
     let taken = |more: &str| apart && more.ends_with(|c: char| c.is_ascii_digit());

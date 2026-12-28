@@ -1639,6 +1639,25 @@ fn a_minus_sign_after_a_currency_sign_keeps_the_amount() -> Result<(), Box<dyn E
 }
 
 #[test]
+fn a_spaced_hyphen_after_a_currency_sign_starts_a_telephone_number() -> Result<(), Box<dyn Error>> {
+    let engine = edeng_eng::phonemizer()?;
+    let local = "five five five one two three four";
+    let pairs = [
+        ("5 € - 555-1234", format!("five euros {local}")),
+        ("5€ - 555-1234", format!("five euros {local}")),
+        ("Fee 20 $ - 555-1234", format!("fee twenty dollars {local}")),
+        (
+            "Fee 20 $ - 212-555-1234",
+            format!("fee twenty dollars two one two {local}"),
+        ),
+    ];
+    for (text, spoken) in pairs {
+        assert_eq!(say(&engine, text), say(&engine, &spoken), "{text}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_note_on_an_amount_covers_the_possessive_s_that_touches_it() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng::phonemizer()?;
     let texts = |said: &[Sentence]| said.iter().map(Sentence::text).collect::<Vec<_>>();

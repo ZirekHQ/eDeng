@@ -15,11 +15,11 @@ use crate::visible::{is_invisible, shows_in_any_case, visible_chars};
 const ERAS: [&str; 4] = ["AD", "BC", "CE", "BCE"];
 
 /// The telephone number with an area code at the start of `text`, and the text
-/// after it, as in `212-555-1234` and, after an opening parenthesis,
-/// `212) 555-1234`. A `1-` may come before it. A currency sign, a percent sign or a
-/// unit symbol that belongs to the numbers makes them none. After a space alone, as
-/// in `212 555-1234`, so do the word for one of these, a magnitude, and two numbers
-/// that both end in 0, unless the second starts with 0.
+/// after it, as in `212-555-1234`, or `212) 555-1234` when `before` ends with the
+/// opening parenthesis. A `1-` may come before it. A currency sign, a percent sign
+/// or a unit symbol that belongs to the numbers makes them none. With a space alone
+/// and no `1-`, as in `212 555-1234`, so do the word for one of these, a magnitude,
+/// and two numbers that both end in 0, unless the second starts with 0.
 pub(super) fn with_area_code<'a>(
     data: &NumberData,
     before: &str,
@@ -31,9 +31,11 @@ pub(super) fn with_area_code<'a>(
         data,
         local.or_else(|| rest.strip_prefix(char::is_whitespace))?,
     )?;
-    let sure = local.is_some() || !(are_round(&low, &high) || name_follows(data, rest));
+    let coded = follows_country_code(before);
+    let marked = coded || local.is_some();
+    let sure = marked || !(are_round(&low, &high) || name_follows(data, rest));
     let phone = sure && has_phone_digits(&low, &high) && !is_measured(data, before, rest);
-    let alone = starts_run(data, before) || follows_country_code(before);
+    let alone = coded || starts_run(data, before);
     let found = alone && ends_run(data, rest) && phone;
     let value = telephone(&[area, low.integer.as_str(), high.integer.as_str()])?;
     found.then_some((value, rest))
@@ -49,7 +51,7 @@ pub(super) fn telephone(parts: &[&str]) -> Option<Value> {
 pub(super) fn starts_with_country_code(data: &NumberData, text: &str) -> bool {
     let code = text.strip_prefix('1');
     let number = code.and_then(|rest| rest.strip_prefix(is_range_mark));
-    number.is_some_and(|number| with_area_code(data, "", number).is_some())
+    number.is_some_and(|number| with_area_code(data, "1-", number).is_some())
 }
 
 /// The text after the mark that joins an area code to the number after it: a
@@ -75,7 +77,8 @@ fn local_number<'a>(data: &NumberData, text: &'a str) -> Option<(Amount, Amount,
 }
 
 /// Whether `before` ends with the country code 1 and a hyphen or a dash, as in
-/// `1-212-555-1234`.
+/// `1-212-555-1234`. A digit or a mark that joins numbers before the 1 makes it no
+/// country code, as in `21-212-555-1234`.
 fn follows_country_code(before: &str) -> bool {
     let code = before.strip_suffix(is_range_mark);
     let more = code.and_then(|code| code.strip_suffix('1'));
@@ -181,7 +184,7 @@ fn word_after(rest: &str) -> &str {
 }
 
 /// Whether the word at the start of `rest`, perhaps after a gap or a hyphen, is
-/// the word for a unit, a currency, a percentage or a magnitude.
+/// the word for a unit, a currency or its hundredths, a percentage or a magnitude.
 fn name_follows(data: &NumberData, rest: &str) -> bool {
     let Some(english) = &data.english else {
         return false;

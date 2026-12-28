@@ -250,7 +250,7 @@ fn singular_magnitude<'a>(token: &Token<'a>, english: &English) -> Option<TokenK
     })
 }
 
-fn scales(english: &English) -> [&String; 3] {
+pub(super) fn scales(english: &English) -> [&String; 3] {
     [&english.thousand, &english.million, &english.billion]
 }
 

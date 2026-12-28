@@ -447,6 +447,117 @@ fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn three_and_four_digits_with_a_group_mark_are_a_range() -> Result<(), Box<dyn Error>> {
+    let counts = "five hundred to one thousand five hundred";
+    let people = format!("{counts} people");
+    let pairs = [
+        ("500-1,500 people", people.as_str()),
+        ("500–1,500 people", people.as_str()),
+        ("500-1,500", counts),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_and_four_digits_before_what_they_count_are_a_range() -> Result<(), Box<dyn Error>> {
+    let said = |end: &str| format!("five hundred to one thousand five hundred {end}");
+    let rows = [
+        ("500-1500 km", said("kilometers")),
+        ("500-1500km", said("kilometers")),
+        ("500\u{2011}1500 k\u{ad}m", said("kilometers")),
+        (
+            "500-1500%",
+            "five hundred to fifteen hundred percent".into(),
+        ),
+        ("500-1500 million", said("million")),
+        ("500-1500 Mil\u{ad}lion", said("million")),
+        ("500-1500 millions.", said("millions")),
+        ("$500-1500", said("dollars")),
+        ("€ 500-1500", said("euros")),
+        ("500-1500€", said("euros")),
+        ("500-1500 €", said("euros")),
+        ("$500-1500 million", said("million dollars")),
+        (
+            "500-1500 dollars",
+            "five hundred to fifteen hundred dollars".into(),
+        ),
+        (
+            "500-1500 Kilometers",
+            "five hundred to fifteen hundred kilometers".into(),
+        ),
+        (
+            "500-1500 percent",
+            "five hundred to fifteen hundred percent".into(),
+        ),
+        (
+            "500-1500 % 10 years ago",
+            "five hundred to fifteen hundred percent ten years ago".into(),
+        ),
+        (
+            "500-1500 cents",
+            "five hundred to fifteen hundred cents".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_and_four_digits_that_start_with_0_or_1_are_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        ("100-1000 people", "one hundred to one thousand people"),
+        (
+            "150-1200 people",
+            "one hundred fifty to twelve hundred people",
+        ),
+        ("099-1200", "zero nine nine to twelve hundred"),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_telephone_number_is_no_range() -> Result<(), Box<dyn Error>> {
+    let number = "five hundred fifty five one thousand two hundred thirty four";
+    let said = |before: &str, after: &str| format!("{before}{number}{after}");
+    let rows = [
+        ("Call 555-1234 now.", said("call ", " now")),
+        ("Call 555-1234, 5% off.", said("call ", " five percent off")),
+        ("Call 555-1234 $5 fee", said("call ", " five dollars fee")),
+        (
+            "Call 555-1234 $.99 fee",
+            said("call ", " ninety nine cents fee"),
+        ),
+        ("Call 555-1234 $-5", said("call ", " minus five dollars")),
+        ("It costs 5€ 555-1234", said("it costs five euros ", "")),
+        ("555-1234 & more", said("", " and more")),
+        ("555-1234 kmart", said("", " kmart")),
+        ("212-555-1234", said("two hundred twelve ", "")),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn known_limits_of_three_and_four_digits_before_a_noun() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "500-1500 people",
+            "five hundred one thousand five hundred people",
+        ),
+        (
+            "Call 555-1234 Thousand Oaks",
+            "call five hundred fifty five to one thousand two hundred thirty four thousand oaks",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_number_with_a_group_mark_starts_no_short_year_or_decade() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("1,980-90", "one thousand nine hundred eighty ninety"),

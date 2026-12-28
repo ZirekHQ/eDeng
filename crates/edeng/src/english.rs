@@ -15,6 +15,7 @@ use crate::visible::{lower, visible_chars};
 
 mod days;
 mod endings;
+mod phone;
 mod revise;
 
 pub(crate) use days::days;
@@ -218,10 +219,9 @@ fn magnitude_follows(data: &NumberData, rest: &str) -> bool {
     let after = rest
         .strip_prefix(is_hyphen)
         .unwrap_or_else(|| rest.trim_start());
-    let scales = [&english.thousand, &english.million, &english.billion];
     let starts = |scale: &str| !scale.is_empty() && starts_with_word(after, scale);
     let named = |scale: &&String| starts(scale) || starts(&english.plural(scale));
-    scales.iter().any(named)
+    revise::scales(english).iter().any(named)
 }
 
 /// A proper fraction with a denominator of 2 to 10, 16, 32 or 100 that is no
@@ -252,7 +252,8 @@ fn range<'a>(data: &NumberData, before: &str, text: &'a str) -> Option<(Value, &
     let alone = !joined && !chains(visible_chars(rest)) && !continues(data, rest);
     let grouped = is_grouped(data, text.strip_suffix(rest)?);
     let rising = from < to || (!grouped && is_short_year(&low, &high));
-    let found = alone && rising && !is_phone(&low, &high);
+    let phone = || !grouped && phone::is_phone(data, before, [&low, &high], rest);
+    let found = alone && rising && !phone();
     found.then(|| (span(grouped, low, high), rest))
 }
 
@@ -335,11 +336,4 @@ fn is_short_year(low: &Amount, high: &Amount) -> bool {
     let (from, to) = (number(low).map(|low| low % 100), number(high));
     let later = from < to || (to == Some(0) && from > to);
     is_year(low) && short && later
-}
-
-/// Three digits and four with no decimal part, as a local telephone number is
-/// written.
-fn is_phone(low: &Amount, high: &Amount) -> bool {
-    let whole = low.fraction.is_none() && high.fraction.is_none();
-    whole && low.integer.as_str().len() == 3 && high.integer.as_str().len() == 4
 }

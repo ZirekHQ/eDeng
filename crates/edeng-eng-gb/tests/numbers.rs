@@ -991,6 +991,32 @@ fn a_range_end_with_a_group_mark_is_no_year() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn three_and_four_digits_that_count_are_a_range() -> Result<(), Box<dyn Error>> {
+    let pairs = [
+        (
+            "500-1,500 people",
+            "five hundred to one thousand five hundred people",
+        ),
+        (
+            "500-1500 km",
+            "five hundred to one thousand five hundred kilometres",
+        ),
+        (
+            "£500-1500",
+            "five hundred to one thousand five hundred pounds",
+        ),
+        ("500-1500 pence", "five hundred to fifteen hundred pence"),
+        ("100-1000 people", "one hundred to one thousand people"),
+        (
+            "Call 555-1234 now.",
+            "call five hundred and fifty five one thousand two hundred and thirty four now",
+        ),
+    ];
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn a_sum_before_a_plural_magnitude_reads_as_before_the_singular() -> Result<(), Box<dyn Error>> {
     let pairs = [
         ("£5 millions", "five million pounds"),

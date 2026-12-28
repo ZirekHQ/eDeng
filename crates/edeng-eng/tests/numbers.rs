@@ -610,8 +610,54 @@ fn round_numbers_of_three_and_four_digits_are_a_range() -> Result<(), Box<dyn Er
 }
 
 #[test]
+fn three_and_four_digits_before_an_era_are_years() -> Result<(), Box<dyn Error>> {
+    let years = "four hundred seventy six to fourteen fifty three";
+    let rows = [
+        ("476-1453 AD", format!("{years} AD")),
+        ("476–1453 CE", format!("{years} CE")),
+        ("476-1453AD", format!("{years} AD")),
+        ("476-1453 A.D.", format!("{years} A D")),
+        ("476-1453 BC, then", format!("{years} BC then")),
+        ("476-1453 B\u{ad}CE.", format!("{years} BCE")),
+        ("476-1453 B.C.E. end", format!("{years} B C E end")),
+        ("555-1234 ad", "five five five one two three four ad".into()),
+        (
+            "555-1234 ADs",
+            "five five five one two three four ADs".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
+fn three_numbers_with_a_currency_or_a_unit_are_no_telephone_number() -> Result<(), Box<dyn Error>> {
+    let chain = "five hundred fifty five one thousand two hundred thirty four";
+    let count = format!("two hundred twelve {chain}");
+    let rows = [
+        ("212-555-1234 km", format!("{count} kilometers")),
+        ("212-555-1234km", format!("{count} kilometers")),
+        ("212-555-1234%", format!("{count} percent")),
+        ("212-555-1234 €", format!("{count} euros")),
+        (
+            "$212-555-1234",
+            format!("two hundred twelve dollars {chain}"),
+        ),
+        (
+            "212-555-1234 $5",
+            "two one two five five five one two three four five dollars".into(),
+        ),
+    ];
+    let pairs = rows.each_ref().map(|(text, said)| (*text, said.as_str()));
+    assert_eq!(differences(&pairs)?, "");
+    Ok(())
+}
+
+#[test]
 fn known_limits_of_three_and_four_digits_before_a_noun() -> Result<(), Box<dyn Error>> {
     let pairs = [
+        ("476-1453", "four seven six one four five three"),
         ("255-1024 people", "two five five one zero two four people"),
         (
             "Call 555-1234 Thousand Oaks",

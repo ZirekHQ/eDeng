@@ -9,12 +9,17 @@ use super::{end, ends_run, is_grouped, starts_run};
 use crate::expand::key;
 use crate::forms::{is_hyphen, is_range_mark};
 use crate::token::is_letter;
-use crate::visible::{is_invisible, shows_in_any_case};
+use crate::visible::{is_invisible, shows_in_any_case, visible_chars};
+
+/// The written eras that make the numbers before them years.
+const ERAS: [&str; 4] = ["AD", "BC", "CE", "BCE"];
 
 /// The telephone number with an area code at the start of `text`, and the text
 /// after it, as in `212-555-1234` and, after an opening parenthesis,
-/// `212) 555-1234`. After a space alone, as in `212 555-1234`, the rest must be a
-/// local telephone number. A `1-` may come before it.
+/// `212) 555-1234`. A `1-` may come before it. A currency sign, a percent sign or a
+/// unit symbol that belongs to the numbers makes them none. After a space alone, as
+/// in `212 555-1234`, so do the word for one of these, a magnitude, and two numbers
+/// that both end in 0, unless the second starts with 0.
 pub(super) fn with_area_code<'a>(
     data: &NumberData,
     before: &str,
@@ -26,9 +31,10 @@ pub(super) fn with_area_code<'a>(
         data,
         local.or_else(|| rest.strip_prefix(char::is_whitespace))?,
     )?;
-    let sure = || local.is_some() || is_phone(data, before, [&low, &high], rest);
+    let sure = local.is_some() || !(are_round(&low, &high) || name_follows(data, rest));
+    let phone = sure && has_phone_digits(&low, &high) && !is_measured(data, before, rest);
     let alone = starts_run(data, before) || follows_country_code(before);
-    let found = alone && ends_run(data, rest) && has_phone_digits(&low, &high) && sure();
+    let found = alone && ends_run(data, rest) && phone;
     let value = telephone(&[area, low.integer.as_str(), high.integer.as_str()])?;
     found.then_some((value, rest))
 }
@@ -85,17 +91,38 @@ fn is_code(digits: &str) -> bool {
 /// Whether `low` and `high`, joined by a hyphen or a dash between `before` and
 /// `rest`, are a local telephone number, as in `555-1234`. A sum is none, and
 /// neither are numbers before a percent sign, a unit, a currency or a magnitude,
-/// or two numbers that both end in 0, unless the second starts with 0.
+/// years before an era, or two numbers that both end in 0, unless the second
+/// starts with 0.
 pub(super) fn is_phone(
     data: &NumberData,
     before: &str,
     [low, high]: [&Amount; 2],
     rest: &str,
 ) -> bool {
-    let led = high.integer.as_str().starts_with('0');
-    let round = !led && is_round(low) && is_round(high);
-    let counts = || round || sign_leads(data, before) || sign_follows(data, rest);
-    has_phone_digits(low, high) && !counts() && !name_follows(data, rest)
+    let range = are_round(low, high) || era_follows(rest) || name_follows(data, rest);
+    has_phone_digits(low, high) && !range && !is_measured(data, before, rest)
+}
+
+/// Whether both numbers end in 0 and the second does not start with 0.
+fn are_round(low: &Amount, high: &Amount) -> bool {
+    !high.integer.as_str().starts_with('0') && is_round(low) && is_round(high)
+}
+
+/// Whether a currency sign, a percent sign or a unit symbol belongs to the numbers
+/// between `before` and `rest`.
+fn is_measured(data: &NumberData, before: &str, rest: &str) -> bool {
+    let unit = || data.units.contains_key(&key(word_after(rest)));
+    sign_leads(data, before) || sign_follows(data, rest) || unit()
+}
+
+/// Whether one of [`ERAS`], perhaps with full stops as in `B.C.`, starts `rest`,
+/// perhaps after a gap.
+fn era_follows(rest: &str) -> bool {
+    let after = rest.trim_start_matches(is_gap);
+    let in_word = |c: &char| *c == '.' || is_letter(*c) || is_combining_mark(*c);
+    let written = visible_chars(after).take_while(in_word);
+    let written: String = written.filter(|c| *c != '.').collect();
+    ERAS.contains(&written.as_str())
 }
 
 /// Whether `low` has three digits, the first neither 0 nor 1, and `high` has
@@ -144,21 +171,27 @@ fn starts_with_amount(data: &NumberData, text: &str) -> bool {
     text.starts_with(|c: char| c.is_ascii_digit())
 }
 
-/// Whether the word at the start of `rest`, perhaps after a gap or a hyphen, names
-/// a unit, a currency, a percentage or a magnitude.
+/// The word at the start of `rest`, perhaps after a gap or a hyphen, or an empty
+/// text.
+fn word_after(rest: &str) -> &str {
+    let after = rest.strip_prefix(is_hyphen).unwrap_or(rest);
+    let after = after.trim_start_matches(is_gap);
+    let in_word = |c| is_letter(c) || is_combining_mark(c) || is_invisible(c);
+    after.split(|c| !in_word(c)).next().unwrap_or_default()
+}
+
+/// Whether the word at the start of `rest`, perhaps after a gap or a hyphen, is
+/// the word for a unit, a currency, a percentage or a magnitude.
 fn name_follows(data: &NumberData, rest: &str) -> bool {
     let Some(english) = &data.english else {
         return false;
     };
-    let after = rest.strip_prefix(is_hyphen).unwrap_or(rest);
-    let after = after.trim_start_matches(is_gap);
-    let in_word = |c| is_letter(c) || is_combining_mark(c) || is_invisible(c);
-    let written = after.split(|c| !in_word(c)).next().unwrap_or_default();
+    let written = word_after(rest);
     let named = |word: &String| {
         let shown = |word: &str| !word.is_empty() && shows_in_any_case(written, word);
         shown(word) || shown(&english.plural(word))
     };
-    data.units.contains_key(&key(written)) || names(data, english).any(named)
+    names(data, english).any(named)
 }
 
 /// The words for the units, the currencies and their hundredths, a percentage and

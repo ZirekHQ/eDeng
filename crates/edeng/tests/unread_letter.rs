@@ -57,7 +57,7 @@ fn unread_with(pack: &str, text: &str) -> Result<Option<char>, LoadError> {
 }
 
 /// `PACK` with `marks` added to the alphabet and a rule for each of `matches`.
-fn devanagari(marks: &str, matches: &[&str]) -> String {
+fn with_letters(marks: &str, matches: &[&str]) -> String {
     let rule = |read: &&str| {
         format!("[[pass.rule]]\nmatch = \"{read}\"\nsounds = \"t\"\nexamples = [[\"{read}\", \"t\"]]\n\n")
     };
@@ -68,8 +68,8 @@ fn devanagari(marks: &str, matches: &[&str]) -> String {
 
 #[test]
 fn a_mark_that_no_rule_reads_is_reported() -> Result<(), LoadError> {
-    let dropped = devanagari("", &["क"]);
-    let kept = devanagari("\u{94d}", &["क"]);
+    let dropped = with_letters("", &["क"]);
+    let kept = with_letters("\u{94d}", &["क"]);
     let cases = [
         (PACK, "a\u{94d}", '\u{94d}'),
         (PACK, "a\u{93c}", '\u{93c}'),
@@ -86,7 +86,7 @@ fn a_mark_that_no_rule_reads_is_reported() -> Result<(), LoadError> {
 
 #[test]
 fn marks_that_are_read_or_folded_report_nothing() -> Result<(), LoadError> {
-    let read = devanagari("\u{94d}", &["क", "क\u{94d}"]);
+    let read = with_letters("\u{94d}", &["क", "क\u{94d}"]);
     let cases = [
         (&*read, "क\u{94d} क"),
         (PACK, "\u{e1}"),
@@ -96,6 +96,43 @@ fn marks_that_are_read_or_folded_report_nothing() -> Result<(), LoadError> {
     ];
     for (pack, text) in cases {
         assert_eq!(unread_with(pack, text)?, None, "{text:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_dot_of_a_capital_dotted_i_is_read_with_its_i() -> Result<(), LoadError> {
+    let folded = with_letters("i", &["i"]);
+    let kept = with_letters("i\u{307}", &["i"]);
+    let unfolded = folded.replace("[fold]\nalphabet = \"abhtकi\"\nmap = {}\n", "");
+    assert_ne!(unfolded, folded);
+    for pack in [&folded, &kept, &unfolded] {
+        for text in ["\u{130}ta", "I\u{307}ta", "i\u{307}", "a\u{130}"] {
+            assert_eq!(unread_with(pack, text)?, None, "{text:?}");
+        }
+    }
+    for text in ["\u{130}", "I\u{307}"] {
+        assert_eq!(unread(text)?, Some('i'), "{text:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_dot_above_another_letter_is_reported() -> Result<(), LoadError> {
+    for marks in ["q", "q\u{307}"] {
+        let pack = with_letters(marks, &["q"]);
+        assert_eq!(unread_with(&pack, "q\u{307}")?, Some('\u{307}'));
+    }
+    Ok(())
+}
+
+#[test]
+fn selectors_and_inherent_vowels_report_nothing() -> Result<(), LoadError> {
+    let marks = [
+        '\u{180b}', '\u{180c}', '\u{180d}', '\u{180f}', '\u{17b4}', '\u{17b5}',
+    ];
+    for mark in marks {
+        assert_eq!(unread(&format!("a{mark}"))?, None, "{mark:?}");
     }
     Ok(())
 }

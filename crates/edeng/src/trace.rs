@@ -80,8 +80,10 @@ impl Phonemizer {
     /// matches. A character that folding drops comes back in lowercase and
     /// before the others of its piece, which come back folded. A piece is a
     /// word, or a part of one that a hyphen or a camel-case boundary cuts off.
-    /// An accent that folding removes from a composed letter, a variation
-    /// selector and a combining grapheme joiner are not reported.
+    /// Not reported: an accent that folding removes from a composed letter, a
+    /// variation selector, the combining grapheme joiner, the Khmer inherent
+    /// vowels U+17B4 and U+17B5, and a dot above (U+0307) right after `i`,
+    /// which lowercasing `İ` makes.
     ///
     /// Like [`Phonemizer::trace`], it leaves out word lists, spelling and
     /// acronyms, so it can name a letter of a word that one of them reads.
@@ -98,17 +100,20 @@ impl Phonemizer {
 
     fn unread_in(&self, piece: &str) -> Option<char> {
         let table = self.format().fold_table();
+        let mut before = None;
         let dropped = lower(piece)
             .chars()
-            .find(|&c| needs_rule(c) && table.drops(c));
+            .find(|&c| needs_rule(before.replace(c), c) && table.drops(c));
         dropped.or_else(|| {
             let reading = self.read_folded(fold(piece, table));
             // `applied` is in word order and its ranges do not overlap.
             let mut rules = reading.applied.iter().peekable();
             let mut letters = reading.word.char_indices();
+            let mut before = None;
             let unread = letters.find(|&(at, c)| {
                 while rules.next_if(|one| one.at.end <= at).is_some() {}
-                needs_rule(c) && !rules.peek().is_some_and(|one| one.at.contains(&at))
+                needs_rule(before.replace(c), c)
+                    && !rules.peek().is_some_and(|one| one.at.contains(&at))
             });
             unread.map(|(_, c)| c)
         })
@@ -138,11 +143,22 @@ impl Phonemizer {
     }
 }
 
-/// Whether `c` changes a reading: a letter, or a combining mark that is
-/// neither invisible nor a variation selector.
-fn needs_rule(c: char) -> bool {
-    let selector = matches!(c, '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}');
-    c.is_alphabetic() || (is_combining_mark(c) && !is_invisible(c) && !selector)
+/// Whether `c`, which follows `before`, changes a reading: a letter, or a
+/// combining mark that shows.
+fn needs_rule(before: Option<char>, c: char) -> bool {
+    // Lowercasing `İ` makes this pair.
+    let dot_of_i = before == Some('i') && c == '\u{307}';
+    // Variation selectors and the Khmer inherent vowels.
+    let unseen = matches!(
+        c,
+        '\u{17b4}'..='\u{17b5}'
+            | '\u{180b}'..='\u{180d}'
+            | '\u{180f}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{e0100}'..='\u{e01ef}'
+    );
+    let mark = || is_combining_mark(c) && !is_invisible(c) && !unseen && !dot_of_i;
+    c.is_alphabetic() || mark()
 }
 
 #[cfg(test)]

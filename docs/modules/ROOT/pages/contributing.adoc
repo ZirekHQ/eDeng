@@ -15,6 +15,12 @@ cargo xtask check
 
 `cargo xtask check` runs format, lint, test (doctests included), the `wasm32` build, the fuzz target type-check and the data audit. It stops at the first failure.
 
+== Draft packs
+
+A language becomes a shipped pack only with voices trained on its sound set. Until then its pack is a draft in `drafts/<code>/language.toml`, where `<code>` is three lowercase letters. No crate includes the folder, so no release ships it.
+
+The data audit fails unless each draft loads, every example of its rules holds, `language` equals the folder name, `source` names a real source rather than a `REPLACE` text, and `licence` is `CC0-1.0` or `MPL-2.0`. The message names the draft, and for a rule the file and line.
+
 == Trace a word
 
 `cargo xtask trace kmr <word>` shows which pass rules read a word.

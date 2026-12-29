@@ -549,6 +549,12 @@ The English voice is trained after 0.1.
 
 `edeng-wasm` passes `check` results to JavaScript as a JSON string that it writes itself, so `wasm-bindgen` is its only new dependency. The alternative, `serde-wasm-bindgen`, adds a second one for one small type. The crate asks `Phonemizer::unread_letter` before it reads text, because the passes drop a letter that no rule matches and report nothing. The alternative, a check of the letters against the alphabet, misses a letter that has no rule yet and rejects an accented letter that folding reads.
 
+## Draft packs
+
+A pack for a language that has no trained voice yet is one file, `drafts/<code>/language.toml`, outside every crate. The data audit loads it and runs its examples, so CI is its gate, and no release ships it.
+
+- Alternative, an unpublished crate for each draft: not taken, because a volunteer's pull request would then also need Rust files, `Cargo.lock` and CI lines.
+
 ## 15. Risks
 
 - **Size for one maintainer:** each step must be usable alone.

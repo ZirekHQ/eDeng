@@ -7,21 +7,24 @@ use std::path::Path;
 
 use edeng::{Pack, Phonemizer};
 
+use crate::drafts::check_drafts;
 use crate::new_pack::TEMPLATE;
 use crate::provenance;
-use crate::schema::{packs, MANIFEST};
+use crate::schema::{packs, root, MANIFEST};
 
 const REPLACE: &str = "REPLACE:";
 
-/// Fails with one line for each finding in any pack.
+/// Fails with one line for each finding in any pack and for each draft that
+/// does not pass.
 pub fn audit_packs() -> Result<(), Box<dyn Error>> {
-    let findings: Vec<String> = packs()?
+    let mut findings: Vec<String> = packs()?
         .iter()
         .flat_map(|pack| {
             let findings = audit(pack).into_iter();
             findings.map(move |finding| format!("{}: {finding}", pack.display()))
         })
         .collect();
+    findings.extend(check_drafts(&root()));
     if findings.is_empty() {
         Ok(())
     } else {

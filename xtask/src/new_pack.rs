@@ -75,9 +75,13 @@ fn create(root: &Path, code: &str) -> Result<PathBuf, NewPackError> {
     Ok(target)
 }
 
+/// Whether `code` is three lowercase letters.
+pub fn is_code(code: &str) -> bool {
+    code.len() == 3 && code.bytes().all(|b| b.is_ascii_lowercase())
+}
+
 fn check_code(code: &str) -> Result<(), NewPackError> {
-    let letters = code.len() == 3 && code.bytes().all(|b| b.is_ascii_lowercase());
-    if letters && code != PLACEHOLDER {
+    if is_code(code) && code != PLACEHOLDER {
         Ok(())
     } else {
         Err(NewPackError::Code(code.to_string()))

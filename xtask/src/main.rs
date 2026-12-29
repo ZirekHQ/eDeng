@@ -4,6 +4,7 @@ mod accuracy;
 mod audit;
 mod compare;
 mod compare_file;
+mod drafts;
 mod eng_align;
 mod eng_british;
 mod eng_tagger;

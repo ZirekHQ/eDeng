@@ -2,7 +2,7 @@
 
 eDeng turns written text into speech sounds for free screen readers and voices. For each language it needs rules: how letters are said, where stress falls, how numbers are read, and which words break the rules. Native speakers know these things, so most of this work needs speakers, not programmers.
 
-You need no coding and no phonetics. You answer in English, about your own language. Each task is a form on GitHub.
+You need no coding. The tasks you can start now need no phonetics either. You answer in English, about your own language. Each of those tasks is a form on GitHub.
 
 == Data terms
 
@@ -60,31 +60,31 @@ The times are rough guides. You can stop part way and send what you have.
 
 == Examples
 
-These rows show the kind of answer each form asks for. They use Kurmanji.
+These rows show the kind of answer each form asks for. They use English, so that every volunteer can read them. Your rows are about your own language.
 
 .Spelling
 [cols="1,3,2,2"]
 |===
 |Letter or group |How it is said |Example words |Exceptions
 
+|`ph`
+|Like the f in "fan".
+|phone, photo
+|In "shepherd", the p is said and the h is silent.
+
+|`ch`
+|Like a t and the sh of "ship", said together.
+|chair, child
+|In "school", it is like k.
+
 |`c`
-|Like the j in English "jam".
-|cîran, cil
-|None known
+|Like k before a, o and u. Like s before e and i.
+|cat, cup, city, cell
+|"Celtic" is often said with a k.
 
-|`ç`
-|Like the ch in English "chair".
-|çav, çar
-|None known
-
-|`ş`
-|Like the sh in English "ship".
-|şîr, şêr
-|None known
-
-|`x`
-|Like the ch in Scottish "loch".
-|xanî, xew
+|`kn` at the start of a word
+|Like n alone.
+|knee, know
 |None known
 |===
 
@@ -93,17 +93,17 @@ These rows show the kind of answer each form asks for. They use Kurmanji.
 |===
 |Sound |Written as |Example words
 
-|Long e, as in "café"
-|`ê`
-|şêr
+|Long "ee", as in "see"
+|`ee`, `ea`
+|tree, sea
 
-|Long u, as in "moon"
-|`û`
-|dûr
+|Short "i", as in "sit"
+|`i`
+|sit, ship
 
-|The ch of "chair"
-|`ç`
-|çav
+|The first sound of "chair"
+|`ch`
+|chair, chin
 |===
 
 .Numbers
@@ -112,14 +112,80 @@ These rows show the kind of answer each form asks for. They use Kurmanji.
 |Written |Said
 
 |4
-|çar
+|four
 
 |21
-|bîst û yek
+|twenty-one
 
 |1,234
-|hezar û du sed û sî û çar
+|one thousand two hundred and thirty-four
 |===
+
+.Sources
+[cols="3,3,2,2"]
+|===
+|Title |Link or publisher |What it covers |Licence
+
+|Mozilla Common Voice
+|https://commonvoice.mozilla.org
+|Sentences and recordings
+|CC0
+
+|A school grammar book
+|The name of its publisher
+|Spelling and stress
+|unknown
+|===
+
+.Hard words
+[cols="1,2,3"]
+|===
+|Word |How it is said |Why it is hard
+
+|colonel
+|KER-nul
+|The letters do not show the r sound.
+
+|Wednesday
+|WENZ-day
+|The first d is silent.
+
+|Dr
+|DOK-ter
+|It is an abbreviation.
+|===
+
+== Later: word lists
+
+This task comes after the rules of your language are drafted. You do not create the list. A maintainer prepares it and sends it to you, with the phonetic symbols to use.
+
+For each word, you write how you say it in the `sounds` column, with those symbols. These rows show an English example:
+
+[cols="1,1,1,1"]
+|===
+|word |sounds |reviewer |date
+
+|tree
+|tɹˈiː
+|Alex
+|2026-12-29
+
+|sit
+|sˈɪt
+|Alex
+|2026-12-29
+
+|ship
+|ʃˈɪp
+|Alex
+|2026-12-29
+|===
+
+* Before you start, reply on GitHub: "I agree to the CC0 terms." This task has no form that asks you.
+* The mark `ˈ` goes directly before the stressed vowel.
+* Send 30 rows first, so that a maintainer can check your symbols.
+* If a word is wrong, foreign or unknown to you, leave `sounds`, `reviewer` and `date` empty, and say why.
+* The name in `reviewer` is public. Use a nickname if you do not want your name there.
 
 == What happens next
 

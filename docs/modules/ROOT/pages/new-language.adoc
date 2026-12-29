@@ -14,11 +14,25 @@ These rules apply to every file of a pack. Read them before you collect data.
 
 == Create the pack
 
+There are two commands. Use `new-pack` to start a new pack from the template. Use `new-language` when the language has a draft in `drafts/<code>/` and a voice trained on its sound set exists.
+
+=== From the template
+
 Run this command with the ISO 639-3 code of the language, three lowercase letters:
 
     cargo xtask new-pack tur
 
 It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it while `pack/language.toml` or `NOTICE` still holds a `REPLACE:` text. The check cannot tell whether the new texts name real sources, or whether the rules and tests are still the template's, so finish every step under <<_fill_the_pack>>.
+
+=== From a draft
+
+    cargo xtask new-language tur
+
+It creates the crate as `new-pack` does. Then it moves `drafts/tur/language.toml` into `pack/`, with `words.tsv` if the draft has one, and adds `words.tsv` to `FILES` in `src/lib.rs`. It removes `drafts/tur/` only after the crate is complete and in `Cargo.lock`. Without a draft, the crate keeps the template pack.
+
+The command changes nothing and fails when the draft does not pass the draft checks, or when both `crates/edeng-tur` and `drafts/tur/` exist. It changes nothing and succeeds when only the crate exists.
+
+`cargo xtask check` fails on the new crate until you finish the steps under <<_fill_the_pack>>. The pack of a draft is already written, so check those steps against it. `NOTICE`, the golden words and the held-out list are still the template's. A draft under `CC0-1.0` keeps that licence in `language.toml`, while the crate itself is MPL-2.0. Name both in `NOTICE`.
 
 == Crate layout
 

@@ -19,5 +19,10 @@ ISO 639-3 code. It holds `language.toml` and each data file that a `[[data]]` en
 
 It also fails on a symbolic link, and on any other file or folder here.
 
+When a voice trained on the sound set exists, a maintainer runs `cargo xtask new-language <code>`.
+It moves the pack into the crate `crates/edeng-<code>` and removes the draft. To start a pack that
+has no draft, use `cargo xtask new-pack <code>`. The guide
+[Add a language pack](../docs/modules/ROOT/pages/new-language.adoc) gives the next steps.
+
 A rule example does not prove that the pack reads every mark of a word. The passes drop a
 character that no rule matches, such as a virama, and report nothing.

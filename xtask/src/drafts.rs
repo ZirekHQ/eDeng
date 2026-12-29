@@ -46,33 +46,48 @@ fn in_order(names: impl Iterator<Item = io::Result<OsString>>) -> io::Result<Vec
     Ok(names)
 }
 
+/// The files of the draft `code` under `root`, or `None` without that draft. A
+/// draft that [`check_drafts`] refuses is an error with its message.
+pub(crate) fn checked_draft(root: &Path, code: &str) -> Result<Option<PackFiles>, String> {
+    let drafts = root.join(DRAFTS);
+    let names = names_in(&drafts).map_err(|error| format!("{DRAFTS}: {error}"))?;
+    if !names.iter().any(|name| name == code) {
+        return Ok(None);
+    }
+    let files = passed(&drafts.join(code), code);
+    files.map(Some).map_err(|failure| printable(&failure))
+}
+
 fn failure(drafts: &Path, entry: &OsString) -> Option<String> {
     let path = drafts.join(entry);
     let name = entry.to_string_lossy();
-    match fs::symlink_metadata(&path) {
-        Ok(found) if found.is_symlink() => Some(format!("{DRAFTS}/{name}: a symbolic link")),
-        Ok(found) => unlinked(&path, &name, found.is_dir()),
-        Err(error) => Some(format!("{DRAFTS}/{name}: {error}")),
-    }
+    let readme = name == README
+        && fs::symlink_metadata(&path).is_ok_and(|found| !found.is_symlink() && !found.is_dir());
+    (!readme).then(|| passed(&path, &name).err()).flatten()
 }
 
-fn unlinked(path: &Path, name: &str, folder: bool) -> Option<String> {
-    if name == README && !folder {
-        return None;
+/// The files of the draft at `path`, or why the entry `name` is no draft that
+/// passes.
+fn passed(path: &Path, name: &str) -> Result<PackFiles, String> {
+    let found = fs::symlink_metadata(path);
+    let found = found.map_err(|error| format!("{DRAFTS}/{name}: {error}"))?;
+    if found.is_symlink() {
+        return Err(format!("{DRAFTS}/{name}: a symbolic link"));
     }
-    if !folder || !is_code(name) {
+    if !found.is_dir() || !is_code(name) {
         let want = "not a folder named with three lowercase letters";
-        return Some(format!("{DRAFTS}/{name}: {want}"));
+        return Err(format!("{DRAFTS}/{name}: {want}"));
     }
-    let faults = faults(path, name);
-    (!faults.is_empty()).then(|| format!("{DRAFTS}/{name}/{}", faults.join("; ")))
+    checked(path, name).map_err(|faults| format!("{DRAFTS}/{name}/{}", faults.join("; ")))
 }
 
-/// The findings of the data audit, or else those of the rules for drafts.
-fn faults(draft: &Path, code: &str) -> Vec<String> {
-    match audit::audited(draft, Notice::Ignore) {
-        Ok(files) => draft_faults(&files, code),
-        Err(findings) => findings,
+/// The files of a pack that passes the data audit and then the rules for drafts.
+fn checked(draft: &Path, code: &str) -> Result<PackFiles, Vec<String>> {
+    let files = audit::audited(draft, Notice::Ignore)?;
+    let faults = draft_faults(&files, code);
+    match faults.is_empty() {
+        true => Ok(files),
+        false => Err(faults),
     }
 }
 
@@ -150,7 +165,7 @@ fn failed(failure: &Failure) -> String {
 }
 
 #[cfg(all(test, unix))]
-mod tests {
+pub(crate) mod tests {
     use std::error::Error;
     use std::fs;
     use std::os::unix::fs::symlink;
@@ -159,7 +174,7 @@ mod tests {
     use super::*;
     use crate::temp_dir::TempDir;
 
-    const VALID: &str = r#"schema = 1
+    pub(crate) const VALID: &str = r#"schema = 1
 min_engine = "0.2.0-alpha.1"
 language = "xyz"
 inventory_version = 1
@@ -374,7 +389,7 @@ examples = [["क", "ka"]]
         Ok(())
     }
 
-    const WORD_LIST: &str = r#"
+    pub(crate) const WORD_LIST: &str = r#"
 [[data]]
 file = "words.tsv"
 licence = "CC0-1.0"

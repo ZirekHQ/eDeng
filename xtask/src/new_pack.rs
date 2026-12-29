@@ -12,7 +12,7 @@ const USAGE: &str = "usage: cargo xtask new-pack <three-letter ISO 639-3 code>";
 const LOCK: &[&str] = &["update", "--workspace", "--offline"];
 
 #[derive(Debug)]
-enum NewPackError {
+pub(crate) enum NewPackError {
     Code(String),
     Exists(PathBuf),
     Copy(io::Error),
@@ -37,20 +37,26 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
     let [code] = args else {
         return Err(USAGE.into());
     };
-    add(&schema::root(), code, || {
-        Ok(Step::cargo("lock", LOCK).run()?)
-    })?;
+    let root = schema::root();
+    add(&root, code, || lock(&root))?;
     writeln!(io::stdout(), "created crates/edeng-{code}")?;
     Ok(())
 }
 
-fn add(
+/// Adds the new members of the workspace at `root` to its `Cargo.lock`.
+pub(crate) fn lock(root: &Path) -> Result<(), Box<dyn Error>> {
+    Ok(Step::cargo("lock", LOCK).run_in(root)?)
+}
+
+/// Copies the template to `crates/edeng-<code>` and runs `finish`, which gets
+/// no crate to keep when it fails.
+pub(crate) fn add(
     root: &Path,
     code: &str,
-    lock: impl FnOnce() -> Result<(), Box<dyn Error>>,
+    finish: impl FnOnce() -> Result<(), Box<dyn Error>>,
 ) -> Result<(), Box<dyn Error>> {
     let pack = create(root, code)?;
-    lock().map_err(|error| undone(&pack, error.to_string()).into())
+    finish().map_err(|error| undone(&pack, error.to_string()).into())
 }
 
 fn undone(target: &Path, error: String) -> String {
@@ -80,7 +86,8 @@ pub fn is_code(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|b| b.is_ascii_lowercase())
 }
 
-fn check_code(code: &str) -> Result<(), NewPackError> {
+/// Fails unless `code` names a language: [`is_code`] and not the template's.
+pub(crate) fn check_code(code: &str) -> Result<(), NewPackError> {
     if is_code(code) && code != PLACEHOLDER {
         Ok(())
     } else {
@@ -130,11 +137,11 @@ fn link(original: &Path, link: &Path) -> io::Result<()> {
 }
 
 #[cfg(all(test, unix))]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::temp_dir::TempDir;
 
-    fn workspace(test: &str) -> Result<TempDir, Box<dyn Error>> {
+    pub(crate) fn workspace(test: &str) -> Result<TempDir, Box<dyn Error>> {
         let root = TempDir::new(test)?;
         let template = root.path().join("crates").join(TEMPLATE);
         // A directory left by an earlier run with the same process id.

@@ -555,6 +555,10 @@ A pack for a language that has no trained voice yet is a folder, `drafts/<code>/
 
 - Alternative, an unpublished crate for each draft: not taken, because a volunteer's pull request would then also need Rust files, `Cargo.lock` and CI lines.
 
+When a trained voice exists, `cargo xtask new-language <code>` turns the draft into a crate. It is a separate command that reuses the copy, lock and cleanup steps of `new-pack`. It writes the bytes that the draft check read, and removes the draft last, so a failure loses nothing.
+
+- Alternative, `new-pack` that takes a draft when one exists: not taken, because one command would then either create a placeholder pack or delete a folder, by what the disk holds.
+
 ## 15. Risks
 
 - **Size for one maintainer:** each step must be usable alone.

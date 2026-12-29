@@ -46,7 +46,15 @@ pub(crate) fn printable(message: &str) -> String {
 /// Why the pack does not load, or which files and `[[data]]` entries do not
 /// match.
 pub fn audit(pack: impl AsRef<Path>) -> Vec<String> {
-    audited(pack.as_ref()).err().unwrap_or_default()
+    let audited = audited(pack.as_ref(), Notice::Check);
+    audited.err().unwrap_or_default()
+}
+
+/// Whether the audit of a pack reads the `NOTICE` beside its folder.
+#[derive(Clone, Copy)]
+pub(crate) enum Notice {
+    Check,
+    Ignore,
 }
 
 /// The files of a pack that passes the audit.
@@ -66,8 +74,8 @@ impl PackFiles {
 }
 
 /// The files of the pack, or else the findings of the audit.
-pub(crate) fn audited(pack: &Path) -> Result<PackFiles, Vec<String>> {
-    match findings(pack) {
+pub(crate) fn audited(pack: &Path, notice: Notice) -> Result<PackFiles, Vec<String>> {
+    match findings(pack, notice) {
         Ok((Some(files), found)) if found.is_empty() => Ok(files),
         Ok((_, found)) => Err(found),
         Err(error) => Err(vec![error.to_string()]),
@@ -76,27 +84,27 @@ pub(crate) fn audited(pack: &Path) -> Result<PackFiles, Vec<String>> {
 
 type Findings = (Option<PackFiles>, Vec<String>);
 
-fn findings(pack: &Path) -> Result<Findings, Box<dyn Error>> {
+fn findings(pack: &Path, notice: Notice) -> Result<Findings, Box<dyn Error>> {
     let manifest = pack.join(MANIFEST);
     let exists = manifest.try_exists();
     if !exists.map_err(|error| format!("{MANIFEST}: {error}"))? && !manifest.is_symlink() {
         let missing = format!("{MANIFEST}: missing from the pack");
         return Ok((None, vec![missing]));
     }
-    let (files, mut found) = contents(pack, read_text(pack, MANIFEST)?)?;
+    let (files, mut found) = contents(pack, read_text(pack, MANIFEST)?, notice)?;
     found.extend(logged(pack)?);
     Ok((files, found))
 }
 
 /// Loads the pack only when its files match the manifest.
-fn contents(pack: &Path, text: String) -> Result<Findings, Box<dyn Error>> {
+fn contents(pack: &Path, text: String, notice: Notice) -> Result<Findings, Box<dyn Error>> {
     Phonemizer::from_toml_named(MANIFEST, &text)?;
     let listed = listed(&text)?;
     let mut present = BTreeSet::new();
     add_files(pack, "", Links::Refuse, &mut present)?;
     present.remove(MANIFEST);
     let mut found = differences(&listed, &present);
-    found.extend(placeholders(pack, &text)?);
+    found.extend(placeholders(pack, &text, notice)?);
     let files = found.is_empty().then(|| load(pack, text, &present));
     Ok((files.transpose()?, found))
 }
@@ -135,11 +143,14 @@ fn logged(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
 
 /// Lists each file of a pack other than the template that still holds a
 /// `REPLACE:` text of the template.
-fn placeholders(pack: &Path, manifest: &str) -> Result<Vec<String>, String> {
+fn placeholders(pack: &Path, manifest: &str, notice: Notice) -> Result<Vec<String>, String> {
     if pack.parent().and_then(Path::file_name) == Some(OsStr::new(TEMPLATE)) {
         return Ok(Vec::new());
     }
-    let notice = notice(pack)?;
+    let notice = match notice {
+        Notice::Check => notice_text(pack)?,
+        Notice::Ignore => String::new(),
+    };
     let texts = [(MANIFEST, manifest), (NOTICE, &notice)];
     let held = texts.iter().filter(|(_, text)| text.contains(REPLACE));
     let held = held.map(|(name, _)| format!("{name}: still holds `{REPLACE}`"));
@@ -148,7 +159,7 @@ fn placeholders(pack: &Path, manifest: &str) -> Result<Vec<String>, String> {
 
 /// The text of the `NOTICE` of the crate, or nothing without one. A link to a
 /// file is followed, because crates share one.
-fn notice(pack: &Path) -> Result<String, String> {
+fn notice_text(pack: &Path) -> Result<String, String> {
     let path = pack.join(NOTICE);
     let read = match fs::metadata(&path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(String::new()),

@@ -9,7 +9,7 @@ use std::path::Path;
 use edeng::{LoadError, Pack};
 use edeng_testkit::{run_examples, Failure};
 
-use crate::audit::{self, printable, PackFiles};
+use crate::audit::{self, printable, Notice, PackFiles};
 use crate::new_pack::is_code;
 use crate::schema::MANIFEST;
 
@@ -20,7 +20,8 @@ const PLACEHOLDER_SOURCE: &str = "REPLACE";
 
 /// One message for each entry of `drafts/` under `root` that is not a draft
 /// pack that passes, in name order, each on one line. `drafts/README.md` is no
-/// entry, and a missing `drafts/` has none.
+/// entry unless it is a folder or a symbolic link, and a missing `drafts/` has
+/// none.
 pub fn check_drafts(root: &Path) -> Vec<String> {
     let drafts = root.join(DRAFTS);
     let failures = match names_in(&drafts) {
@@ -69,7 +70,7 @@ fn unlinked(path: &Path, name: &str, folder: bool) -> Option<String> {
 
 /// The findings of the data audit, or else those of the rules for drafts.
 fn faults(draft: &Path, code: &str) -> Vec<String> {
-    match audit::audited(draft) {
+    match audit::audited(draft, Notice::Ignore) {
         Ok(files) => draft_faults(&files, code),
         Err(findings) => findings,
     }
@@ -125,7 +126,8 @@ fn source_fault(source: &str) -> Option<String> {
         return Some("has no letter or digit".to_string());
     }
     let first = words.split(|c: char| !c.is_alphanumeric()).next();
-    let placeholder = first.is_some_and(|word| word.eq_ignore_ascii_case(PLACEHOLDER_SOURCE));
+    let placeholder = words.starts_with(PLACEHOLDER_SOURCE)
+        || first.is_some_and(|word| word.eq_ignore_ascii_case(PLACEHOLDER_SOURCE));
     placeholder.then(|| format!("still starts with `{PLACEHOLDER_SOURCE}`"))
 }
 
@@ -520,6 +522,34 @@ out = "a."
             symlink(target, root.path().join("drafts"))?;
             assert_eq!(check_drafts(root.path()), ["drafts: a symbolic link"]);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_notice_of_the_drafts_folder_is_not_read() -> Result<(), Box<dyn Error>> {
+        let root = root("draft-notice", &[("xyz", VALID)])?;
+        fs::write(root.path().join("target"), "REPLACE: name")?;
+        symlink(
+            root.path().join("target"),
+            root.path().join("drafts/NOTICE"),
+        )?;
+        let want = "drafts/NOTICE: a symbolic link";
+        assert_eq!(check_drafts(root.path()), [want]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_source_that_starts_with_the_placeholder_fails() -> Result<(), Box<dyn Error>> {
+        let sources = [
+            "REPLACEME",
+            "REPLACE2 this",
+            "(REPLACEME)",
+            "Replace2 it",
+            "rePlace",
+        ];
+        let refused = sources.map(|source| source_fault(source).is_some());
+        assert_eq!(refused, [true, true, true, false, true]);
+        assert_eq!(source_fault("Replacement dictionary, 2019"), None);
         Ok(())
     }
 

@@ -10,7 +10,6 @@ pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// [`packs_of`] this repository.
 #[cfg(test)]
 pub fn packs() -> io::Result<Vec<PathBuf>> {
     packs_of(&root())

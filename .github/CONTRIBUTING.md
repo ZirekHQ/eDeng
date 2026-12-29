@@ -183,7 +183,7 @@ pack's crate holds `provenance.toml`, the step also checks that log, as the page
 describes. The step also audits the Kurmanji sound coverage lists. CI also builds the library crates
 with Rust 1.85.
 
-The `data` step also checks the draft packs, `drafts/<code>/language.toml`, by the rules in
+The `data` step also checks the draft packs, the folders `drafts/<code>/`, by the rules in
 [`drafts/README.md`](../drafts/README.md). A draft holds a language that has no trained voice yet.
 No crate includes it, so no release ships it.
 

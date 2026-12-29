@@ -44,6 +44,11 @@ fn key(symbol: &str) -> String {
     letters.nfc().collect()
 }
 
+/// `key` without one final `ː`.
+fn short(key: &str) -> &str {
+    key.strip_suffix('ː').unwrap_or(key)
+}
+
 /// The row of `key`, or of the consonant that `key` lengthens by one `ː`.
 fn row(key: &str) -> Option<&'static Row> {
     ROWS.get(key).or_else(|| {
@@ -84,7 +89,8 @@ pub struct Mapped {
     /// The phonemes, each in the sound set.
     pub phonemes: Vec<String>,
     /// Each replaced symbol with the sound that plays for it, once, in the
-    /// order of first use.
+    /// order of first use. Two spellings of one sound are one entry, with the
+    /// spelling of its first use.
     pub approximate: Vec<(String, String)>,
 }
 
@@ -106,12 +112,15 @@ impl Mapped {
 /// read as `ɡ`. The result has the spellings of the set. Of two spellings of
 /// one sound in the set, it has the one with the lower code points.
 ///
-/// `symbol` comes first when the set holds it. Each other sound has a row in
-/// the sound table and the class of `symbol`. A consonant that ends in one `ː`
-/// has the row of its short form, both as `symbol` and in the set. They are ordered by the number of
-/// features that differ, then by the code points of the symbols in NFC with
-/// `ɡ`. The order of `sound_set` does not matter. The result is empty when the
-/// set has no sound of that class.
+/// `symbol` comes first when the set holds it. Each other sound of the result
+/// has a row in the sound table and the class of `symbol`. A consonant that
+/// ends in one `ː` has the row of its short form.
+///
+/// Those other sounds are ordered by the number of features that differ. At
+/// the same number, a consonant puts first the sound that differs from it only
+/// by one final `ː`. Code points of the symbols in NFC with `ɡ` order the rest.
+/// The order of `sound_set` does not matter. The result is empty when the set
+/// has no sound of that class.
 ///
 /// Fails when `symbol` has no row and is not in the set.
 pub fn nearest(
@@ -123,7 +132,7 @@ pub fn nearest(
     let wanted = key(symbol);
     let own = sounds.remove(&wanted);
     let others = match row(&wanted) {
-        Some(row) => ranked(row, &sounds),
+        Some(row) => ranked(row, &wanted, &sounds),
         None if own.is_some() => Vec::new(),
         None => return Err(UnknownSound(symbol.to_string())),
     };
@@ -131,13 +140,16 @@ pub fn nearest(
     Ok(sounds.map(str::to_string).collect())
 }
 
-/// The spellings of `sounds` in the class of `own`, nearest first, then by key.
-fn ranked<'a>(own: &Row, sounds: &BTreeMap<String, &'a str>) -> Vec<&'a str> {
-    let scored = sounds
-        .iter()
-        .filter_map(|(key, &sound)| Some((own.distance(row(key)?)?, key, sound)));
+/// The spellings of `sounds` in the class of `own`, in the order that
+/// [`nearest`] states. `asked` is the key of the sound of `own`.
+fn ranked<'a>(own: &Row, asked: &str, sounds: &BTreeMap<String, &'a str>) -> Vec<&'a str> {
+    let unrelated = |key: &str| own.class != "consonant" || short(key) != short(asked);
+    let scored = sounds.iter().filter_map(|(key, &sound)| {
+        let distance = own.distance(row(key)?)?;
+        Some((distance, unrelated(key), key, sound))
+    });
     let ordered: BTreeSet<_> = scored.collect();
-    ordered.into_iter().map(|(_, _, sound)| sound).collect()
+    ordered.into_iter().map(|(.., sound)| sound).collect()
 }
 
 /// `phonemes` with each sound that `sound_set` lacks replaced by its

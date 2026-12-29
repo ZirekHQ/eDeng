@@ -296,6 +296,23 @@ fn long_vowel_does_not_take_the_row_of_its_short_one() {
 }
 
 #[test]
+fn consonant_prefers_its_other_length_among_equally_near_sounds() {
+    for (asked, set, best) in [
+        ("kʷː", ["k", "kʷ"], "kʷ"),
+        ("kʷ", ["k", "kʷː"], "kʷː"),
+        ("tʲː", ["t", "tʲ"], "tʲ"),
+    ] {
+        assert_eq!(nearest(asked, &set, 1), Ok(owned(&[best])), "{asked}");
+    }
+}
+
+#[test]
+fn vowel_has_no_preference_for_its_other_length() {
+    assert_eq!(nearest("u", &["uː", "o"], 2), Ok(owned(&["o", "uː"])));
+    assert_eq!(nearest("uː", &["u", "oː"], 2), Ok(owned(&["oː", "u"])));
+}
+
+#[test]
 fn every_nasal_vowel_has_a_long_row() {
     let nasal = |symbol: &&str| symbol.nfd().any(|c| c == '\u{303}');
     for symbol in rows().filter_map(|row| row.first().copied()).filter(nasal) {

@@ -34,7 +34,7 @@ const PLACES: &[&str] = &[
     "glottal",
 ];
 
-/// Manners of articulation, each next to the manners closest to it.
+/// Manners of articulation, in the order in which the gap counts steps.
 const MANNERS: &[&str] = &[
     "nasal",
     "click",
@@ -195,8 +195,8 @@ impl Mapped {
 /// place and manner for a consonant, of height and backness for a vowel. Then
 /// a consonant puts first the sound that differs from it only by one final
 /// `ː`. Code points of the symbols in NFC with `ɡ` order the rest. The order of
-/// `sound_set` does not matter. The result is empty when the set
-/// has no sound of that class.
+/// `sound_set` does not matter. The result is empty when the set has no sound
+/// of that class.
 ///
 /// Fails when `symbol` has no row and is not in the set.
 pub fn nearest(

@@ -20,7 +20,9 @@
 #
 # Among sounds at the same distance, the fewest steps in the orders above come
 # first: place and manner for a consonant, height and backness for a vowel.
-# Voicing, aspiration, rounding and length have no steps.
+# Voicing, aspiration, rounding and length have no steps. At the same number of
+# steps, a consonant puts its own long or short form first. Then the lower code
+# point of the symbol in NFC with ɡ decides.
 #
 # A difference without a column, such as nasal, labialized, palatalized,
 # pharyngealized, velarized or r-coloured, is not recorded: the row has the

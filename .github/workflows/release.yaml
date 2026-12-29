@@ -158,6 +158,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
     steps:
       - name: Get the files
@@ -176,5 +177,7 @@ jobs:
             flags=(--verify-tag --title "$TAG" --notes "See CHANGELOG.md.")
             [[ "$TAG" != *-* ]] || flags+=(--prerelease)
             gh release create "$TAG" "${flags[@]}"
+            # A release made with github.token starts no `release` run.
+            gh workflow run notify-docs.yml --ref "$TAG" -f ref="$TAG"
           fi
           gh release upload "$TAG" dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber

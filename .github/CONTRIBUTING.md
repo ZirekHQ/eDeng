@@ -598,6 +598,11 @@ If publishing stops part way, do not run the workflow again. Publish from your m
    1. Run `cargo publish --locked -p <crate> --dry-run` without the token.
    2. Run `cargo publish --locked -p <crate> --no-verify` with the token in `CARGO_REGISTRY_TOKEN`, set for that command only. `--no-verify` stops build scripts and macros from running while the token is present.
 4. Revoke the token.
+5. Download the `edeng-wasm` artifact of the failed run: `gh run list --workflow release.yaml --branch <tag>` shows the run id, then run `gh run download <run-id> --name edeng-wasm --dir dist`.
+6. If the tag has no GitHub release, create it: `gh release create <tag> --verify-tag --title <tag> --notes "See CHANGELOG.md."`, with `--prerelease` for a tag that has a `-`.
+7. Attach both files: `gh release upload <tag> dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber`.
+
+A release that you create in step 6 notifies the docs site by itself. If the `assets` job created the release and then failed to start `notify-docs.yml`, run `gh workflow run notify-docs.yml --ref <tag> -f ref=<tag>`.
 
 ### Release setup
 

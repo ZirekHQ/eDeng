@@ -152,13 +152,55 @@ jobs:
             dist/edeng_wasm_bg.wasm
           if-no-files-found: error
 
-  assets:
-    name: assets
-    needs: [publish, wasm]
+  # The release has its own job, so that a failed upload or notification is rerun
+  # without losing whether this run created the release.
+  release:
+    name: release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.create.outputs.created }}
+    steps:
+      - name: Create the release if the tag has none
+        id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            flags=(--verify-tag --title "$TAG" --notes "See CHANGELOG.md.")
+            [[ "$TAG" != *-* ]] || flags+=(--prerelease)
+            gh release create "$TAG" "${flags[@]}"
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # A release made with github.token starts no `release` run.
+  notify:
+    name: notify
+    needs: release
+    if: needs.release.outputs.created == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: write
+    steps:
+      - name: Start the docs notification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run notify-docs.yml --ref "$TAG" -f ref="$TAG"
+
+  assets:
+    name: assets
+    needs: [release, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
       contents: write
     steps:
       - name: Get the files
@@ -172,12 +214,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            flags=(--verify-tag --title "$TAG" --notes "See CHANGELOG.md.")
-            [[ "$TAG" != *-* ]] || flags+=(--prerelease)
-            gh release create "$TAG" "${flags[@]}"
-            # A release made with github.token starts no `release` run.
-            gh workflow run notify-docs.yml --ref "$TAG" -f ref="$TAG"
-          fi
-          gh release upload "$TAG" dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber
+        run: gh release upload "$TAG" dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber

@@ -547,7 +547,7 @@ The English voice is trained after 0.1.
 
 ## Browser build
 
-`edeng-wasm` passes `check` results to JavaScript as a JSON string that it writes itself, so `wasm-bindgen` is its only new dependency. The alternative, `serde-wasm-bindgen`, adds a second one for one small type. The crate asks `Phonemizer::unread_letter` before it reads text, because the passes drop a letter that no rule matches and report nothing. The alternative, a check of the letters against the alphabet, misses a letter that has no rule yet and rejects an accented letter that folding reads.
+`edeng-wasm` passes `check` results to JavaScript as a JSON string that it writes itself. The alternative, `serde-wasm-bindgen`, adds a dependency for one small type. Its direct dependencies beside the engine are `wasm-bindgen`, `serde_json` and `unicode-normalization`; the last two serve the nearest sound. The crate asks `Phonemizer::unread_letter` before it reads text, because the passes drop a letter that no rule matches and report nothing. The alternative, a check of the letters against the alphabet, misses a letter that has no rule yet and rejects an accented letter that folding reads.
 
 A voice that reads a new language lacks some of its sounds. `edeng-wasm` owns a table of sounds, `data/sound-features.tsv`, with the class and four categories of the IPA chart for each symbol, written for this project. The distance of two sounds is the number of categories that differ, a vowel never stands in for a consonant, and a tie goes to the lower code point.
 
@@ -555,7 +555,7 @@ A voice that reads a new language lacks some of its sounds. `edeng-wasm` owns a 
 - Alternative, weights for the categories: not taken yet, because no voice test says which weights are right. The site offers several candidates, and a speaker picks by ear.
 - A nasal, labialized, palatalized or pharyngealized sound has the categories of its plain sound, and a diphthong those of its first part. Alternative, more columns: not taken, because the match only chooses a preview sound.
 
-`nearest` and `map_to` read their lists with `serde_json`, because a parser of JSON strings with escapes is easy to get wrong. A symbol is looked up in NFC, so that the table needs one row for both forms of `ã`.
+`nearest` and `map_to` read their lists with `serde_json`, because a parser of JSON strings with escapes is easy to get wrong. Symbols are compared, and looked up, in NFC with `g` (U+0067) read as `ɡ` (U+0261), because voices and packs write both. The table then needs one row for both forms of `ã` and of `ɡ`, and a voice that holds one form plays the other without calling it approximate.
 
 ## Draft packs
 

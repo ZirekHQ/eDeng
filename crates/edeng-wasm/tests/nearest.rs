@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use edeng_wasm::{map_to, map_to_json, nearest, nearest_json, Mapped, UnknownSound};
+use unicode_normalization::UnicodeNormalization;
 
 const TABLE: &str = include_str!("../data/sound-features.tsv");
 
@@ -81,19 +82,60 @@ fn unknown(symbol: &str) -> UnknownSound {
 
 #[test]
 fn sound_in_the_set_maps_to_itself_and_is_not_approximate() {
-    let set = ["a", "k", "g", "ɡ", "!"];
+    let set = ["a", "k", "ɡ", "!"];
     assert_eq!(
-        map_to(&["k", "a", "!", "g", "ɡ"], &set),
-        mapped(&["k", "a", "!", "g", "ɡ"], &[])
+        map_to(&["k", "a", "!", "ɡ"], &set),
+        mapped(&["k", "a", "!", "ɡ"], &[])
+    );
+}
+
+#[test]
+fn composed_and_decomposed_spellings_are_one_sound() {
+    for (asked, held) in [("a\u{303}", "\u{e3}"), ("\u{e3}", "a\u{303}")] {
+        assert_eq!(
+            nearest(asked, &["a", held], 1),
+            Ok(owned(&[held])),
+            "{asked}"
+        );
+        assert_eq!(map_to(&[asked], &["a", held]), mapped(&[held], &[]));
+    }
+}
+
+#[test]
+fn both_letters_g_are_one_sound() {
+    for (asked, held) in [("g", "ɡ"), ("ɡ", "g"), ("gʷ", "ɡʷ"), ("d͡ʒ", "d͡ʒ")] {
+        assert_eq!(map_to(&[asked], &["k", held]), mapped(&[held], &[]));
+    }
+    assert_eq!(nearest("g", &["ɡ", "gʷ"], 1), Ok(owned(&["ɡ"])));
+    assert_eq!(nearest("ɡʷ", &["ɡ", "gʷ"], 1), Ok(owned(&["gʷ"])));
+}
+
+#[test]
+fn two_spellings_in_the_set_count_once_in_the_lower_code_point() {
+    for set in [["k", "g", "ɡ"], ["ɡ", "g", "k"]] {
+        assert_eq!(nearest("ɡ", &set, 3), Ok(owned(&["g", "k"])));
+    }
+    let nasals = ["\u{e3}", "a\u{303}"];
+    assert_eq!(nearest("a", &nasals, 3), Ok(owned(&["a\u{303}"])));
+}
+
+#[test]
+fn tie_does_not_depend_on_the_spelling_of_a_sound() {
+    assert_eq!(nearest("d", &["g", "t"], 1), Ok(owned(&["t"])));
+    assert_eq!(nearest("d", &["ɡ", "t"], 1), Ok(owned(&["t"])));
+}
+
+#[test]
+fn replaced_sound_is_listed_once_across_its_spellings() {
+    assert_eq!(
+        map_to(&["a\u{303}", "\u{e3}"], &["a"]),
+        mapped(&["a", "a"], &[("a\u{303}", "a")])
     );
 }
 
 #[test]
 fn sound_in_the_set_comes_first() {
-    assert_eq!(
-        nearest("ɡ", &["k", "g", "ɡ"], 3),
-        Ok(owned(&["ɡ", "g", "k"]))
-    );
+    assert_eq!(nearest("ɡ", &["k", "ɡ"], 3), Ok(owned(&["ɡ", "k"])));
     assert_eq!(nearest("!", &["a", "!"], 3), Ok(owned(&["!"])));
     assert_eq!(nearest("k", &["k"], 0), Ok(Vec::new()));
 }
@@ -184,10 +226,57 @@ fn every_row_has_all_columns() {
         let symbol = columns(row);
         assert!(symbol.is_some(), "bad row: {row:?}");
         assert!(symbols.insert(symbol), "second row: {row:?}");
-        let found = symbol.is_some_and(|symbol| nearest(symbol, &[], 1).is_ok());
-        assert!(found, "a symbol that is not in NFC: {row:?}");
+        let one_spelling = symbol.is_some_and(|s| s.nfc().eq(s.chars()) && !s.contains('g'));
+        assert!(one_spelling, "not in NFC, or an ASCII g: {row:?}");
     }
     assert!(symbols.len() > 200, "{} rows", symbols.len());
+}
+
+fn has_row(symbol: &str) -> bool {
+    nearest(symbol, &[], 1).is_ok()
+}
+
+fn rows() -> impl Iterator<Item = Vec<&'static str>> {
+    let lines = TABLE.lines().filter(|line| !line.starts_with('#'));
+    lines.map(|line| line.split('\t').collect())
+}
+
+/// `affricate` with a tie bar between its two letters.
+fn tied(affricate: &str) -> String {
+    let mut letters = affricate.chars();
+    let first = letters.next().into_iter();
+    first.chain(['\u{361}']).chain(letters).collect()
+}
+
+#[test]
+fn every_affricate_has_a_row_with_and_without_the_tie_bar() {
+    let affricates = rows().filter(|row| row.get(3).is_some_and(|m| m.ends_with("affricate")));
+    let mut checked = 0;
+    for symbol in affricates.filter_map(|row| row.first().copied()) {
+        let untied = symbol.replace('\u{361}', "");
+        assert!(has_row(&untied), "no row for `{untied}`");
+        assert!(has_row(&tied(&untied)), "no tie bar row for `{untied}`");
+        checked += 1;
+    }
+    assert!(checked > 50, "{checked} affricates");
+}
+
+#[test]
+fn every_nasal_vowel_has_a_long_row() {
+    let nasal = |symbol: &&str| symbol.nfd().any(|c| c == '\u{303}');
+    for symbol in rows().filter_map(|row| row.first().copied()).filter(nasal) {
+        let long = format!("{}ː", symbol.trim_end_matches('ː'));
+        assert!(has_row(&long), "no row for `{long}`");
+    }
+}
+
+#[test]
+fn common_symbols_have_a_row() {
+    let symbols = "k͡p kp ɡ͡b ɡb ŋ͡m ŋm n\u{329} l\u{329} m\u{329} ɹ\u{329} ŋ\u{30d} r\u{329} \
+        ɝː ɚː m\u{325} n\u{325} l\u{325} r\u{325} mʱ nʱ lʱ pfʰ p͡fʰ kxʰ k͡xʰ tɬʰ t͡ɬʰ \
+        ʈ͡ʂʼ t͡ɕʼ k͡xʼ q͡χʼ ɛɪ ɛi ʌɪ ɒɪ œy ɔʊ æʊ";
+    let missing: Vec<_> = symbols.split_whitespace().filter(|s| !has_row(s)).collect();
+    assert_eq!(missing, [""; 0]);
 }
 
 #[test]
@@ -223,9 +312,20 @@ fn javascript_wrappers_throw_a_string_that_says_why() {
     let unknown = Err("no nearest sound for `?`".to_string());
     assert_eq!(nearest_json("?", "[]", 1), unknown);
     assert_eq!(map_to_json(r#"["?"]"#, "[]"), unknown);
-    let bad = nearest_json("a", "a", 1);
-    assert!(
-        matches!(&bad, Err(why) if why.starts_with("not a JSON array of strings: ")),
-        "{bad:?}"
-    );
+}
+
+#[test]
+fn javascript_wrappers_name_the_argument_that_is_not_json() {
+    let cases = [
+        (nearest_json("a", "a", 1), "sound_set"),
+        (map_to_json("a", "[]"), "phonemes"),
+        (map_to_json("[]", "a"), "sound_set"),
+    ];
+    for (result, argument) in cases {
+        let start = format!("`{argument}` is not a JSON array of strings: ");
+        assert!(
+            matches!(&result, Err(why) if why.starts_with(&start)),
+            "{result:?}"
+        );
+    }
 }

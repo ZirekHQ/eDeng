@@ -21,7 +21,8 @@
 # A difference without a column, such as nasal, labialized, palatalized,
 # pharyngealized, velarized or r-coloured, is not recorded: the row has the
 # features of the plain sound. A diphthong has the features of its first part.
-# Symbols are in Unicode NFC, and a symbol is looked up in NFC.
+# Symbols are in Unicode NFC and write the velar plosive as ɡ (U+0261). A symbol
+# is looked up in NFC, with g (U+0067) read as ɡ.
 p	consonant	bilabial	plosive	voiceless	unaspirated
 b	consonant	bilabial	plosive	voiced	unaspirated
 t	consonant	alveolar	plosive	voiceless	unaspirated
@@ -34,11 +35,16 @@ c	consonant	palatal	plosive	voiceless	unaspirated
 ɟ	consonant	palatal	plosive	voiced	unaspirated
 k	consonant	velar	plosive	voiceless	unaspirated
 ɡ	consonant	velar	plosive	voiced	unaspirated
-g	consonant	velar	plosive	voiced	unaspirated
 q	consonant	uvular	plosive	voiceless	unaspirated
 ɢ	consonant	uvular	plosive	voiced	unaspirated
 ʡ	consonant	epiglottal	plosive	voiceless	unaspirated
 ʔ	consonant	glottal	plosive	voiceless	unaspirated
+kp	consonant	labial-velar	plosive	voiceless	unaspirated
+ɡb	consonant	labial-velar	plosive	voiced	unaspirated
+ŋm	consonant	labial-velar	nasal	voiced	unaspirated
+k͡p	consonant	labial-velar	plosive	voiceless	unaspirated
+ɡ͡b	consonant	labial-velar	plosive	voiced	unaspirated
+ŋ͡m	consonant	labial-velar	nasal	voiced	unaspirated
 m	consonant	bilabial	nasal	voiced	unaspirated
 ɱ	consonant	labiodental	nasal	voiced	unaspirated
 n	consonant	alveolar	nasal	voiced	unaspirated
@@ -107,6 +113,21 @@ l̪	consonant	dental	lateral-approximant	voiced	unaspirated
 ʄ	consonant	palatal	implosive	voiced	unaspirated
 ɠ	consonant	velar	implosive	voiced	unaspirated
 ʛ	consonant	uvular	implosive	voiced	unaspirated
+# Syllabic consonants.
+m̩	consonant	bilabial	nasal	voiced	unaspirated
+n̩	consonant	alveolar	nasal	voiced	unaspirated
+ŋ̍	consonant	velar	nasal	voiced	unaspirated
+r̩	consonant	alveolar	trill	voiced	unaspirated
+ɹ̩	consonant	alveolar	approximant	voiced	unaspirated
+l̩	consonant	alveolar	lateral-approximant	voiced	unaspirated
+# Voiceless and breathy sonorants.
+m̥	consonant	bilabial	nasal	voiceless	unaspirated
+n̥	consonant	alveolar	nasal	voiceless	unaspirated
+r̥	consonant	alveolar	trill	voiceless	unaspirated
+l̥	consonant	alveolar	lateral-approximant	voiceless	unaspirated
+mʱ	consonant	bilabial	nasal	voiced	breathy
+nʱ	consonant	alveolar	nasal	voiced	breathy
+lʱ	consonant	alveolar	lateral-approximant	voiced	breathy
 pf	consonant	labiodental	affricate	voiceless	unaspirated
 bv	consonant	labiodental	affricate	voiced	unaspirated
 tθ	consonant	dental	affricate	voiceless	unaspirated
@@ -123,7 +144,6 @@ cç	consonant	palatal	affricate	voiceless	unaspirated
 ɟʝ	consonant	palatal	affricate	voiced	unaspirated
 kx	consonant	velar	affricate	voiceless	unaspirated
 ɡɣ	consonant	velar	affricate	voiced	unaspirated
-gɣ	consonant	velar	affricate	voiced	unaspirated
 qχ	consonant	uvular	affricate	voiceless	unaspirated
 tɬ	consonant	alveolar	lateral-affricate	voiceless	unaspirated
 dɮ	consonant	alveolar	lateral-affricate	voiced	unaspirated
@@ -143,7 +163,6 @@ c͡ç	consonant	palatal	affricate	voiceless	unaspirated
 ɟ͡ʝ	consonant	palatal	affricate	voiced	unaspirated
 k͡x	consonant	velar	affricate	voiceless	unaspirated
 ɡ͡ɣ	consonant	velar	affricate	voiced	unaspirated
-g͡ɣ	consonant	velar	affricate	voiced	unaspirated
 q͡χ	consonant	uvular	affricate	voiceless	unaspirated
 t͡ɬ	consonant	alveolar	lateral-affricate	voiceless	unaspirated
 d͡ɮ	consonant	alveolar	lateral-affricate	voiced	unaspirated
@@ -162,13 +181,18 @@ t͡sʰ	consonant	alveolar	affricate	voiceless	aspirated
 t͡ʃʰ	consonant	postalveolar	affricate	voiceless	aspirated
 ʈ͡ʂʰ	consonant	retroflex	affricate	voiceless	aspirated
 t͡ɕʰ	consonant	alveolo-palatal	affricate	voiceless	aspirated
+pfʰ	consonant	labiodental	affricate	voiceless	aspirated
+kxʰ	consonant	velar	affricate	voiceless	aspirated
+tɬʰ	consonant	alveolar	lateral-affricate	voiceless	aspirated
+p͡fʰ	consonant	labiodental	affricate	voiceless	aspirated
+k͡xʰ	consonant	velar	affricate	voiceless	aspirated
+t͡ɬʰ	consonant	alveolar	lateral-affricate	voiceless	aspirated
 bʱ	consonant	bilabial	plosive	voiced	breathy
 dʱ	consonant	alveolar	plosive	voiced	breathy
 d̪ʱ	consonant	dental	plosive	voiced	breathy
 ɖʱ	consonant	retroflex	plosive	voiced	breathy
 ɟʱ	consonant	palatal	plosive	voiced	breathy
 ɡʱ	consonant	velar	plosive	voiced	breathy
-gʱ	consonant	velar	plosive	voiced	breathy
 dzʱ	consonant	alveolar	affricate	voiced	breathy
 dʒʱ	consonant	postalveolar	affricate	voiced	breathy
 ɖʐʱ	consonant	retroflex	affricate	voiced	breathy
@@ -201,6 +225,10 @@ tɬʼ	consonant	alveolar	lateral-affricate	voiceless	ejective
 t͡sʼ	consonant	alveolar	affricate	voiceless	ejective
 t͡ʃʼ	consonant	postalveolar	affricate	voiceless	ejective
 t͡ɬʼ	consonant	alveolar	lateral-affricate	voiceless	ejective
+ʈ͡ʂʼ	consonant	retroflex	affricate	voiceless	ejective
+t͡ɕʼ	consonant	alveolo-palatal	affricate	voiceless	ejective
+k͡xʼ	consonant	velar	affricate	voiceless	ejective
+q͡χʼ	consonant	uvular	affricate	voiceless	ejective
 tˤ	consonant	alveolar	plosive	voiceless	unaspirated
 dˤ	consonant	alveolar	plosive	voiced	unaspirated
 sˤ	consonant	alveolar	fricative	voiceless	unaspirated
@@ -211,7 +239,6 @@ tʷ	consonant	alveolar	plosive	voiceless	unaspirated
 dʷ	consonant	alveolar	plosive	voiced	unaspirated
 kʷ	consonant	velar	plosive	voiceless	unaspirated
 ɡʷ	consonant	velar	plosive	voiced	unaspirated
-gʷ	consonant	velar	plosive	voiced	unaspirated
 qʷ	consonant	uvular	plosive	voiceless	unaspirated
 ŋʷ	consonant	velar	nasal	voiced	unaspirated
 sʷ	consonant	alveolar	fricative	voiceless	unaspirated
@@ -226,7 +253,6 @@ tʲ	consonant	alveolar	plosive	voiceless	unaspirated
 dʲ	consonant	alveolar	plosive	voiced	unaspirated
 kʲ	consonant	velar	plosive	voiceless	unaspirated
 ɡʲ	consonant	velar	plosive	voiced	unaspirated
-gʲ	consonant	velar	plosive	voiced	unaspirated
 mʲ	consonant	bilabial	nasal	voiced	unaspirated
 nʲ	consonant	alveolar	nasal	voiced	unaspirated
 rʲ	consonant	alveolar	trill	voiced	unaspirated
@@ -294,6 +320,8 @@ aː	vowel	open	front	unrounded	long
 ɶː	vowel	open	front	rounded	long
 ɑː	vowel	open	back	unrounded	long
 ɒː	vowel	open	back	rounded	long
+ɚː	vowel	mid	central	unrounded	long
+ɝː	vowel	open-mid	central	unrounded	long
 # Nasal vowels.
 ĩ	vowel	close	front	unrounded	short
 ỹ	vowel	close	front	rounded	short
@@ -321,6 +349,14 @@ aː	vowel	open	front	unrounded	long
 ɔ̃ː	vowel	open-mid	back	rounded	long
 ãː	vowel	open	front	unrounded	long
 ɑ̃ː	vowel	open	back	unrounded	long
+ỹː	vowel	close	front	rounded	long
+ɪ̃ː	vowel	near-close	front	unrounded	long
+ʊ̃ː	vowel	near-close	back	rounded	long
+ø̃ː	vowel	close-mid	front	rounded	long
+ə̃ː	vowel	mid	central	unrounded	long
+æ̃ː	vowel	near-open	front	unrounded	long
+ɐ̃ː	vowel	near-open	central	unrounded	long
+ɒ̃ː	vowel	open	back	rounded	long
 # Diphthongs.
 aɪ	vowel	open	front	unrounded	diphthong
 aʊ	vowel	open	front	unrounded	diphthong
@@ -332,6 +368,13 @@ ao	vowel	open	front	unrounded	diphthong
 ɑʊ	vowel	open	back	unrounded	diphthong
 ɔɪ	vowel	open-mid	back	rounded	diphthong
 ɔʏ	vowel	open-mid	back	rounded	diphthong
+ɔʊ	vowel	open-mid	back	rounded	diphthong
+ɒɪ	vowel	open	back	rounded	diphthong
+ʌɪ	vowel	open-mid	back	unrounded	diphthong
+æʊ	vowel	near-open	front	unrounded	diphthong
+ɛɪ	vowel	open-mid	front	unrounded	diphthong
+ɛi	vowel	open-mid	front	unrounded	diphthong
+œy	vowel	open-mid	front	rounded	diphthong
 eɪ	vowel	close-mid	front	unrounded	diphthong
 ei	vowel	close-mid	front	unrounded	diphthong
 eu	vowel	close-mid	front	unrounded	diphthong

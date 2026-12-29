@@ -1,6 +1,6 @@
 //! The nearest sound of a voice to a sound that the voice lacks.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::error::Error;
 use std::fmt;
 use std::sync::LazyLock;
@@ -9,10 +9,11 @@ use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-static ROWS: LazyLock<HashMap<&str, Row>> = LazyLock::new(|| {
+static ROWS: LazyLock<HashMap<String, Row>> = LazyLock::new(|| {
     let table = include_str!("../data/sound-features.tsv");
     let lines = table.lines().filter(|line| !line.starts_with('#'));
-    lines.filter_map(Row::parse).collect()
+    let rows = lines.filter_map(Row::parse);
+    rows.map(|(symbol, row)| (key(symbol), row)).collect()
 });
 
 struct Row {
@@ -37,14 +38,26 @@ impl Row {
     }
 }
 
-/// The row of `symbol`, which may be composed or decomposed.
-fn row(symbol: &str) -> Option<&'static Row> {
-    let composed: String = symbol.nfc().collect();
-    ROWS.get(composed.as_str())
+/// What two spellings of one sound share: NFC, with the letter `g` read as `ɡ`.
+fn key(symbol: &str) -> String {
+    let letters = symbol.nfd().map(|c| if c == 'g' { 'ɡ' } else { c });
+    letters.nfc().collect()
 }
 
-/// A symbol that has no nearest sound:it has no row in the sound table, or the
-/// sound set has no sound of its class.
+/// Each sound of `sound_set` by its [`key`], in its spelling with the lowest
+/// code points.
+fn spellings<'a>(sound_set: &[&'a str]) -> BTreeMap<String, &'a str> {
+    let mut sounds = BTreeMap::new();
+    for &sound in sound_set {
+        let kept = sounds.entry(key(sound)).or_insert(sound);
+        *kept = sound.min(*kept);
+    }
+    sounds
+}
+
+/// A symbol that has no sound to play. [`nearest`] fails for a symbol that has
+/// no row in the sound table and is not in the set. [`map_to`] also fails for a
+/// symbol whose class the set lacks. The symbol is as the caller wrote it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownSound(pub String);
 
@@ -68,8 +81,9 @@ pub struct Mapped {
 
 impl Mapped {
     fn add(&mut self, phoneme: &str, sound: String) {
-        let listed = self.approximate.iter().any(|(from, _)| from == phoneme);
-        if sound != phoneme && !listed {
+        let wanted = key(phoneme);
+        let listed = self.approximate.iter().any(|(from, _)| key(from) == wanted);
+        if key(&sound) != wanted && !listed {
             let pair = (phoneme.to_string(), sound.clone());
             self.approximate.push(pair);
         }
@@ -79,10 +93,15 @@ impl Mapped {
 
 /// Up to `count` sounds of `sound_set`, nearest to `symbol` first.
 ///
+/// Two symbols are one sound when they are equal in NFC with the letter `g`
+/// read as `ɡ`. The result has the spellings of the set. Of two spellings of
+/// one sound in the set, it has the one with the lower code points.
+///
 /// `symbol` comes first when the set holds it. Each other sound has a row in
 /// the sound table and the class of `symbol`. They are ordered by the number of
-/// features that differ, then by code points. The order of `sound_set` does not
-/// matter. The result is empty when the set has no sound of that class.
+/// features that differ, then by the code points of the symbols in NFC with
+/// `ɡ`. The order of `sound_set` does not matter. The result is empty when the
+/// set has no sound of that class.
 ///
 /// Fails when `symbol` has no row and is not in the set.
 pub fn nearest(
@@ -90,9 +109,11 @@ pub fn nearest(
     sound_set: &[&str],
     count: usize,
 ) -> Result<Vec<String>, UnknownSound> {
-    let own = sound_set.contains(&symbol).then_some(symbol);
-    let others = match row(symbol) {
-        Some(row) => ranked(row, symbol, sound_set),
+    let mut sounds = spellings(sound_set);
+    let wanted = key(symbol);
+    let own = sounds.remove(&wanted);
+    let others = match ROWS.get(&wanted) {
+        Some(row) => ranked(row, &sounds),
         None if own.is_some() => Vec::new(),
         None => return Err(UnknownSound(symbol.to_string())),
     };
@@ -100,15 +121,13 @@ pub fn nearest(
     Ok(sounds.map(str::to_string).collect())
 }
 
-/// The sounds of `sound_set` other than `symbol` in the class of `row`, nearest
-/// first.
-///
-/// `own` is the row of `symbol`.
-fn ranked<'a>(own: &Row, symbol: &str, sound_set: &[&'a str]) -> Vec<&'a str> {
-    let others = sound_set.iter().filter(|other| **other != symbol);
-    let scored = others.filter_map(|&other| Some((own.distance(row(other)?)?, other)));
-    let ordered: BTreeSet<(usize, &str)> = scored.collect();
-    ordered.into_iter().map(|(_, other)| other).collect()
+/// The spellings of `sounds` in the class of `own`, nearest first, then by key.
+fn ranked<'a>(own: &Row, sounds: &BTreeMap<String, &'a str>) -> Vec<&'a str> {
+    let scored = sounds
+        .iter()
+        .filter_map(|(key, &sound)| Some((own.distance(ROWS.get(key)?)?, key, sound)));
+    let ordered: BTreeSet<_> = scored.collect();
+    ordered.into_iter().map(|(_, _, sound)| sound).collect()
 }
 
 /// `phonemes` with each sound that `sound_set` lacks replaced by its
@@ -129,7 +148,7 @@ pub fn map_to(phonemes: &[&str], sound_set: &[&str]) -> Result<Mapped, UnknownSo
 /// strings, and the error is thrown as a string.
 #[wasm_bindgen(js_name = nearest)]
 pub fn nearest_json(symbol: &str, sound_set: &str, count: usize) -> Result<String, String> {
-    let set = strings(sound_set)?;
+    let set = strings("sound_set", sound_set)?;
     let sounds = nearest(symbol, &borrowed(&set), count).map_err(|error| error.to_string())?;
     Ok(Value::from(sounds).to_string())
 }
@@ -140,7 +159,8 @@ pub fn nearest_json(symbol: &str, sound_set: &str, count: usize) -> Result<Strin
 /// string.
 #[wasm_bindgen(js_name = map_to)]
 pub fn map_to_json(phonemes: &str, sound_set: &str) -> Result<String, String> {
-    let (phonemes, set) = (strings(phonemes)?, strings(sound_set)?);
+    let phonemes = strings("phonemes", phonemes)?;
+    let set = strings("sound_set", sound_set)?;
     let mapped = map_to(&borrowed(&phonemes), &borrowed(&set));
     Ok(object(mapped.map_err(|error| error.to_string())?))
 }
@@ -153,9 +173,9 @@ fn object(mapped: Mapped) -> String {
     format!(r#"{{"phonemes":{phonemes},"approximate":{approximate}}}"#)
 }
 
-fn strings(json: &str) -> Result<Vec<String>, String> {
+fn strings(argument: &str, json: &str) -> Result<Vec<String>, String> {
     let parsed = serde_json::from_str(json);
-    parsed.map_err(|error| format!("not a JSON array of strings: {error}"))
+    parsed.map_err(|error| format!("`{argument}` is not a JSON array of strings: {error}"))
 }
 
 fn borrowed(strings: &[String]) -> Vec<&str> {

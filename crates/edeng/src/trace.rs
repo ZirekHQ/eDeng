@@ -75,7 +75,8 @@ impl Phonemizer {
     /// A letter of `text` that no letters pass rule or suffix reads, from the
     /// first word that has one. A silent rule reads its letters. A letter that
     /// folding drops comes back in lowercase and before the other letters of
-    /// its word, which come back folded.
+    /// its piece, which come back folded. A piece is a word, or a part of one
+    /// that a hyphen or a camel-case boundary cuts off.
     ///
     /// Like [`Phonemizer::trace`], it leaves out word lists, spelling and
     /// acronyms, so it can name a letter of a word that one of them reads.
@@ -97,11 +98,14 @@ impl Phonemizer {
             .find(|&c| c.is_alphabetic() && table.drops(c));
         dropped.or_else(|| {
             let reading = self.read_folded(fold(piece, table));
-            let covered = |at| reading.applied.iter().any(|one| one.at.contains(&at));
+            // `applied` is in word order and its ranges do not overlap.
+            let mut rules = reading.applied.iter().peekable();
             let mut letters = reading.word.char_indices();
-            letters
-                .find(|&(at, c)| c.is_alphabetic() && !covered(at))
-                .map(|(_, c)| c)
+            let unread = letters.find(|&(at, c)| {
+                while rules.next_if(|one| one.at.end <= at).is_some() {}
+                c.is_alphabetic() && !rules.peek().is_some_and(|one| one.at.contains(&at))
+            });
+            unread.map(|(_, c)| c)
         })
     }
 

@@ -24,6 +24,8 @@ const sounds = phonemize(packToml, "a a"); // "a | a"
 
 The pack is the text of its `language.toml`. `check` returns a JSON array of `rule` and `message`. `phonemize` puts one space between sounds and ` | ` between words, and throws a string when the pack does not load or cannot read the text.
 
+`check` does not run the examples of a pack, so an empty result does not mean that the examples are right.
+
 == Build from source
 
 [source,shell]

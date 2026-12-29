@@ -15,7 +15,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 pub struct Problem {
     /// The `match` value of the rule at fault, if one rule is at fault.
     pub rule: Option<String>,
-    /// What is wrong, after the file name and the line.
+    /// The whole `file:line: message` text of the fault.
     pub message: String,
 }
 
@@ -30,6 +30,9 @@ impl From<LoadError> for Problem {
 
 /// The problems of a draft pack. Loading stops at the first one, so there is at
 /// most one.
+///
+/// It does not run the examples of the pack, so an empty result does not mean
+/// that the examples are right.
 pub fn check(pack_toml: &str) -> Vec<Problem> {
     load(pack_toml)
         .err()

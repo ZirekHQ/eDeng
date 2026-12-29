@@ -1,6 +1,9 @@
 //! The engine reports a letter that no letters rule reads.
 
+use std::error::Error;
+
 use edeng::{LoadError, Phonemizer};
+use edeng_testkit::check_linear;
 
 const PACK: &str = r#"
 schema = 1
@@ -47,6 +50,20 @@ examples = [["as", "at"]]
 fn unread(text: &str) -> Result<Option<char>, LoadError> {
     let engine = Phonemizer::from_toml_named("language.toml", PACK)?;
     Ok(engine.unread_letter(text))
+}
+
+#[test]
+fn a_long_word_is_checked_in_linear_time() -> Result<(), Box<dyn Error>> {
+    let engine = Phonemizer::from_toml_named("language.toml", PACK)?;
+    for unit in ["a", "ta", "h", "a ", "a-"] {
+        check_linear(
+            16_000,
+            |size| unit.repeat(size),
+            |text| engine.unread_letter(text),
+        )
+        .map_err(|error| format!("{unit:?}: {error}"))?;
+    }
+    Ok(())
 }
 
 #[test]

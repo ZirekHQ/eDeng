@@ -181,9 +181,10 @@ For each word, you write how you say it in the `sounds` column, with those symbo
 |2026-12-29
 |===
 
+* Before you start, reply on GitHub: "I agree to the CC0 terms." This task has no form that asks you.
 * The mark `ˈ` goes directly before the stressed vowel.
 * Send 30 rows first, so that a maintainer can check your symbols.
-* If a word is wrong, foreign or unknown to you, leave `sounds` and `reviewer` empty, and say why.
+* If a word is wrong, foreign or unknown to you, leave `sounds`, `reviewer` and `date` empty, and say why.
 * The name in `reviewer` is public. Use a nickname if you do not want your name there.
 
 == What happens next

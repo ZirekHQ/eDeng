@@ -44,8 +44,8 @@ pub fn check(pack_toml: &str) -> Vec<Problem> {
 /// Fails when the pack does not load or cannot read a part of `text`.
 pub fn phonemize(pack_toml: &str, text: &str) -> Result<String, String> {
     let engine = load(pack_toml).map_err(|error| error.to_string())?;
-    if let Some(letter) = engine.foreign_letter(text) {
-        return Err(format!("`{letter}` is not in the alphabet of the pack"));
+    if let Some(letter) = engine.unread_letter(text) {
+        return Err(format!("the pack has no rule that reads `{letter}`"));
     }
     let read = engine.phonemize(&Input::text(text));
     if let Some(span) = read.skipped.first() {
@@ -82,12 +82,8 @@ fn sounds(word: &Word) -> String {
 }
 
 fn sound(phoneme: &Phoneme) -> String {
-    let mark = match phoneme.stress {
-        Some(Stress::Primary) => "ˈ",
-        Some(Stress::Secondary) => "ˌ",
-        _ => "",
-    };
-    format!("{mark}{}", phoneme.symbol)
+    let mark = phoneme.stress.map(Stress::mark).into_iter();
+    mark.chain(phoneme.symbol.chars()).collect()
 }
 
 fn object(problem: &Problem) -> String {

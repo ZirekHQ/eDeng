@@ -40,6 +40,42 @@ fn capitals_and_mapped_letters_are_in_the_alphabet() {
     assert_eq!(phonemize(&pack, "A e"), Ok("a | a".to_string()));
 }
 
+fn unread(letter: char) -> Result<String, String> {
+    Err(format!("the pack has no rule that reads `{letter}`"))
+}
+
+#[test]
+fn a_letter_of_the_alphabet_without_a_rule_is_an_error() {
+    let pack = MANIFEST.replace(r#"alphabet = "a""#, r#"alphabet = "ab""#);
+    for text in ["ab", "b", "a ba"] {
+        assert_eq!(phonemize(&pack, text), unread('b'), "{text:?}");
+    }
+}
+
+#[test]
+fn a_pack_without_fold_reports_a_letter_without_a_rule() {
+    let pack = MANIFEST.replace("[fold]\nalphabet = \"a\"\nmap = {}\n", "");
+    assert_eq!(phonemize(&pack, "ab"), unread('b'));
+}
+
+#[test]
+fn a_letter_that_folding_drops_is_an_error() {
+    assert_eq!(phonemize(MANIFEST, "aб"), unread('б'));
+}
+
+#[test]
+fn an_accented_letter_is_read_as_the_engine_folds_it() {
+    assert_eq!(phonemize(MANIFEST, "á Á"), Ok("a | a".to_string()));
+}
+
+#[test]
+fn stress_marks_come_before_their_sound() {
+    for mark in ['ˈ', 'ˌ'] {
+        let pack = MANIFEST.replace(r#"sounds = "a""#, &format!(r#"sounds = "{mark}a""#));
+        assert_eq!(phonemize(&pack, "a"), Ok(format!("{mark}a")));
+    }
+}
+
 #[test]
 fn text_outside_the_alphabet_is_an_error_not_a_panic() {
     for text in ["z", "a z a", "😀"] {

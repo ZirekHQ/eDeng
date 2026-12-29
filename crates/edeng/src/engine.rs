@@ -4,7 +4,7 @@ use crate::acronym::{clause_allows_acronyms, Acronym};
 use crate::boundary::{cut, Boundary};
 use crate::compiled::WordList;
 use crate::draft::{self, Draft, Sound};
-use crate::fold::{fold, lower, Classes};
+use crate::fold::{fold, Classes};
 use crate::letters::{apply_letters, joined, Applied, LettersPass};
 use crate::lexicon::{read_say, Lexicon, Say};
 use crate::load::format::{Manifest, PassKind};
@@ -371,16 +371,6 @@ impl Phonemizer {
     /// than those of the inventory. `None` when the pack has no such notation.
     pub fn notation(&self, name: &str) -> Option<Notation<'_>> {
         self.notations.get(name)
-    }
-
-    /// The first letter of `text` that is outside the alphabet of the pack and
-    /// that `[fold]` does not map. The passes drop such a letter or read it
-    /// unchanged. `None` for a pack without `[fold]`, which keeps every letter.
-    pub fn foreign_letter(&self, text: &str) -> Option<char> {
-        let table = self.format.fold_table();
-        lower(text)
-            .chars()
-            .find(|&c| c.is_alphabetic() && !table.lists(c))
     }
 
     /// The sounds this language can produce.

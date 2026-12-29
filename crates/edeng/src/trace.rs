@@ -1,5 +1,5 @@
 use crate::expand::listen;
-use crate::fold::fold;
+use crate::fold::{fold, lower};
 use crate::letters::Applied;
 use crate::load::format::Manifest;
 use crate::load::Lines;
@@ -70,6 +70,39 @@ impl Phonemizer {
         let lines = text.split_inclusive('\n');
         let words = lines.flat_map(|line| texts(&listen(line, format), format));
         words.flat_map(|word| self.trace_word(&word)).collect()
+    }
+
+    /// A letter of `text` that no letters pass rule or suffix reads, from the
+    /// first word that has one. A silent rule reads its letters. A letter that
+    /// folding drops comes back in lowercase and before the other letters of
+    /// its word, which come back folded.
+    ///
+    /// Like [`Phonemizer::trace`], it leaves out word lists, spelling and
+    /// acronyms, so it can name a letter of a word that one of them reads.
+    pub fn unread_letter(&self, text: &str) -> Option<char> {
+        let format = self.format();
+        let lines = text.split_inclusive('\n');
+        let mut words = lines.flat_map(|line| texts(&listen(line, format), format));
+        words.find_map(|word| {
+            let spoken = format.spoken(&word);
+            let pieces = parts(&spoken, format.camel_split).into_iter();
+            pieces.flatten().find_map(|piece| self.unread_in(piece))
+        })
+    }
+
+    fn unread_in(&self, piece: &str) -> Option<char> {
+        let table = self.format().fold_table();
+        let dropped = lower(piece)
+            .chars()
+            .find(|&c| c.is_alphabetic() && table.drops(c));
+        dropped.or_else(|| {
+            let reading = self.read_folded(fold(piece, table));
+            let covered = |at| reading.applied.iter().any(|one| one.at.contains(&at));
+            let mut letters = reading.word.char_indices();
+            letters
+                .find(|&(at, c)| c.is_alphabetic() && !covered(at))
+                .map(|(_, c)| c)
+        })
     }
 
     fn trace_word(&self, word: &str) -> Vec<TraceStep> {

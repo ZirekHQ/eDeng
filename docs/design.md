@@ -545,6 +545,10 @@ Whoever maintains an export has to read eSpeak's files, and the clean Kurmanji p
 
 The English voice is trained after 0.1.
 
+## Browser build
+
+`edeng-wasm` passes `check` results to JavaScript as a JSON string that it writes itself, so `wasm-bindgen` is its only new dependency. The alternative, `serde-wasm-bindgen`, adds a second one for one small type. The crate asks `Phonemizer::foreign_letter` before it reads text, because the passes drop a letter that no rule matches and report nothing.
+
 ## 15. Risks
 
 - **Size for one maintainer:** each step must be usable alone.

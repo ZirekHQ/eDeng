@@ -46,6 +46,12 @@ impl FoldTable {
         read.chars().any(char::is_alphabetic)
     }
 
+    /// Whether the pack names `c`, in `map` or `alphabet`. `c` must already be
+    /// lowercase and composed.
+    pub(crate) fn lists(&self, c: char) -> bool {
+        self.map.contains_key(&c) || self.keeps(c)
+    }
+
     fn push(&self, c: char, out: &mut String) {
         if let Some(read) = self.map.get(&c) {
             out.push_str(read);

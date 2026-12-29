@@ -25,6 +25,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 | `edeng-eng-tagger` | A model that picks the reading of an English homograph, such as `read`, from the words around it. It is not on crates.io. |
 | `edeng-eng-gb` | The Standard Southern British English pack, with a word list that rules made from the American one, British spellings included. It drops an `r` that no vowel follows, and adds the intrusive `r` of `law and order`. The notation `modern` shows its sounds in newer symbols. It reads numbers, dates and money the British way. Its only suffix is `'s`. It is not on crates.io. |
 | `edeng-arb` | The Modern Standard Arabic pack. It reads text written with all its vowel marks, and marks stress by syllable weight. It is not on crates.io. |
+| `edeng-wasm` | Checks a draft language pack and reads text in a browser. Each GitHub release has its JavaScript and `.wasm` files. It is not on crates.io. |
 
 Releases are pre-releases, and `cargo add` skips them unless you name the version. Once it is on crates.io, run for example `cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1`.
 

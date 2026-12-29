@@ -112,3 +112,64 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish --workspace --locked --no-verify
+
+  wasm:
+    name: wasm
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update
+
+      # The CLI must have the version of the wasm-bindgen dependency of edeng-wasm.
+      - name: Install wasm-bindgen
+        run: cargo install wasm-bindgen-cli --version 0.2.131 --locked
+
+      - name: Build edeng-wasm
+        run: |
+          cargo build --locked --release --target wasm32-unknown-unknown -p edeng-wasm
+          wasm-bindgen --target web --no-typescript --out-dir dist target/wasm32-unknown-unknown/release/edeng_wasm.wasm
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: edeng-wasm
+          path: |
+            dist/edeng_wasm.js
+            dist/edeng_wasm_bg.wasm
+          if-no-files-found: error
+
+  assets:
+    name: assets
+    needs: [publish, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Get the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: edeng-wasm
+          path: dist
+
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            flags=(--verify-tag --title "$TAG" --notes "See CHANGELOG.md.")
+            [[ "$TAG" != *-* ]] || flags+=(--prerelease)
+            gh release create "$TAG" "${flags[@]}"
+          fi
+          gh release upload "$TAG" dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber

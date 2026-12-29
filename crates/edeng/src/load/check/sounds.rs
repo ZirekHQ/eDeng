@@ -1,6 +1,6 @@
 use toml::Spanned;
 
-use super::{Checker, CONTEXT_MARKS};
+use super::{at_fault, Checker, CONTEXT_MARKS};
 use crate::load::format::{List, Pass, PassKind, Rule};
 use crate::load::symbol_fault;
 use crate::sound_pass::BOUNDARY;
@@ -60,7 +60,10 @@ impl Checker<'_, '_> {
             return Err(self.source.reject(&pass.kind, message));
         }
         let mut each = rules.iter();
-        each.try_for_each(|rule| self.sound_rule(rule, clause))?;
+        each.try_for_each(|rule| {
+            let checked = self.sound_rule(rule, clause);
+            checked.map_err(|e| at_fault(e, rule))
+        })?;
         self.context_budget(rules, "character")
     }
 
@@ -80,7 +83,8 @@ impl Checker<'_, '_> {
             }
             let message =
                 format!("the sounds passes can make a reading more than {MAX_GROWTH} times longer");
-            Err(self.source.reject(&rule.get_ref().sounds, message))
+            let error = self.source.reject(&rule.get_ref().sounds, message);
+            Err(at_fault(error, rule))
         })?;
         Ok(())
     }

@@ -4,6 +4,8 @@ The engine owns the processing steps. The language pack owns their content.
 
 `crates/edeng-template` is a placeholder pack. It is not published. `cargo xtask new-pack` copies it to start a new xref:new-language.adoc[language pack].
 
+`crates/edeng-wasm` runs the engine in a browser, to check a draft pack and to read example text while a volunteer writes the pack. It is not published to crates.io.
+
 == Processing
 
 . Split text into tokens. Apply the caller's text notes.

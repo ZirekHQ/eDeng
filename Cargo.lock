@@ -225,6 +225,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "edeng-wasm"
+version = "0.2.0-alpha.1"
+dependencies = [
+ "edeng",
+ "edeng-template",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "email_address"
 version = "0.2.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"

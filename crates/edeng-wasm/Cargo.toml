@@ -1,0 +1,24 @@
+[package]
+name = "edeng-wasm"
+description = "Checks a draft eDeng language pack and reads text in a browser"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+edeng = { workspace = true }
+wasm-bindgen = "=0.2.131"
+
+[dev-dependencies]
+edeng-template = { path = "../edeng-template" }
+
+[lints]
+workspace = true

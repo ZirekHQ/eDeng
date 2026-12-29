@@ -48,8 +48,8 @@ pub(crate) fn lock(root: &Path) -> Result<(), Box<dyn Error>> {
     Ok(Step::cargo("lock", LOCK).run_in(root)?)
 }
 
-/// Copies the template to `crates/edeng-<code>` and runs `finish`, which gets
-/// no crate to keep when it fails.
+/// Copies the template to `crates/edeng-<code>` and runs `finish`. If `finish`
+/// fails, the new crate is removed.
 pub(crate) fn add(
     root: &Path,
     code: &str,

@@ -14,7 +14,7 @@ These rules apply to every file of a pack. Read them before you collect data.
 
 == Create the pack
 
-There are two commands. Use `new-pack` to start a new pack from the template. Use `new-language` when the language has a draft in `drafts/<code>/` and a voice trained on its sound set exists.
+There are two commands. Use `new-pack` to start a new pack from the template. Use `new-language` when the language has a draft in `drafts/<code>/`. A language moves to eDeng only with voices trained on its sound set, and neither command checks for a voice.
 
 === From the template
 
@@ -51,7 +51,7 @@ The command changes nothing and fails when the draft does not pass the draft che
 == Fill the pack
 
 . Replace each text that starts with `REPLACE:`, in `language.toml` and in `NOTICE`.
-. Write the sound set in `[inventory]`, in IPA. A language moves to eDeng only with voices trained on its sound set.
+. Write the sound set in `[inventory]`, in IPA.
 . Write the letters of the language in `[fold]`.
 . Replace the placeholder rule with letter rules. Each rule needs examples. Add a `stress` pass if the language needs one.
 . To correct words that the rules read wrong, add `pack/words.tsv`. List it as a `[[data]]` entry with `file`, `licence` and `source`, and add it to `FILES` in `src/lib.rs`.

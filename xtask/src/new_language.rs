@@ -134,10 +134,10 @@ fn file_entry(name: &str) -> String {
 
 fn remove(draft: &Path, krate: &Path) -> Result<(), String> {
     fs::remove_dir_all(draft).map_err(|error| {
-        let krate = krate.display();
+        let (krate, draft) = (krate.display(), draft.display());
         format!(
-            "{krate} is complete, but {} stays: {error}",
-            draft.display()
+            "{krate} is complete, but {draft} could not be removed: {error}\n\
+             Delete {draft} yourself"
         )
     })
 }
@@ -155,7 +155,13 @@ mod tests {
     use crate::new_pack::tests::workspace;
     use crate::temp_dir::TempDir;
 
-    const LIST: &str = "written\tsay\tnote\nkak\t/a/\t\n";
+    /// The notes and the source name what the copy of the template replaces.
+    const LIST: &str = "written\tsay\tnote\nkak\t/a/\tzxx edeng-template edeng_template\n";
+
+    fn listed_manifest() -> String {
+        let manifest = format!("{VALID}{WORD_LIST}");
+        manifest.replace("invented for", "zxx edeng-template edeng_template for")
+    }
 
     fn draft(root: &Path, manifest: &str) -> io::Result<PathBuf> {
         let draft = root.join("drafts/xyz");
@@ -168,7 +174,7 @@ mod tests {
 
     fn with_list(test: &str) -> Result<TempDir, Box<dyn Error>> {
         let root = workspace(test)?;
-        let draft = draft(root.path(), &format!("{VALID}{WORD_LIST}"))?;
+        let draft = draft(root.path(), &listed_manifest())?;
         fs::write(draft.join("words.tsv"), LIST)?;
         Ok(root)
     }
@@ -213,7 +219,7 @@ mod tests {
         assert_eq!(locked(root.path())?, Done::Moved);
         let krate = root.path().join("crates/edeng-xyz");
         let manifest = fs::read_to_string(krate.join("pack/language.toml"))?;
-        assert_eq!(manifest, format!("{VALID}{WORD_LIST}"));
+        assert_eq!(manifest, listed_manifest());
         assert_eq!(fs::read_to_string(krate.join("pack/words.tsv"))?, LIST);
         let package = fs::read_to_string(krate.join("Cargo.toml"))?;
         assert!(package.contains("name = \"edeng-xyz\""), "{package}");
@@ -328,6 +334,25 @@ mod tests {
             "{result:?}"
         );
         assert_eq!(snapshot(root.path())?, before);
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_that_cannot_be_removed_is_to_be_deleted_by_hand() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-stays")?;
+        let draft = root.path().join("drafts/xyz");
+        // A file in place of the folder fails the removal for every user, root included.
+        let result = add(root.path(), "xyz", || {
+            fs::remove_dir_all(&draft)?;
+            Ok(fs::write(&draft, "")?)
+        });
+        let want = format!("Delete {} yourself", draft.display());
+        let holds = |error: &String| error.contains("is complete") && error.contains(&want);
+        assert!(result.as_ref().is_err_and(holds), "{result:?}");
+        assert!(root
+            .path()
+            .join("crates/edeng-xyz/pack/words.tsv")
+            .is_file());
         Ok(())
     }
 

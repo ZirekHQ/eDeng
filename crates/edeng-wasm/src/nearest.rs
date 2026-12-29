@@ -44,6 +44,14 @@ fn key(symbol: &str) -> String {
     letters.nfc().collect()
 }
 
+/// The row of `key`, or of the consonant that `key` lengthens by one `ː`.
+fn row(key: &str) -> Option<&'static Row> {
+    ROWS.get(key).or_else(|| {
+        let short = ROWS.get(key.strip_suffix('ː')?)?;
+        (short.class == "consonant").then_some(short)
+    })
+}
+
 /// Each sound of `sound_set` by its [`key`], in its spelling with the lowest
 /// code points.
 fn spellings<'a>(sound_set: &[&'a str]) -> BTreeMap<String, &'a str> {
@@ -56,8 +64,9 @@ fn spellings<'a>(sound_set: &[&'a str]) -> BTreeMap<String, &'a str> {
 }
 
 /// A symbol that has no sound to play. [`nearest`] fails for a symbol that has
-/// no row in the sound table and is not in the set. [`map_to`] also fails for a
-/// symbol whose class the set lacks. The symbol is as the caller wrote it.
+/// no row in the sound table and is not in the set. A consonant that ends in
+/// one `ː` has the row of its short form. [`map_to`] also fails for a symbol
+/// whose class the set lacks. The symbol is as the caller wrote it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownSound(pub String);
 
@@ -98,7 +107,8 @@ impl Mapped {
 /// one sound in the set, it has the one with the lower code points.
 ///
 /// `symbol` comes first when the set holds it. Each other sound has a row in
-/// the sound table and the class of `symbol`. They are ordered by the number of
+/// the sound table and the class of `symbol`. A consonant that ends in one `ː`
+/// has the row of its short form, both as `symbol` and in the set. They are ordered by the number of
 /// features that differ, then by the code points of the symbols in NFC with
 /// `ɡ`. The order of `sound_set` does not matter. The result is empty when the
 /// set has no sound of that class.
@@ -112,7 +122,7 @@ pub fn nearest(
     let mut sounds = spellings(sound_set);
     let wanted = key(symbol);
     let own = sounds.remove(&wanted);
-    let others = match ROWS.get(&wanted) {
+    let others = match row(&wanted) {
         Some(row) => ranked(row, &sounds),
         None if own.is_some() => Vec::new(),
         None => return Err(UnknownSound(symbol.to_string())),
@@ -125,7 +135,7 @@ pub fn nearest(
 fn ranked<'a>(own: &Row, sounds: &BTreeMap<String, &'a str>) -> Vec<&'a str> {
     let scored = sounds
         .iter()
-        .filter_map(|(key, &sound)| Some((own.distance(ROWS.get(key)?)?, key, sound)));
+        .filter_map(|(key, &sound)| Some((own.distance(row(key)?)?, key, sound)));
     let ordered: BTreeSet<_> = scored.collect();
     ordered.into_iter().map(|(_, _, sound)| sound).collect()
 }

@@ -21,6 +21,8 @@
 # A difference without a column, such as nasal, labialized, palatalized,
 # pharyngealized, velarized or r-coloured, is not recorded: the row has the
 # features of the plain sound. A diphthong has the features of its first part.
+# A long consonant needs no row: a consonant that ends in one ː is looked up as
+# its short form. A long vowel needs its own row.
 # Symbols are in Unicode NFC and write the velar plosive as ɡ (U+0261). A symbol
 # is looked up in NFC, with g (U+0067) read as ɡ.
 p	consonant	bilabial	plosive	voiceless	unaspirated

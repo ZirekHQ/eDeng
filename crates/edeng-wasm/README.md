@@ -36,5 +36,6 @@ const mapped = JSON.parse(map_to(JSON.stringify(["cʰ", "a"]), set));
 - `map_to` replaces each sound that the set lacks with its nearest one. `approximate` lists each replaced pair once.
 - Both take one sound per item, without stress marks. `phonemize` writes a stress mark in front of its sound and ` | ` between words, so split these off first.
 - Two symbols are one sound when they are equal in Unicode NFC with `g` (U+0067) read as `ɡ` (U+0261). The result has the spelling of the set, and `approximate` does not list it. Of two spellings of one sound in the set, the lower code points win.
+- A consonant needs no row for its long form: one `ː` at its end is dropped to find the row. So `tː` plays as `t` in a set without `tː`, and `approximate` lists the pair. A long vowel needs its own row.
 - Both throw a string that names a symbol which the set does not hold and which has no row in [`data/sound-features.tsv`](data/sound-features.tsv). `map_to` also throws it for a symbol whose class the set lacks.
 - Each row has four features. The distance of two sounds is the number of features that differ, and a tie goes to the lower Unicode code point of the symbols in NFC with `ɡ`.

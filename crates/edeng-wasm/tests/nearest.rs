@@ -262,6 +262,40 @@ fn every_affricate_has_a_row_with_and_without_the_tie_bar() {
 }
 
 #[test]
+fn long_consonant_plays_as_its_short_one_and_is_approximate() {
+    let replaced = mapped(&["t"], &[("tː", "t")]);
+    assert_eq!(map_to(&["tː"], &["t", "k"]), replaced);
+    for long in ["sː", "t͡sː", "kʷː", "tʰː", "gː"] {
+        assert!(has_row(long), "no nearest sound for `{long}`");
+    }
+}
+
+#[test]
+fn long_consonant_in_the_set_comes_first_and_is_not_approximate() {
+    assert_eq!(nearest("tː", &["t", "tː"], 2), Ok(owned(&["tː", "t"])));
+    assert_eq!(map_to(&["tː"], &["t", "tː"]), mapped(&["tː"], &[]));
+}
+
+#[test]
+fn long_consonant_of_the_set_is_a_candidate_for_the_short_one() {
+    assert_eq!(nearest("t", &["k", "tː"], 2), Ok(owned(&["tː", "k"])));
+}
+
+#[test]
+fn only_one_length_mark_of_a_consonant_with_a_row_is_dropped() {
+    for symbol in ["tːː", "!ː", "ː"] {
+        assert_eq!(nearest(symbol, &["t"], 1), Err(unknown(symbol)));
+    }
+}
+
+#[test]
+fn long_vowel_does_not_take_the_row_of_its_short_one() {
+    assert!(has_row("aɪ") && !has_row("aɪː"));
+    assert_eq!(nearest("aɪː", &["a"], 1), Err(unknown("aɪː")));
+    assert_eq!(nearest("a", &["aɪː", "i"], 2), Ok(owned(&["i"])));
+}
+
+#[test]
 fn every_nasal_vowel_has_a_long_row() {
     let nasal = |symbol: &&str| symbol.nfd().any(|c| c == '\u{303}');
     for symbol in rows().filter_map(|row| row.first().copied()).filter(nasal) {

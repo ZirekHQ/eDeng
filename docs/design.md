@@ -554,6 +554,7 @@ A voice that reads a new language lacks some of its sounds. `edeng-wasm` owns a 
 - Alternative, an existing feature database: not taken, because its licence does not fit the data rules here.
 - Alternative, weights for the categories: not taken yet, because no voice test says which weights are right. The site offers several candidates, and a speaker picks by ear.
 - A nasal, labialized, palatalized or pharyngealized sound has the categories of its plain sound, and a diphthong those of its first part. Alternative, more columns: not taken, because the match only chooses a preview sound.
+- A long consonant has the categories of its short one, because geminates are ordinary phonemes in many languages and the table has no length column for consonants. The lookup drops one final `ː`, so a consonant needs no second row. A vowel stays strict, because length is one of its categories. Alternative, one row for each long consonant: not taken, because each row would repeat its short one.
 
 `nearest` and `map_to` read their lists with `serde_json`, because a parser of JSON strings with escapes is easy to get wrong. Symbols are compared, and looked up, in NFC with `g` (U+0067) read as `ɡ` (U+0261), because voices and packs write both. The table then needs one row for both forms of `ã` and of `ɡ`, and a voice that holds one form plays the other without calling it approximate.
 

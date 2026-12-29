@@ -551,7 +551,7 @@ The English voice is trained after 0.1.
 
 ## Draft packs
 
-A pack for a language that has no trained voice yet is one file, `drafts/<code>/language.toml`, outside every crate. The data audit loads it and runs its examples, so CI is its gate, and no release ships it.
+A pack for a language that has no trained voice yet is a folder, `drafts/<code>/`, outside every crate. It holds `language.toml` and the data files that its `[[data]]` entries list. The data audit loads it and runs its examples on the same files, so CI is its gate, and no release ships it.
 
 - Alternative, an unpublished crate for each draft: not taken, because a volunteer's pull request would then also need Rust files, `Cargo.lock` and CI lines.
 

@@ -126,7 +126,7 @@ fn dispatch(args: &[String]) -> Result<(), Box<dyn Error>> {
         "check" => Ok(check()?),
         "compare-espeak" => compare::run(rest),
         "compare-file" => compare_file::run(rest),
-        "data" => audit::audit_packs().and_then(|()| kmr_sounds::audit()),
+        "data" => audit::audit_packs(&schema::root()).and_then(|()| kmr_sounds::audit()),
         "eng-align" => eng_align::run(rest),
         "eng-gb-words" => eng_british::run(rest),
         "eng-tagger" => eng_tagger::run(rest),

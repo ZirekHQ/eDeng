@@ -10,21 +10,23 @@ use edeng::{Pack, Phonemizer};
 use crate::drafts::check_drafts;
 use crate::new_pack::TEMPLATE;
 use crate::provenance;
-use crate::schema::{packs, root, MANIFEST};
+use crate::schema::{packs_of, MANIFEST};
 
 const REPLACE: &str = "REPLACE:";
+const LINK: &str = "a symbolic link";
+const NOTICE: &str = "../NOTICE";
 
-/// Fails with one line for each finding in any pack and for each draft that
-/// does not pass.
-pub fn audit_packs() -> Result<(), Box<dyn Error>> {
-    let mut findings: Vec<String> = packs()?
+/// Fails with one line for each finding in any pack of the repository at `root`
+/// and for each draft that does not pass.
+pub fn audit_packs(root: &Path) -> Result<(), Box<dyn Error>> {
+    let mut findings: Vec<String> = packs_of(root)?
         .iter()
         .flat_map(|pack| {
             let findings = audit(pack).into_iter();
-            findings.map(move |finding| format!("{}: {finding}", pack.display()))
+            findings.map(move |finding| printable(&format!("{}: {finding}", pack.display())))
         })
         .collect();
-    findings.extend(check_drafts(&root()));
+    findings.extend(check_drafts(root));
     if findings.is_empty() {
         Ok(())
     } else {
@@ -32,31 +34,94 @@ pub fn audit_packs() -> Result<(), Box<dyn Error>> {
     }
 }
 
+/// `message` with each control character escaped, so that it stays on one line.
+pub(crate) fn printable(message: &str) -> String {
+    let escaped = |c: char| match c.is_control() {
+        true => c.escape_default().to_string(),
+        false => c.to_string(),
+    };
+    message.chars().map(escaped).collect()
+}
+
 /// Why the pack does not load, or which files and `[[data]]` entries do not
 /// match.
 pub fn audit(pack: impl AsRef<Path>) -> Vec<String> {
-    findings(pack.as_ref()).unwrap_or_else(|error| vec![error.to_string()])
+    audited(pack.as_ref()).err().unwrap_or_default()
 }
 
-fn findings(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
+/// The files of a pack that passes the audit.
+pub(crate) struct PackFiles {
+    pub manifest: String,
+    pub data: Vec<(String, Vec<u8>)>,
+}
+
+impl PackFiles {
+    /// The manifest and the data files, each by its name in the pack.
+    pub fn named(&self) -> Vec<(&str, &[u8])> {
+        let data = self.data.iter();
+        let mut files: Vec<_> = data.map(|(name, data)| (&**name, &**data)).collect();
+        files.push((MANIFEST, self.manifest.as_bytes()));
+        files
+    }
+}
+
+/// The files of the pack, or else the findings of the audit.
+pub(crate) fn audited(pack: &Path) -> Result<PackFiles, Vec<String>> {
+    match findings(pack) {
+        Ok((Some(files), found)) if found.is_empty() => Ok(files),
+        Ok((_, found)) => Err(found),
+        Err(error) => Err(vec![error.to_string()]),
+    }
+}
+
+type Findings = (Option<PackFiles>, Vec<String>);
+
+fn findings(pack: &Path) -> Result<Findings, Box<dyn Error>> {
     let manifest = pack.join(MANIFEST);
     let exists = manifest.try_exists();
-    if !exists.map_err(|error| format!("{MANIFEST}: {error}"))? {
-        return Ok(vec![format!("{MANIFEST}: missing from the pack")]);
+    if !exists.map_err(|error| format!("{MANIFEST}: {error}"))? && !manifest.is_symlink() {
+        let missing = format!("{MANIFEST}: missing from the pack");
+        return Ok((None, vec![missing]));
     }
-    let text = fs::read_to_string(manifest)?;
+    let (files, mut found) = contents(pack, read_text(pack, MANIFEST)?)?;
+    found.extend(logged(pack)?);
+    Ok((files, found))
+}
+
+/// Loads the pack only when its files match the manifest.
+fn contents(pack: &Path, text: String) -> Result<Findings, Box<dyn Error>> {
     Phonemizer::from_toml_named(MANIFEST, &text)?;
     let listed = listed(&text)?;
     let mut present = BTreeSet::new();
     add_files(pack, "", Links::Refuse, &mut present)?;
     present.remove(MANIFEST);
-    let mut findings = differences(&listed, &present);
-    findings.extend(placeholders(pack)?);
-    if findings.is_empty() {
-        load(pack, &text, &present)?;
+    let mut found = differences(&listed, &present);
+    found.extend(placeholders(pack, &text)?);
+    let files = found.is_empty().then(|| load(pack, text, &present));
+    Ok((files.transpose()?, found))
+}
+
+/// The bytes of the regular file `name` of the pack. A link is not followed.
+fn read_regular(pack: &Path, name: &str) -> Result<Vec<u8>, String> {
+    let path = pack.join(name);
+    let read = regular(&path).and_then(|()| fs::read(path).map_err(|error| error.to_string()));
+    read.map_err(|reason| format!("{name}: {reason}"))
+}
+
+fn regular(path: &Path) -> Result<(), String> {
+    let found = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+    if found.is_symlink() {
+        return Err(LINK.to_string());
     }
-    findings.extend(logged(pack)?);
-    Ok(findings)
+    if !found.is_file() {
+        return Err("not a regular file".to_string());
+    }
+    Ok(())
+}
+
+fn read_text(pack: &Path, name: &str) -> Result<String, String> {
+    let bytes = read_regular(pack, name)?;
+    String::from_utf8(bytes).map_err(|_| format!("{name}: the file is not UTF-8"))
 }
 
 /// The faults of the provenance log of the crate that holds the pack, with
@@ -70,30 +135,40 @@ fn logged(pack: &Path) -> Result<Vec<String>, Box<dyn Error>> {
 
 /// Lists each file of a pack other than the template that still holds a
 /// `REPLACE:` text of the template.
-fn placeholders(pack: &Path) -> io::Result<Vec<String>> {
-    let is_template = pack.parent().and_then(Path::file_name) == Some(OsStr::new(TEMPLATE));
-    let mut found = Vec::new();
-    for name in [MANIFEST, "../NOTICE"].iter().filter(|_| !is_template) {
-        match fs::read_to_string(pack.join(name)) {
-            Ok(text) if text.contains(REPLACE) => {
-                found.push(format!("{name}: still holds `{REPLACE}`"));
-            }
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
+fn placeholders(pack: &Path, manifest: &str) -> Result<Vec<String>, String> {
+    if pack.parent().and_then(Path::file_name) == Some(OsStr::new(TEMPLATE)) {
+        return Ok(Vec::new());
     }
-    Ok(found)
+    let notice = notice(pack)?;
+    let texts = [(MANIFEST, manifest), (NOTICE, &notice)];
+    let held = texts.iter().filter(|(_, text)| text.contains(REPLACE));
+    let held = held.map(|(name, _)| format!("{name}: still holds `{REPLACE}`"));
+    Ok(held.collect())
+}
+
+/// The text of the `NOTICE` of the crate, or nothing without one. A link to a
+/// file is followed, because crates share one.
+fn notice(pack: &Path) -> Result<String, String> {
+    let path = pack.join(NOTICE);
+    let read = match fs::metadata(&path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(String::new()),
+        Ok(found) if !found.is_file() => Err("not a regular file".to_string()),
+        _ => fs::read_to_string(path).map_err(|error| error.to_string()),
+    };
+    read.map_err(|reason| format!("{NOTICE}: {reason}"))
 }
 
 /// Fails when the manifest and its data files do not load as one pack.
-fn load(pack: &Path, manifest: &str, data: &BTreeSet<String>) -> Result<(), Box<dyn Error>> {
-    let read = |name: &String| fs::read(pack.join(name));
-    let contents = data.iter().map(read).collect::<io::Result<Vec<_>>>()?;
-    let names = data.iter().map(String::as_str);
-    let mut files: Vec<_> = names.zip(contents.iter().map(Vec::as_slice)).collect();
-    files.push((MANIFEST, manifest.as_bytes()));
-    Phonemizer::from_pack(&Pack::new(&files))?;
-    Ok(())
+fn load(
+    pack: &Path,
+    manifest: String,
+    data: &BTreeSet<String>,
+) -> Result<PackFiles, Box<dyn Error>> {
+    let read = |name: &String| Ok((name.clone(), read_regular(pack, name)?));
+    let data = data.iter().map(read).collect::<Result<_, String>>()?;
+    let files = PackFiles { manifest, data };
+    Phonemizer::from_pack(&Pack::new(&files.named()))?;
+    Ok(files)
 }
 
 fn differences(listed: &BTreeSet<String>, present: &BTreeSet<String>) -> Vec<String> {
@@ -271,6 +346,34 @@ mod tests {
         let pack = pack_without_data("audit-symlink")?;
         std::os::unix::fs::symlink("nowhere", pack.path().join("words.tsv"))?;
         assert_eq!(audit(pack.path()), ["words.tsv: a symbolic link"]);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_reads_a_shared_notice_through_its_link() -> io::Result<()> {
+        let krate = logged_crate("audit-notice-link")?;
+        let shared = TempDir::new("audit-notice-target")?;
+        fs::write(shared.path().join("NOTICE"), "REPLACE: name")?;
+        let link = krate.path().join("NOTICE");
+        std::os::unix::fs::symlink(shared.path().join("NOTICE"), link)?;
+        assert_eq!(
+            audit(krate.path().join("pack")),
+            ["../NOTICE: still holds `REPLACE:`"]
+        );
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_does_not_read_a_notice_that_is_not_a_regular_file() -> io::Result<()> {
+        let krate = logged_crate("audit-notice-socket")?;
+        let notice = krate.path().join("NOTICE");
+        let _socket = std::os::unix::net::UnixListener::bind(notice)?;
+        assert_eq!(
+            audit(krate.path().join("pack")),
+            ["../NOTICE: not a regular file"]
+        );
         Ok(())
     }
 

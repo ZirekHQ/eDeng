@@ -229,7 +229,12 @@ name = "edeng-wasm"
 version = "0.2.0-alpha.1"
 dependencies = [
  "edeng",
+ "edeng-arb",
+ "edeng-eng",
+ "edeng-eng-gb",
  "edeng-template",
+ "serde_json",
+ "unicode-normalization",
  "wasm-bindgen",
 ]
 

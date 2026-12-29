@@ -1,14 +1,19 @@
-//! Checks a draft eDeng language pack and reads text in a browser.
+//! Checks a draft eDeng language pack and reads text in a browser, and finds
+//! the [`nearest`](nearest()) sound of a voice to a sound that the voice lacks.
 //!
 //! The pack is the text of its `language.toml`. A pack that declares data files
 //! does not load.
 
 #![forbid(unsafe_code)]
 
+mod nearest;
+
 use std::fmt::Write;
 
 use edeng::{Input, LoadError, Pack, Phoneme, Phonemizer, Stress, Word};
 use wasm_bindgen::prelude::wasm_bindgen;
+
+pub use nearest::{map_to, map_to_json, nearest, nearest_json, Mapped, UnknownSound};
 
 /// Why a draft pack does not load.
 #[derive(Debug, Clone, PartialEq, Eq)]

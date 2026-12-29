@@ -26,6 +26,8 @@ The pack is the text of its `language.toml`, and a pack loaded in the browser ca
 
 `check` does not run the examples of a pack, so an empty result does not mean that the examples are right.
 
+`nearest` and `map_to` find, in the sound set of a voice, the nearest sound to one that the voice lacks. The https://github.com/ZirekHQ/eDeng/blob/main/crates/edeng-wasm/README.md[README of the crate] describes them.
+
 == Build from source
 
 [source,shell]

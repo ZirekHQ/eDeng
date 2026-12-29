@@ -1,6 +1,6 @@
 # edeng-wasm
 
-Checks a draft [eDeng](https://github.com/ZirekHQ/eDeng) language pack and reads text in a browser. It is not on crates.io. Each GitHub release has `edeng_wasm.js` and `edeng_wasm_bg.wasm`.
+Checks a draft [eDeng](https://github.com/ZirekHQ/eDeng) language pack and reads text in a browser. It also finds the nearest sound of a voice to a sound that the voice lacks. It is not on crates.io. Each GitHub release has `edeng_wasm.js` and `edeng_wasm_bg.wasm`.
 
 ```js
 import init, { check, phonemize } from "./edeng_wasm.js";
@@ -17,3 +17,23 @@ const sounds = phonemize(packToml, "a a"); // "a | a"
 - `phonemize` can give an error that names a letter which `[spelling]` or `[acronym]` would read.
 - A combining mark that no rule reads, such as a virama or a nukta, gives an error, as a letter does. An accent gives none only when it composes with its letter into one character that folding reads, as `á` read as `a`. An accent that stays separate, as in `q́` or `ọ́`, gives an error unless a rule reads it. The exception is the dot above after `i`, as in a decomposed `İ`, which counts as read with `i`.
 - The pack is the text of its `language.toml`. A pack that declares data files does not load.
+
+## Nearest sound
+
+A voice that reads another language lacks some of its sounds. A sound set is the list of symbols that the voice has.
+
+```js
+import init, { nearest, map_to } from "./edeng_wasm.js";
+
+await init();
+const set = JSON.stringify(["a", "c", "k"]);
+const candidates = JSON.parse(nearest("cʰ", set, 3)); // ["c", "k"]
+const mapped = JSON.parse(map_to(JSON.stringify(["cʰ", "a"]), set));
+// { phonemes: ["c", "a"], approximate: [["cʰ", "c"]] }
+```
+
+- `nearest` returns up to `count` sounds of the set, nearest first. A symbol that the set holds comes first. The result is empty when the set has no sound of the class of the symbol, vowel or consonant.
+- `map_to` replaces each sound that the set lacks with its nearest one. `approximate` lists each replaced pair once.
+- Both take one sound per item, without stress marks. `phonemize` writes a stress mark in front of its sound and ` | ` between words, so split these off first.
+- Both throw a string that names a symbol which has no row in [`data/sound-features.tsv`](data/sound-features.tsv). `map_to` also throws it for a symbol whose class the set lacks.
+- Each row has four features. The distance of two sounds is the number of features that differ, and a tie goes to the lower Unicode code point.

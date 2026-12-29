@@ -549,6 +549,14 @@ The English voice is trained after 0.1.
 
 `edeng-wasm` passes `check` results to JavaScript as a JSON string that it writes itself, so `wasm-bindgen` is its only new dependency. The alternative, `serde-wasm-bindgen`, adds a second one for one small type. The crate asks `Phonemizer::unread_letter` before it reads text, because the passes drop a letter that no rule matches and report nothing. The alternative, a check of the letters against the alphabet, misses a letter that has no rule yet and rejects an accented letter that folding reads.
 
+A voice that reads a new language lacks some of its sounds. `edeng-wasm` owns a table of sounds, `data/sound-features.tsv`, with the class and four categories of the IPA chart for each symbol, written for this project. The distance of two sounds is the number of categories that differ, a vowel never stands in for a consonant, and a tie goes to the lower code point.
+
+- Alternative, an existing feature database: not taken, because its licence does not fit the data rules here.
+- Alternative, weights for the categories: not taken yet, because no voice test says which weights are right. The site offers several candidates, and a speaker picks by ear.
+- A nasal, labialized, palatalized or pharyngealized sound has the categories of its plain sound, and a diphthong those of its first part. Alternative, more columns: not taken, because the match only chooses a preview sound.
+
+`nearest` and `map_to` read their lists with `serde_json`, because a parser of JSON strings with escapes is easy to get wrong. A symbol is looked up in NFC, so that the table needs one row for both forms of `ã`.
+
 ## Draft packs
 
 A pack for a language that has no trained voice yet is a folder, `drafts/<code>/`, outside every crate. It holds `language.toml` and the data files that its `[[data]]` entries list. The data audit loads it and runs its examples on the same files, so CI is its gate, and no release ships it.

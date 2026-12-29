@@ -85,7 +85,7 @@ jobs:
 
   publish:
     name: publish
-    needs: check
+    needs: [check, wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
@@ -129,9 +129,14 @@ jobs:
       - name: Install Rust toolchain
         run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update
 
-      # The CLI must have the version of the wasm-bindgen dependency of edeng-wasm.
       - name: Install wasm-bindgen
-        run: cargo install wasm-bindgen-cli --version 0.2.131 --locked
+        run: |
+          version="$(awk -F '"' '$0 == "name = \"wasm-bindgen\"" { getline; print $2; exit }' Cargo.lock)"
+          [ -n "$version" ] || {
+            echo "::error::Cargo.lock has no version of wasm-bindgen."
+            exit 1
+          }
+          cargo install wasm-bindgen-cli --version "$version" --locked
 
       - name: Build edeng-wasm
         run: |

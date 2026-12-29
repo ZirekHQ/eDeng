@@ -15,5 +15,5 @@ const sounds = phonemize(packToml, "a a"); // "a | a"
 - A pack without `[tokens]` gives an error for punctuation.
 - `check` does not run the examples of a pack, so an empty result does not mean that the examples are right.
 - `phonemize` can give an error that names a letter which `[spelling]` or `[acronym]` would read.
-- `phonemize` leaves out, without an error, a combining mark that is not alphabetic (a virama or a nukta) and that no rule reads.
+- A combining mark that no rule reads, such as a virama or a nukta, gives an error, as a letter does. An accent that folding removes, as in `á` read as `a`, gives none.
 - The pack is the text of its `language.toml`. A pack that declares data files does not load.

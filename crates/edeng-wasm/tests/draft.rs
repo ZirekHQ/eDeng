@@ -69,6 +69,13 @@ fn an_accented_letter_is_read_as_the_engine_folds_it() {
 }
 
 #[test]
+fn a_mark_that_no_rule_reads_is_an_error() {
+    for mark in ['\u{94d}', '\u{93c}'] {
+        assert_eq!(phonemize(MANIFEST, &format!("a{mark}")), unread(mark));
+    }
+}
+
+#[test]
 fn stress_marks_come_before_their_sound() {
     for mark in ['ˈ', 'ˌ'] {
         let pack = MANIFEST.replace(r#"sounds = "a""#, &format!(r#"sounds = "{mark}a""#));

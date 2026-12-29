@@ -5,11 +5,11 @@
 # Columns, separated by tabs: symbol, class, then four features.
 # consonant: place, manner, voicing, aspiration.
 #   place: bilabial, labiodental, dental, alveolar, postalveolar, retroflex,
-#     alveolo-palatal, palatal, postalveolar-velar, velar, uvular, pharyngeal,
-#     epiglottal, glottal, labial-velar, labial-palatal
-#   manner: plosive, implosive, click, nasal, trill, tap, lateral-tap, fricative,
-#     lateral-fricative, affricate, lateral-affricate, approximant,
-#     lateral-approximant
+#     alveolo-palatal, palatal (with labial-palatal), velar (with labial-velar
+#     and postalveolar-velar), uvular, pharyngeal, epiglottal, glottal
+#   manner: nasal, click, implosive, plosive, affricate, lateral-affricate,
+#     lateral-fricative, fricative, lateral-approximant, approximant,
+#     lateral-tap, tap, trill
 #   voicing: voiceless, voiced
 #   aspiration: unaspirated, aspirated, breathy (voiced aspiration), ejective
 # vowel: height, backness, rounding, length.
@@ -17,6 +17,10 @@
 #   backness: front, central, back
 #   rounding: unrounded, rounded
 #   length: short, long, diphthong
+#
+# Among sounds at the same distance, the fewest steps in the orders above come
+# first: place and manner for a consonant, height and backness for a vowel.
+# Voicing, aspiration, rounding and length have no steps.
 #
 # A difference without a column, such as nasal, labialized, palatalized,
 # pharyngealized, velarized or r-coloured, is not recorded: the row has the

@@ -123,6 +123,8 @@ fn two_spellings_in_the_set_count_once_in_the_lower_code_point() {
 fn tie_does_not_depend_on_the_spelling_of_a_sound() {
     assert_eq!(nearest("d", &["g", "t"], 1), Ok(owned(&["t"])));
     assert_eq!(nearest("d", &["ɡ", "t"], 1), Ok(owned(&["t"])));
+    assert_eq!(nearest("d", &["g", "l"], 2), Ok(owned(&["l", "g"])));
+    assert_eq!(nearest("d", &["ɡ", "l"], 2), Ok(owned(&["l", "ɡ"])));
 }
 
 #[test]
@@ -308,8 +310,45 @@ fn consonant_prefers_its_other_length_among_equally_near_sounds() {
 
 #[test]
 fn vowel_has_no_preference_for_its_other_length() {
-    assert_eq!(nearest("u", &["uː", "o"], 2), Ok(owned(&["o", "uː"])));
-    assert_eq!(nearest("uː", &["u", "oː"], 2), Ok(owned(&["oː", "u"])));
+    assert_eq!(nearest("ɯ", &["ɯː", "u"], 2), Ok(owned(&["u", "ɯː"])));
+    assert_eq!(nearest("ɯː", &["ɯ", "uː"], 2), Ok(owned(&["uː", "ɯ"])));
+}
+
+#[test]
+fn tie_goes_to_the_closer_articulation() -> Result<(), edeng::LoadError> {
+    let pack = edeng_eng::phonemizer()?;
+    let english = pack.inventory().consonants;
+    let set: Vec<&str> = english.iter().map(AsRef::as_ref).collect();
+    for (asked, best) in [("r", "ɹ"), ("ħ", "h"), ("x", "h")] {
+        assert_eq!(nearest(asked, &set, 1), Ok(owned(&[best])), "{asked}");
+    }
+    let plosives = ["p", "b", "t", "d", "k", "ɡ"];
+    assert_eq!(nearest("q", &plosives, 1), Ok(owned(&["k"])));
+    assert_eq!(nearest("ɢ", &plosives, 1), Ok(owned(&["ɡ"])));
+    Ok(())
+}
+
+#[test]
+fn articulation_gap_is_the_same_in_both_directions() {
+    assert_eq!(nearest("q", &["p", "k"], 1), Ok(owned(&["k"])));
+    assert_eq!(nearest("k", &["p", "q"], 1), Ok(owned(&["q"])));
+}
+
+#[test]
+fn vowel_tie_goes_to_the_closer_height_and_backness() {
+    assert_eq!(nearest("i", &["e", "ɨ"], 2), Ok(owned(&["ɨ", "e"])));
+}
+
+#[test]
+fn fewer_differing_features_beat_closer_articulation() {
+    assert_eq!(nearest("t", &["dʱ", "q"], 2), Ok(owned(&["q", "dʱ"])));
+}
+
+#[test]
+fn every_table_row_is_loaded_with_a_position_for_its_values() {
+    for symbol in rows().filter_map(|row| row.first().copied()) {
+        assert!(has_row(symbol), "`{symbol}` has a value without a position");
+    }
 }
 
 #[test]

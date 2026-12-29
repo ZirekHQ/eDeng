@@ -16,9 +16,58 @@ static ROWS: LazyLock<HashMap<String, Row>> = LazyLock::new(|| {
     rows.map(|(symbol, row)| (key(symbol), row)).collect()
 });
 
+/// Places of articulation from the lips to the glottis. Names on one line share
+/// a position.
+const PLACES: &[&str] = &[
+    "bilabial",
+    "labiodental",
+    "dental",
+    "alveolar",
+    "postalveolar",
+    "retroflex",
+    "alveolo-palatal",
+    "palatal labial-palatal",
+    "velar labial-velar postalveolar-velar",
+    "uvular",
+    "pharyngeal",
+    "epiglottal",
+    "glottal",
+];
+
+/// Manners of articulation, each next to the manners closest to it.
+const MANNERS: &[&str] = &[
+    "nasal",
+    "click",
+    "implosive",
+    "plosive",
+    "affricate",
+    "lateral-affricate",
+    "lateral-fricative",
+    "fricative",
+    "lateral-approximant",
+    "approximant",
+    "lateral-tap",
+    "tap",
+    "trill",
+];
+
+const HEIGHTS: &[&str] = &[
+    "close",
+    "near-close",
+    "close-mid",
+    "mid",
+    "open-mid",
+    "near-open",
+    "open",
+];
+
+const BACKNESSES: &[&str] = &["front", "central", "back"];
+
 struct Row {
     class: &'static str,
     features: [&'static str; 4],
+    /// Where the first two features stand in the order of their names.
+    position: [usize; 2],
 }
 
 impl Row {
@@ -27,7 +76,19 @@ impl Row {
         let (symbol, class) = (fields.next()?, fields.next()?);
         let mut feature = || fields.next();
         let features = [feature()?, feature()?, feature()?, feature()?];
-        Some((symbol, Self { class, features }))
+        let position = position(class, features)?;
+        let row = Self {
+            class,
+            features,
+            position,
+        };
+        Some((symbol, row))
+    }
+
+    /// The steps between the articulations of two sounds of one class.
+    fn gap(&self, other: &Self) -> usize {
+        let pairs = self.position.iter().zip(&other.position);
+        pairs.map(|(own, others)| own.abs_diff(*others)).sum()
     }
 
     /// The number of features that differ, or `None` for another class.
@@ -36,6 +97,19 @@ impl Row {
         let differing = pairs.filter(|(own, others)| own != others);
         (self.class == other.class).then(|| differing.count())
     }
+}
+
+fn position(class: &str, [first, second, ..]: [&str; 4]) -> Option<[usize; 2]> {
+    let (firsts, seconds) = match class {
+        "consonant" => (PLACES, MANNERS),
+        "vowel" => (HEIGHTS, BACKNESSES),
+        _ => return None,
+    };
+    let step = |order: &[&str], name| {
+        let holds = |names: &&str| names.split(' ').any(|held| held == name);
+        order.iter().position(holds)
+    };
+    Some([step(firsts, first)?, step(seconds, second)?])
 }
 
 /// What two spellings of one sound share: NFC, with the letter `g` read as `ɡ`.
@@ -117,9 +191,11 @@ impl Mapped {
 /// ends in one `ː` has the row of its short form.
 ///
 /// Those other sounds are ordered by the number of features that differ. At
-/// the same number, a consonant puts first the sound that differs from it only
-/// by one final `ː`. Code points of the symbols in NFC with `ɡ` order the rest.
-/// The order of `sound_set` does not matter. The result is empty when the set
+/// the same number, the closer articulation comes first: the fewest steps of
+/// place and manner for a consonant, of height and backness for a vowel. Then
+/// a consonant puts first the sound that differs from it only by one final
+/// `ː`. Code points of the symbols in NFC with `ɡ` order the rest. The order of
+/// `sound_set` does not matter. The result is empty when the set
 /// has no sound of that class.
 ///
 /// Fails when `symbol` has no row and is not in the set.
@@ -145,8 +221,9 @@ pub fn nearest(
 fn ranked<'a>(own: &Row, asked: &str, sounds: &BTreeMap<String, &'a str>) -> Vec<&'a str> {
     let unrelated = |key: &str| own.class != "consonant" || short(key) != short(asked);
     let scored = sounds.iter().filter_map(|(key, &sound)| {
-        let distance = own.distance(row(key)?)?;
-        Some((distance, unrelated(key), key, sound))
+        let other = row(key)?;
+        let distance = own.distance(other)?;
+        Some((distance, own.gap(other), unrelated(key), key, sound))
     });
     let ordered: BTreeSet<_> = scored.collect();
     ordered.into_iter().map(|(.., sound)| sound).collect()

@@ -178,7 +178,8 @@ jobs:
             echo "created=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # A release made with github.token starts no `release` run.
+  # A release made with github.token fires no `release` event, so notify-docs.yml
+  # does not start by itself.
   notify:
     name: notify
     needs: release

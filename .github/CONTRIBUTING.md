@@ -602,7 +602,7 @@ If publishing stops part way, do not run the workflow again. Publish from your m
 6. If the tag has no GitHub release, create it: `gh release create <tag> --verify-tag --title <tag> --notes "See CHANGELOG.md."`, with `--prerelease` for a tag that has a `-`.
 7. Attach both files: `gh release upload <tag> dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber`.
 
-A release that you create in step 6 notifies the docs site by itself. After a successful publish, the `release` job creates the release, `notify` starts `notify-docs.yml` for it, and `assets` attaches the files. If `notify` or `assets` fails, run the failed jobs again. If `notify` still fails, run `gh workflow run notify-docs.yml --ref <tag> -f ref=<tag>`.
+A release that you create in step 6 notifies the docs site by itself. After a successful publish, the `release` job creates the release, `notify` starts `notify-docs.yml` for it, and `assets` attaches the files. If `notify` or `assets` fails, run the failed jobs again. If `notify` still fails, run `gh workflow run notify-docs.yml --ref <tag> -f ref=<tag>`. Run the same command if `notify` was skipped for a release that this run created, which happens when the `release` job fails after it creates the release and is run again.
 
 ### Release setup
 

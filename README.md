@@ -27,7 +27,7 @@ Early development. The Kurmanji pack reads letters and sounds, places stress, ha
 | `edeng-arb` | The Modern Standard Arabic pack. It reads text written with all its vowel marks, and marks stress by syllable weight. It is not on crates.io. |
 | `edeng-wasm` | Checks a draft language pack and reads text in a browser. Each GitHub release has its JavaScript and `.wasm` files. It is not on crates.io. |
 
-Releases are pre-releases, and `cargo add` skips them unless you name the version. Once it is on crates.io, run for example `cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1`.
+Releases are pre-releases, and `cargo add` skips them unless you name the version. Once it is on crates.io, run for example `cargo add edeng@0.2.0-alpha.1 edeng-kmr@0.2.0-alpha.1`.
 
 ## Development
 

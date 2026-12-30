@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.2.0-alpha.1] - 2026-12-31
+
 ### Added
 
 - `edeng-wasm` adds `check_examples`, which runs every example of a draft pack and returns the failures, as `cargo xtask check` finds them. `edeng-testkit` adds `Failure::rule`, the `match` value of the rule under test, and `edeng` adds the field `Example::pattern`, which holds it (NO_ISSUE).

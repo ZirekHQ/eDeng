@@ -163,8 +163,8 @@ fn reads_back(parts: &[&str], sound_set: &[&str]) -> bool {
     })
 }
 
-/// The symbol of `key` written with the sounds of `sounds`, one for each
-/// character of its NFC form, if [`reads_back`] holds for them.
+/// The symbol of `key` written with the spellings in `sounds` of the characters
+/// of its NFC form, if [`reads_back`] holds for them.
 fn joined(key: &str, sounds: &BTreeMap<String, &str>, sound_set: &[&str]) -> Option<String> {
     // `key` holds `ɡ`, which does not compose with a mark as `g` does.
     let composed = key.nfd().map(|c| if c == 'ɡ' { 'g' } else { c }).nfc();

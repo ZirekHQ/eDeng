@@ -3,6 +3,8 @@
 mod synthetic;
 
 use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use edeng::{Input, LoadError, Pack, Phonemizer};
 use synthetic::{compile, compiled, load, parsed, source, MANIFEST};
@@ -278,4 +280,96 @@ fn compiling_refuses_a_data_file_the_engine_does_not_read() {
     let errors = compiled_pack(&manifest(&["word.tsv"]), &[]).err();
     let files = errors.map(|all| all.into_iter().map(|f| f.0).collect::<Vec<_>>());
     assert_eq!(files, Some(vec!["language.toml".to_string()]));
+}
+
+/// A new folder that holds `files` only.
+fn folder(name: &str, files: &[(&str, &str)]) -> io::Result<PathBuf> {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    match fs::remove_dir_all(&folder) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => fs::create_dir_all(&folder)?,
+    }
+    for (file, text) in files {
+        fs::write(folder.join(file), text)?;
+    }
+    Ok(folder)
+}
+
+fn compiled_folder(folder: &Path) -> Result<Vec<u8>, Vec<Fault>> {
+    let compiled = Phonemizer::compile_folder(folder);
+    compiled.map_err(|errors| errors.into_iter().map(fault).collect())
+}
+
+/// The file and line of each fault of `folder`.
+fn places(folder: &Path) -> Vec<(String, usize)> {
+    let errors = compiled_folder(folder).err().unwrap_or_default();
+    errors
+        .into_iter()
+        .map(|(file, line, _)| (file, line))
+        .collect()
+}
+
+fn inside(folder: &Path, file: &str) -> String {
+    format!("{}/{file}", folder.display())
+}
+
+#[test]
+fn both_lists_of_a_folder_are_compiled() -> Result<(), Box<dyn Error>> {
+    let (manifest, words) = (both(), source("ta\t/ka/\n"));
+    let volunteers = source("ke\t/te/\n");
+    let files = [
+        ("language.toml", manifest.as_str()),
+        (WORDS, words.as_str()),
+        (VOLUNTEERS, volunteers.as_str()),
+    ];
+    let lists = [
+        (WORDS, words.as_bytes()),
+        (VOLUNTEERS, volunteers.as_bytes()),
+    ];
+    let found = compiled_folder(&folder("both", &files)?);
+    assert_eq!(found, compiled_pack(&manifest, &lists));
+    assert!(found.is_ok(), "{found:?}");
+    Ok(())
+}
+
+#[test]
+fn a_folder_may_lack_an_undeclared_word_list() -> Result<(), Box<dyn Error>> {
+    let (manifest, words) = (manifest(&[WORDS]), source("ta\t/ka/\n"));
+    let files = [
+        ("language.toml", manifest.as_str()),
+        (WORDS, words.as_str()),
+    ];
+    let found = compiled_folder(&folder("one-list", &files)?);
+    assert_eq!(found, Ok(compile(&words)?));
+    Ok(())
+}
+
+#[test]
+fn a_folder_without_a_manifest_is_refused() -> Result<(), Box<dyn Error>> {
+    let folder = folder("no-manifest", &[(WORDS, &source("ta\t/ka/\n"))])?;
+    let file = inside(&folder, "language.toml");
+    let want = named(&file, 1, "file is missing from the pack");
+    assert_eq!(compiled_folder(&folder), Err(vec![want]));
+    Ok(())
+}
+
+#[test]
+fn a_fault_names_the_folder_and_the_file() -> Result<(), Box<dyn Error>> {
+    let (manifest, words) = (both(), source("ta\t/ka/\n"));
+    let files = [
+        ("language.toml", manifest.as_str()),
+        (WORDS, words.as_str()),
+        (VOLUNTEERS, "written\tsay\tnote\nke\n"),
+    ];
+    let folder = folder("fault", &files)?;
+    assert_eq!(places(&folder), [(inside(&folder, VOLUNTEERS), 2)]);
+    Ok(())
+}
+
+#[test]
+fn a_list_that_cannot_be_read_is_refused() -> Result<(), Box<dyn Error>> {
+    let folder = folder("unreadable", &[("language.toml", &both())])?;
+    fs::create_dir(folder.join(WORDS))?;
+    assert_eq!(places(&folder), [(inside(&folder, WORDS), 1)]);
+    Ok(())
 }

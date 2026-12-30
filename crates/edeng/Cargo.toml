@@ -13,7 +13,11 @@ include = ["/src/**", "/LICENSE", "/NOTICE"]
 [lints]
 workspace = true
 
+[package.metadata.docs.rs]
+features = ["pack-folder"]
+
 [features]
+pack-folder = []
 schema = ["dep:schemars"]
 
 [dependencies]
@@ -25,5 +29,6 @@ unicode-normalization = "0.1.25"
 
 [dev-dependencies]
 dhat = "0.3"
+edeng = { path = ".", features = ["pack-folder"] }
 edeng-testkit = { path = "../edeng-testkit" }
 proptest = { version = "1", default-features = false, features = ["std"] }

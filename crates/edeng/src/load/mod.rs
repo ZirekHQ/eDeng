@@ -18,7 +18,7 @@ use crate::{Inventory, Phoneme, Stress};
 
 const SCHEMA: u32 = 1;
 const MAX_SYMBOL_BYTES: usize = 16;
-const PACK_MANIFEST: &str = "language.toml";
+pub(crate) const PACK_MANIFEST: &str = "language.toml";
 
 /// The files of a language pack, held in memory.
 #[derive(Debug, Clone, Copy)]

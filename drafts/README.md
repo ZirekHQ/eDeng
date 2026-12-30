@@ -5,7 +5,8 @@ waits here. No crate includes this folder, so no release ships a draft.
 
 Each draft is a folder, `drafts/<code>/`, where `<code>` is three lowercase letters, such as an
 ISO 639-3 code. It holds `language.toml` and each data file that a `[[data]]` entry of
-`language.toml` lists.
+`language.toml` lists. The code is not `zxx`, which means no linguistic content, and not the code of
+a language that eDeng ships as `crates/edeng-<code>`.
 
 `cargo xtask check` fails unless each draft:
 

@@ -10,7 +10,8 @@ use edeng::{LoadError, Pack};
 use edeng_testkit::{run_examples, Failure};
 
 use crate::audit::{self, printable, Notice, PackFiles};
-use crate::new_pack::is_code;
+use crate::new_language::present;
+use crate::new_pack::{check_code, is_code};
 use crate::schema::MANIFEST;
 
 const DRAFTS: &str = "drafts";
@@ -23,9 +24,8 @@ const PLACEHOLDER_SOURCE: &str = "REPLACE";
 /// entry unless it is a folder or a symbolic link, and a missing `drafts/` has
 /// none.
 pub fn check_drafts(root: &Path) -> Vec<String> {
-    let drafts = root.join(DRAFTS);
-    let failures = match names_in(&drafts) {
-        Ok(names) => names.iter().filter_map(|n| failure(&drafts, n)).collect(),
+    let failures = match names_in(&root.join(DRAFTS)) {
+        Ok(names) => names.iter().filter_map(|n| failure(root, n)).collect(),
         Err(error) => vec![format!("{DRAFTS}: {error}")],
     };
     failures.iter().map(|failure| printable(failure)).collect()
@@ -49,26 +49,26 @@ fn in_order(names: impl Iterator<Item = io::Result<OsString>>) -> io::Result<Vec
 /// The files of the draft `code` under `root`, or `None` without that draft. A
 /// draft that [`check_drafts`] refuses is an error with its message.
 pub(crate) fn checked_draft(root: &Path, code: &str) -> Result<Option<PackFiles>, String> {
-    let drafts = root.join(DRAFTS);
-    let names = names_in(&drafts).map_err(|error| format!("{DRAFTS}: {error}"))?;
+    let names = names_in(&root.join(DRAFTS)).map_err(|error| format!("{DRAFTS}: {error}"))?;
     if !names.iter().any(|name| name == code) {
         return Ok(None);
     }
-    let files = passed(&drafts.join(code), code);
+    let files = passed(root, code);
     files.map(Some).map_err(|failure| printable(&failure))
 }
 
-fn failure(drafts: &Path, entry: &OsString) -> Option<String> {
-    let path = drafts.join(entry);
+fn failure(root: &Path, entry: &OsString) -> Option<String> {
+    let path = root.join(DRAFTS).join(entry);
     let name = entry.to_string_lossy();
     let readme = name == README
         && fs::symlink_metadata(&path).is_ok_and(|found| !found.is_symlink() && !found.is_dir());
-    (!readme).then(|| passed(&path, &name).err()).flatten()
+    (!readme).then(|| passed(root, &name).err()).flatten()
 }
 
-/// The files of the draft at `path`, or why the entry `name` is no draft that
-/// passes.
-fn passed(path: &Path, name: &str) -> Result<PackFiles, String> {
+/// The files of the draft `name` under `root`, or why that entry of `drafts/` is
+/// no draft that passes.
+fn passed(root: &Path, name: &str) -> Result<PackFiles, String> {
+    let path = &root.join(DRAFTS).join(name);
     let found = fs::symlink_metadata(path);
     let found = found.map_err(|error| format!("{DRAFTS}/{name}: {error}"))?;
     if found.is_symlink() {
@@ -78,7 +78,23 @@ fn passed(path: &Path, name: &str) -> Result<PackFiles, String> {
         let want = "not a folder named with three lowercase letters";
         return Err(format!("{DRAFTS}/{name}: {want}"));
     }
+    open_code(root, name).map_err(|why| format!("{DRAFTS}/{name}: {why}"))?;
     checked(path, name).map_err(|faults| format!("{DRAFTS}/{name}/{}", faults.join("; ")))
+}
+
+/// Fails when no draft may have the three-letter `code`.
+fn open_code(root: &Path, code: &str) -> Result<(), String> {
+    check_code(code).map_err(|_| {
+        format!("`{code}` means no linguistic content and belongs to the template pack")
+    })?;
+    let krate = format!("crates/edeng-{code}");
+    if !present(&root.join(&krate))? {
+        return Ok(());
+    }
+    Err(format!(
+        "eDeng already ships this language as {krate}. \
+         Move your changes into {krate}/pack, then delete {DRAFTS}/{code}"
+    ))
 }
 
 /// The files of a pack that passes the data audit and then the rules for drafts.
@@ -378,6 +394,45 @@ examples = [["क", "ka"]]
             let messages = check_drafts(root.path());
             assert_one(&messages, &[name, "three lowercase letters"]);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_of_no_linguistic_content_is_refused() -> Result<(), Box<dyn Error>> {
+        let manifest = VALID.replace(r#""xyz""#, r#""zxx""#);
+        let root = root("draft-zxx", &[("zxx", &manifest)])?;
+        let messages = check_drafts(root.path());
+        assert_one(&messages, &["drafts/zxx: ", "no linguistic content"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_of_a_shipped_language_is_refused() -> Result<(), Box<dyn Error>> {
+        let root = root("draft-shipped", &[("xyz", VALID)])?;
+        fs::create_dir_all(root.path().join("crates/edeng-xyz"))?;
+        let want = "drafts/xyz: eDeng already ships this language as crates/edeng-xyz. \
+            Move your changes into crates/edeng-xyz/pack, then delete drafts/xyz";
+        assert_eq!(check_drafts(root.path()), [want]);
+        let error = checked_draft(root.path(), "xyz").err();
+        assert_eq!(error.as_deref(), Some(want));
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_without_a_licence_key_fails() -> Result<(), Box<dyn Error>> {
+        let manifest = VALID.replace("licence = \"CC0-1.0\"\n", "");
+        let messages = check_one("draft-no-licence-key", &manifest)?;
+        let want = "drafts/xyz/language.toml:1: missing field `licence`";
+        assert_eq!(messages, [want]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_without_a_source_key_fails() -> Result<(), Box<dyn Error>> {
+        let manifest = VALID.replace("source = \"Words invented for this test\"\n", "");
+        let messages = check_one("draft-no-source-key", &manifest)?;
+        let want = "drafts/xyz/language.toml:1: missing field `source`";
+        assert_eq!(messages, [want]);
         Ok(())
     }
 

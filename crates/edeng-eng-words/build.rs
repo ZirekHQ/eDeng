@@ -7,6 +7,8 @@ use std::{env, fs, io};
 
 use edeng::{Pack, Phonemizer};
 
+#[path = "src/declared.rs"]
+mod declared;
 #[path = "src/places.rs"]
 mod places;
 
@@ -65,6 +67,10 @@ fn compiled(manifest: &str) -> Result<Vec<u8>, Box<dyn Error>> {
         ("words.tsv", words.as_bytes()),
     ];
     files.extend(volunteers.as_deref().map(|rows| ("volunteers.tsv", rows)));
+    let lists: Vec<&str> = files.iter().skip(1).map(|(name, _)| *name).collect();
+    if let Some(fault) = declared::undeclared(manifest.as_bytes(), &lists) {
+        return Err(fault.into());
+    }
     pack_compiled(&files, homographs.lines().count())
 }
 

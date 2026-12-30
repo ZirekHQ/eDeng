@@ -414,7 +414,7 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 
 ### English word list
 
-`edeng-eng-words` is the English pack with a word list. Its build script joins the manifest of `edeng-eng` with `list/data.toml` and compiles `list/words.tsv`, with `list/volunteers.tsv` when the file is there (#232). The list holds the first CMUdict pronunciation of each word. It leaves out words that a word list cannot hold, such as words with a hyphen, a full stop, or an apostrophe at the start or the end. `cargo xtask eng-words` writes it and keeps every row with a note, which is a correction by hand.
+`edeng-eng-words` is the English pack with a word list. Its build script joins the manifest of `edeng-eng` with `list/data.toml` and compiles `list/words.tsv`, with `list/volunteers.tsv` when the file is there (#232). The build fails when a list it compiles has no `[[data]]` entry in `list/data.toml`. The list holds the first CMUdict pronunciation of each word. It leaves out words that a word list cannot hold, such as words with a hyphen, a full stop, or an apostrophe at the start or the end. `cargo xtask eng-words` writes it and keeps every row with a note, which is a correction by hand.
 - Alternative, commit the CMUdict file and convert it in the build script: not taken, because a correction would need a second file and every build would run the conversion.
 - Alternative, the list inside `edeng-eng`: not taken, because every app would carry a large list.
 

@@ -12,8 +12,9 @@ type File = (&'static str, Vec<u8>);
 impl Phonemizer {
     /// Reads `language.toml` and the word lists `words.tsv` and
     /// `volunteers.tsv` from `folder`, and compiles them as
-    /// [`Phonemizer::compile_pack`] does. A word list may be missing, and no
-    /// other file is read. Each error names its file with `folder` before it.
+    /// [`Phonemizer::compile_pack`] does. A word list that `language.toml` does
+    /// not declare may be missing, and no other file is read. Each error names
+    /// its file with `folder` before it.
     /// Needs the feature `pack-folder`.
     pub fn compile_folder(folder: &Path) -> Result<Vec<u8>, Vec<LoadError>> {
         let files = pack_files(folder).map_err(|error| vec![error])?;
@@ -34,8 +35,8 @@ impl Phonemizer {
     /// run the script again when `folder` changes, compiles `folder` as
     /// [`Phonemizer::compile_folder`] does, and writes `words.bin` to
     /// `OUT_DIR`. It prints each fault of the pack on its own line of standard
-    /// error. The error says how many there are, that `OUT_DIR` is not set, or
-    /// why `words.bin` could not be written.
+    /// error. The error names the fault count, the unset `OUT_DIR`, or the path
+    /// of `words.bin` when it cannot be written.
     /// Needs the feature `pack-folder`.
     pub fn build_folder(folder: &Path) -> Result<(), String> {
         println!("cargo::rerun-if-changed={}", folder.display());
@@ -46,7 +47,8 @@ impl Phonemizer {
     }
 }
 
-/// Prints each of `errors` on its own line and returns how many there are.
+/// Prints each of `errors` on its own line and returns the error that names
+/// `folder` and the number of faults.
 fn listed(folder: &Path, errors: &[LoadError]) -> String {
     for error in errors {
         eprintln!("{error}");

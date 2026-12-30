@@ -1,4 +1,5 @@
-//! A pack with a second word list, `volunteers.tsv`, on a synthetic pack.
+//! Two word lists in one pack, `words.tsv` and `volunteers.tsv`, from synthetic
+//! packs and from pack folders on disk.
 
 mod synthetic;
 
@@ -314,20 +315,29 @@ fn inside(folder: &Path, file: &str) -> String {
     format!("{}/{file}", folder.display())
 }
 
+/// Compiles a new folder that holds `manifest` and both lists.
+fn compiled_folder_of_both(
+    manifest: &str,
+    words: &str,
+    volunteers: &str,
+) -> io::Result<Result<Vec<u8>, Vec<Fault>>> {
+    let files = [
+        ("language.toml", manifest),
+        (WORDS, words),
+        (VOLUNTEERS, volunteers),
+    ];
+    Ok(compiled_folder(&folder("both", &files)?))
+}
+
 #[test]
 fn both_lists_of_a_folder_are_compiled() -> Result<(), Box<dyn Error>> {
     let (manifest, words) = (both(), source("ta\t/ka/\n"));
     let volunteers = source("ke\t/te/\n");
-    let files = [
-        ("language.toml", manifest.as_str()),
-        (WORDS, words.as_str()),
-        (VOLUNTEERS, volunteers.as_str()),
-    ];
     let lists = [
         (WORDS, words.as_bytes()),
         (VOLUNTEERS, volunteers.as_bytes()),
     ];
-    let found = compiled_folder(&folder("both", &files)?);
+    let found = compiled_folder_of_both(&manifest, &words, &volunteers)?;
     assert_eq!(found, compiled_pack(&manifest, &lists));
     assert!(found.is_ok(), "{found:?}");
     Ok(())
@@ -378,7 +388,8 @@ fn a_list_that_cannot_be_read_is_refused() -> Result<(), Box<dyn Error>> {
 /// Names the folder for [`build_script`] in a child process.
 const BUILT: &str = "EDENG_TEST_BUILT_FOLDER";
 
-/// The build script that [`run_build`] starts. It does nothing in a plain run.
+/// The test that `run_build` starts in a child process. It does nothing when
+/// `EDENG_TEST_BUILT_FOLDER` is unset.
 #[test]
 fn build_script() -> Result<(), String> {
     env::var_os(BUILT).map_or(Ok(()), |folder| {
@@ -386,7 +397,8 @@ fn build_script() -> Result<(), String> {
     })
 }
 
-/// Runs [`build_script`] on `folder` in a child process, as Cargo would.
+/// Runs `build_script` on `folder` in a child process. Sets `OUT_DIR` to `out`
+/// when given, and unsets it otherwise.
 fn run_build(folder: &Path, out: Option<&Path>) -> io::Result<(bool, String, String)> {
     let mut command = Command::new(env::current_exe()?);
     command.args(["build_script", "--exact", "--nocapture"]);

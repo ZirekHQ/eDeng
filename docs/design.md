@@ -147,11 +147,11 @@ Engine strategies are generic. They are written from a behaviour description, wi
   - Why a second file: each `[[data]]` entry has one licence and one source, and a tool can write its own file without a change to the maintainer's rows.
   - Alternative, volunteer rows in `words.tsv`: not taken, because the file then mixes licences and sources.
   - Alternative, one list wins without a message: not taken, because a row that is never used looks like a row that works.
+  - Alternative, any number of lists: not taken, because no third source exists, and a new one needs a decision on its order.
 - A build script compiles a pack folder with `Phonemizer::build_folder`, behind the feature `pack-folder` of `edeng` (#232). It also watches the folder, writes `words.bin` to `OUT_DIR` and prints the faults, so a script is one call.
-  - Why a feature: only a build dependency turns it on, so the engine that ships, also in a browser, has no code that reads files.
+  - Why a feature: a build dependency or the crate's own tests turn it on, so the engine that ships, also in a browser, has no code that reads files.
   - Alternative, the function in every build: not taken, because the engine takes its pack from memory.
   - Alternative, each build script reads the files or writes the result itself: not taken, because the scripts then repeat each other and the list of file names.
-  - Alternative, any number of lists: not taken, because no third source exists, and a new one needs a decision on its order.
 - An entry with a capital letter matches only that spelling.
 - IPA may hold spaces.
 - The loader reports every bad entry with its line.

@@ -361,7 +361,7 @@ read	/ɹˈiːd/
 
 - `when` is empty, or terms joined by commas that must all hold: `prev=<word>`, `next=<word>`, `type=<name>`. A term appears once.
 - `prev` and `next` are the written word before and after the token in its clause, compared by folded form. A list folds both sides with its own fold table, so a caller list keeps matching in an engine whose table differs. A word in `when` is folded once, as `written` is. No word stands before the first word of a clause or after the last. A neighbor that is a number, a symbol, a replaced span or unread input is no word. A digit or sign that the pack does not read is unread input too, so in `has % read` the word before `read` is not `has`. A hyphen between spaces, as in `has - read`, separates two words in the same way.
-- The engine uses the first reading whose condition holds, in file order. A reading without a condition always holds, so it goes last, and a reading after it is an error. A condition is listed once for a word.
+- The engine uses the first reading whose condition holds, in file order, with `words.tsv` before `volunteers.tsv`. A reading without a condition always holds, so it goes last, and a reading after it is an error. A condition is listed once for a word.
 - `type` is 1 to 16 characters of `a` to `z`, `0` to `9` and `_`. A model added with `Phonemizer::with_model` supplies word types. `edeng-eng-tagger` is such a model for English. Without a model, a `type` reading is never used.
 - The pieces of a hyphenated or camel-case token use the neighbors and the type of the whole token.
 - A respelling uses only the reading of a word that has no condition. A word whose readings all fail is read by the rules.

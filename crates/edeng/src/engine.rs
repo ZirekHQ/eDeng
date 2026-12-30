@@ -285,6 +285,8 @@ impl Phonemizer {
     }
 
     /// The engine of `pack` before it reads a data file, and its manifest.
+    /// Errors when the manifest does not load, or declares a data file the
+    /// engine does not read.
     pub(crate) fn without_data(pack: &Pack<'_>) -> Result<(Self, Manifest), LoadError> {
         let (name, source) = pack.manifest_text()?;
         let manifest = load::manifest(name, source)?;

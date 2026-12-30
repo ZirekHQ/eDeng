@@ -1,10 +1,15 @@
+use std::collections::HashSet;
+
+use unicode_normalization::char::is_combining_mark;
+
 use crate::expand::listen;
-use crate::fold::fold;
+use crate::fold::{fold, lower, FoldTable};
 use crate::letters::Applied;
 use crate::load::format::Manifest;
 use crate::load::Lines;
 use crate::part::parts;
 use crate::spoken::texts;
+use crate::visible::is_invisible;
 use crate::Phonemizer;
 
 const LETTERS: &str = "letters";
@@ -72,6 +77,54 @@ impl Phonemizer {
         words.flat_map(|word| self.trace_word(&word)).collect()
     }
 
+    /// A letter or combining mark of `text` that no letters pass rule or suffix
+    /// reads, from the first word that has one. A silent rule reads what it
+    /// matches. A character that folding drops comes back in lowercase and
+    /// before the others of its piece, which come back folded. A piece is a
+    /// word, or a part of one that a hyphen or a camel-case boundary cuts off.
+    /// Not reported: an accent that folding removes from a composed letter, a
+    /// variation selector, the combining grapheme joiner, the Khmer inherent
+    /// vowels U+17B4 and U+17B5, and a dot above (U+0307) right after `i`,
+    /// which lowercasing `İ` makes.
+    ///
+    /// Like [`Phonemizer::trace`], it leaves out word lists, spelling and
+    /// acronyms, so it can name a letter of a word that one of them reads.
+    pub fn unread_letter(&self, text: &str) -> Option<char> {
+        let format = self.format();
+        let lines = text.split_inclusive('\n');
+        let mut words = lines.flat_map(|line| texts(&listen(line, format), format));
+        words.find_map(|word| {
+            let spoken = format.spoken(&word);
+            let pieces = parts(&spoken, format.camel_split).into_iter();
+            pieces.flatten().find_map(|piece| self.unread_in(piece))
+        })
+    }
+
+    fn unread_in(&self, piece: &str) -> Option<char> {
+        let table = self.format().fold_table();
+        let lowered = lower(piece);
+        let mut letters = marked(&lowered);
+        let dropped = letters.find(|&(c, exempt)| !exempt && needs_rule(c) && table.drops(c));
+        let dropped = dropped.map(|(c, _)| c);
+        dropped.or_else(|| self.unmatched(&fold(piece, table), dots_of_i(&lowered, table)))
+    }
+
+    /// The first letter of the reading of `folded` that needs a rule and has
+    /// none, leaving out the `exempt` offsets of `folded`.
+    fn unmatched(&self, folded: &str, exempt: HashSet<usize>) -> Option<char> {
+        let reading = self.read_folded(folded.to_string());
+        let exempt = self.moved_dots(folded, exempt);
+        // `applied` is in word order and its ranges do not overlap.
+        let mut rules = reading.applied.iter().peekable();
+        let mut letters = reading.word.char_indices();
+        let unread = letters.find(|&(at, c)| {
+            while rules.next_if(|one| one.at.end <= at).is_some() {}
+            let read = rules.peek().is_some_and(|one| one.at.contains(&at));
+            !read && needs_rule(c) && !exempt.contains(&at)
+        });
+        unread.map(|(_, c)| c)
+    }
+
     fn trace_word(&self, word: &str) -> Vec<TraceStep> {
         let spoken = self.format().spoken(word);
         let pieces = parts(&spoken, self.format().camel_split).into_iter();
@@ -94,6 +147,42 @@ impl Phonemizer {
         }
         steps
     }
+}
+
+/// Each character of the lowercase `text`, and whether it is the dot that
+/// lowercasing `İ` makes.
+fn marked(text: &str) -> impl Iterator<Item = (char, bool)> + '_ {
+    let mut before = None;
+    text.chars()
+        .map(move |c| (c, before.replace(c) == Some('i') && c == '\u{307}'))
+}
+
+/// Where `fold` keeps the dots of the `İ`s of the lowercase `text`. What a map
+/// writes for such a dot in its place is not one of them.
+fn dots_of_i(text: &str, table: &FoldTable) -> HashSet<usize> {
+    let mut end = 0;
+    let dots = marked(text).filter_map(|(c, dot)| {
+        let start = end;
+        let folded = fold(c.encode_utf8(&mut [0; 4]), table);
+        end += folded.len();
+        (dot && folded == "\u{307}").then_some(start)
+    });
+    dots.collect()
+}
+
+/// Whether `c` changes a reading: a letter, or a combining mark that shows.
+fn needs_rule(c: char) -> bool {
+    // Variation selectors and the Khmer inherent vowels.
+    let unseen = matches!(
+        c,
+        '\u{17b4}'..='\u{17b5}'
+            | '\u{180b}'..='\u{180d}'
+            | '\u{180f}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{e0100}'..='\u{e01ef}'
+    );
+    let mark = || is_combining_mark(c) && !is_invisible(c) && !unseen;
+    c.is_alphabetic() || mark()
 }
 
 #[cfg(test)]

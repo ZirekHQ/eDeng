@@ -545,6 +545,29 @@ Whoever maintains an export has to read eSpeak's files, and the clean Kurmanji p
 
 The English voice is trained after 0.1.
 
+## Browser build
+
+`edeng-wasm` passes `check` results to JavaScript as a JSON string that it writes itself. The alternative, `serde-wasm-bindgen`, adds a dependency for one small type. Its direct dependencies beside the engine are `wasm-bindgen`, `serde_json` and `unicode-normalization`; the last two serve the nearest sound. The crate asks `Phonemizer::unread_letter` before it reads text, because the passes drop a letter that no rule matches and report nothing. The alternative, a check of the letters against the alphabet, misses a letter that has no rule yet and rejects an accented letter that folding reads.
+
+A voice that reads a new language lacks some of its sounds. `edeng-wasm` owns a table of sounds, `data/sound-features.tsv`, with the class and four categories of the IPA chart for each symbol, written for this project. The distance of two sounds is the number of categories that differ, and a vowel never stands in for a consonant. At the same distance, the closer articulation wins: the fewest steps of place and manner for a consonant, and of height and backness for a vowel. Voicing, aspiration, rounding and length add no steps, because they have no order of articulation to count steps in. At the same gap, a consonant prefers its own long or short form, because rows such as `k` and `kʷ` are equal and `kʷː` should play as `kʷ`. The lower code point of the symbols in NFC with `ɡ` decides the rest, so the spelling of the set cannot change the order. Alternative, the lower code point for every tie: not taken, because `r` then played as `d` with an English voice.
+
+- Alternative, an existing feature database: not taken, because its licence does not fit the data rules here.
+- Alternative, weights for the categories: not taken yet, because no voice test says which weights are right. The site offers several candidates, and a speaker picks by ear.
+- A nasal, labialized, palatalized or pharyngealized sound has the categories of its plain sound, and a diphthong those of its first part. Alternative, more columns: not taken, because the match only chooses a preview sound.
+- A long consonant has the categories of its short one, because geminates are ordinary phonemes in many languages and the table has no length column for consonants. The lookup drops one final `ː`, so a consonant needs no second row. A vowel stays strict, because length is one of its categories. Alternative, one row for each long consonant: not taken, because each row would repeat its short one.
+
+`nearest` and `map_to` read their lists with `serde_json`, because a parser of JSON strings with escapes is easy to get wrong. Symbols are compared, and looked up, in NFC with `g` (U+0067) read as `ɡ` (U+0261), because voices and packs write both. The table then needs one row for both forms of `ã` and of `ɡ`, and a voice that holds one form plays the other without calling it approximate.
+
+## Draft packs
+
+A pack for a language that has no trained voice yet is a folder, `drafts/<code>/`, outside every crate. It holds `language.toml` and the data files that its `[[data]]` entries list. The data audit loads it and runs its examples on the same files, so CI is its gate, and no release ships it.
+
+- Alternative, an unpublished crate for each draft: not taken, because a volunteer's pull request would then also need Rust files, `Cargo.lock` and CI lines.
+
+When a trained voice exists, `cargo xtask new-language <code>` turns the draft into a crate. It is a separate command that reuses the copy, lock and cleanup steps of `new-pack`. It writes the bytes that the draft check read, and removes the draft last, so a failure loses nothing.
+
+- Alternative, `new-pack` that takes a draft when one exists: not taken, because one command would then either create a placeholder pack or delete a folder, by what the disk holds.
+
 ## 15. Risks
 
 - **Size for one maintainer:** each step must be usable alone.

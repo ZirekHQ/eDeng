@@ -20,6 +20,15 @@ const WORDS: [&str; 10] = [
 ];
 
 #[test]
+fn a_capital_dotted_i_is_not_an_unread_mark() -> Result<(), Box<dyn Error>> {
+    let engine = kmr()?;
+    for text in ["\u{130}ro", "I\u{307}ro"] {
+        assert_eq!(engine.unread_letter(text), None, "{text:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn trace_names_the_rule_that_fired() -> Result<(), Box<dyn Error>> {
     let steps = kmr()?.trace("gîha");
     let first = steps.first().ok_or("no step")?;

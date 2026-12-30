@@ -46,6 +46,14 @@ impl FoldTable {
         read.chars().any(char::is_alphabetic)
     }
 
+    /// Whether folding loses `c` although `map` does not name it. `c` must
+    /// already be lowercase and composed.
+    pub(crate) fn drops(&self, c: char) -> bool {
+        let mut read = String::new();
+        self.push(c, &mut read);
+        read.is_empty() && !self.map.contains_key(&c)
+    }
+
     fn push(&self, c: char, out: &mut String) {
         if let Some(read) = self.map.get(&c) {
             out.push_str(read);

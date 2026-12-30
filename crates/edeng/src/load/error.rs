@@ -11,6 +11,8 @@ pub struct LoadError {
     pub line: usize,
     /// What is wrong.
     pub message: String,
+    /// The `match` value of the rule at fault, if one rule is at fault.
+    pub rule: Option<String>,
 }
 
 impl LoadError {
@@ -19,6 +21,14 @@ impl LoadError {
             file: file.to_string(),
             line,
             message: message.into(),
+            rule: None,
+        }
+    }
+
+    pub(crate) fn in_rule(self, pattern: &str) -> Self {
+        Self {
+            rule: Some(pattern.to_string()),
+            ..self
         }
     }
 }

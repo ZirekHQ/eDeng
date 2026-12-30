@@ -10,10 +10,16 @@ pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// Every `crates/*/pack` directory of the repository, and the test pack.
+#[cfg(test)]
 pub fn packs() -> io::Result<Vec<PathBuf>> {
-    let mut packs = packs_in(&root())?;
-    packs.push(root().join(TEST_PACK));
+    packs_of(&root())
+}
+
+/// Every `crates/*/pack` directory of the repository at `root`, and the test
+/// pack.
+pub fn packs_of(root: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut packs = packs_in(root)?;
+    packs.push(root.join(TEST_PACK));
     Ok(packs)
 }
 

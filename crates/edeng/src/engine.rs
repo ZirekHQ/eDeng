@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use unicode_normalization::char::is_combining_mark;
 
 use crate::acronym::{clause_allows_acronyms, Acronym};
@@ -320,6 +322,14 @@ impl Phonemizer {
         let word = fold(piece, self.format.fold_table());
         let set = self.suffixes.as_ref();
         set.map_or_else(Vec::new, |set| set.sections(&word).collect())
+    }
+
+    /// [`Suffixes::moved_dots`], and `dots` as they are without suffixes.
+    pub(crate) fn moved_dots(&self, word: &str, dots: HashSet<usize>) -> HashSet<usize> {
+        match &self.suffixes {
+            Some(set) if !dots.is_empty() => set.moved_dots(word, dots),
+            _ => dots,
+        }
     }
 
     pub(crate) fn letters(&self) -> Option<&LettersPass> {

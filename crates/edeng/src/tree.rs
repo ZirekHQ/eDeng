@@ -166,7 +166,8 @@ impl Part {
 }
 
 impl Stress {
-    fn mark(self) -> char {
+    /// The IPA mark that comes before a sound with this stress.
+    pub fn mark(self) -> char {
         match self {
             Self::Primary => 'ˈ',
             Self::Secondary => 'ˌ',

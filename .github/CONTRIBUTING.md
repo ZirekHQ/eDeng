@@ -54,7 +54,9 @@ minimum supported Rust version is 1.85.
 - `crates/edeng-eng-tagger`: the American English homograph tagger.
 - `crates/edeng-eng-gb`: the Standard Southern British English pack: its sound set, word list, letter rules and a sounds pass that drops an `r` that no vowel follows, in the word or at the start of the next one, and adds the intrusive `r` of `law and order`.
 - `crates/edeng-arb`: the Modern Standard Arabic pack, for text written with its vowel marks. Its word lists come from the QCRI lexicon.
-- `crates/edeng-template`: the placeholder pack that `cargo xtask new-pack <code>` copies. See [Add a language pack](../docs/modules/ROOT/pages/new-language.adoc).
+- `crates/edeng-wasm`: checks a draft pack and reads text with it in a browser. crates.io does not have it.
+- `crates/edeng-template`: the placeholder pack that `cargo xtask new-pack <code>` and `cargo xtask new-language <code>` copy. See [Add a language pack](../docs/modules/ROOT/pages/new-language.adoc).
+- `drafts`: packs of languages that have no trained voice yet. No release ships them.
 - `xtask`: repository tasks.
 
 ## English word list
@@ -181,6 +183,10 @@ link or a file name that is not UTF-8. Each entry needs `file`, `licence` and `s
 pack's crate holds `provenance.toml`, the step also checks that log, as the page "Provenance log"
 describes. The step also audits the Kurmanji sound coverage lists. CI also builds the library crates
 with Rust 1.85.
+
+The `data` step also checks the draft packs, the folders `drafts/<code>/`, by the rules in
+[`drafts/README.md`](../drafts/README.md). A draft holds a language that has no trained voice yet.
+No crate includes it, so no release ships it.
 
 `xtask/tests/cla.rs` runs the script of the `CLA` workflow against a fake `gh`. It runs on Linux
 only and needs `bash`, `jq` and GNU `base64`. `xtask/tests/release.rs` runs the published-format check of
@@ -593,6 +599,11 @@ If publishing stops part way, do not run the workflow again. Publish from your m
    1. Run `cargo publish --locked -p <crate> --dry-run` without the token.
    2. Run `cargo publish --locked -p <crate> --no-verify` with the token in `CARGO_REGISTRY_TOKEN`, set for that command only. `--no-verify` stops build scripts and macros from running while the token is present.
 4. Revoke the token.
+5. Download the `edeng-wasm` artifact of the failed run: `gh run list --workflow release.yaml --branch <tag>` shows the run id, then run `gh run download <run-id> --name edeng-wasm --dir dist`.
+6. If the tag has no GitHub release, create it: `gh release create <tag> --verify-tag --title <tag> --notes "See CHANGELOG.md."`, with `--prerelease` for a tag that has a `-`.
+7. Attach both files: `gh release upload <tag> dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber`.
+
+A release that you create in step 6 notifies the docs site by itself. After a successful publish, the `release` job creates the release, `notify` starts `notify-docs.yml` for it, and `assets` attaches the files. If `notify` or `assets` fails, run the failed jobs again. If `notify` still fails, run `gh workflow run notify-docs.yml --ref <tag> -f ref=<tag>`. Run the same command if `notify` was skipped for a release that this run created, which happens when the `release` job fails after it creates the release and is run again.
 
 ### Release setup
 

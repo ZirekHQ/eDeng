@@ -9,6 +9,25 @@ cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1
 
 The minimum supported Rust version is 1.85. The library forbids `unsafe` code and builds for `wasm32-unknown-unknown`.
 
+== In a browser
+
+`edeng-wasm` checks a draft language pack and reads text with it. It is not on crates.io. Each GitHub release has `edeng_wasm.js` and `edeng_wasm_bg.wasm`; keep the two files in one folder.
+
+[source,js]
+----
+import init, { check, phonemize } from "./edeng_wasm.js";
+
+await init();
+const problems = JSON.parse(check(packToml));
+const sounds = phonemize(packToml, "a a"); // "a | a"
+----
+
+The pack is the text of its `language.toml`, and a pack loaded in the browser cannot declare data files. `check` returns a JSON array of `rule` and `message`. `phonemize` puts one space between sounds and ` | ` between words, and throws a string when the pack does not load or cannot read the text.
+
+`check` does not run the examples of a pack, so an empty result does not mean that the examples are right.
+
+`nearest` and `map_to` find, in the sound set of a voice, the nearest sound to one that the voice lacks. The https://github.com/ZirekHQ/eDeng/blob/main/crates/edeng-wasm/README.md[README of the crate] describes them.
+
 == Build from source
 
 [source,shell]

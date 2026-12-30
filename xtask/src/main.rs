@@ -4,11 +4,13 @@ mod accuracy;
 mod audit;
 mod compare;
 mod compare_file;
+mod drafts;
 mod eng_align;
 mod eng_british;
 mod eng_tagger;
 mod eng_words;
 mod kmr_sounds;
+mod new_language;
 mod new_pack;
 mod provenance;
 mod schema;
@@ -20,6 +22,7 @@ use std::error::Error;
 use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, Write};
+use std::path::Path;
 use std::process::{Command, ExitCode, ExitStatus};
 
 struct Step {
@@ -38,10 +41,14 @@ impl Step {
     }
 
     fn run(&self) -> Result<(), StepFailure> {
+        self.run_in(&schema::root())
+    }
+
+    fn run_in(&self, dir: &Path) -> Result<(), StepFailure> {
         let step = self.name;
         let status = Command::new(self.program)
             .args(self.args)
-            .current_dir(schema::root())
+            .current_dir(dir)
             .status()
             .map_err(|source| StepFailure::Spawn { step, source })?;
         if status.success() {
@@ -76,7 +83,7 @@ impl fmt::Display for StepFailure {
 impl Error for StepFailure {}
 
 const USAGE: &str =
-    "usage: cargo xtask <accuracy|check|compare-espeak|compare-file|data|eng-align|eng-gb-words|eng-tagger|eng-words|kmr-sounds|new-pack|schema|trace>";
+    "usage: cargo xtask <accuracy|check|compare-espeak|compare-file|data|eng-align|eng-gb-words|eng-tagger|eng-words|kmr-sounds|new-language|new-pack|schema|trace>";
 const FORMAT: &[&str] = &["fmt", "--all", "--", "--check"];
 const LINT: &[&str] = &[
     "clippy",
@@ -125,12 +132,13 @@ fn dispatch(args: &[String]) -> Result<(), Box<dyn Error>> {
         "check" => Ok(check()?),
         "compare-espeak" => compare::run(rest),
         "compare-file" => compare_file::run(rest),
-        "data" => audit::audit_packs().and_then(|()| kmr_sounds::audit()),
+        "data" => audit::audit_packs(&schema::root()).and_then(|()| kmr_sounds::audit()),
         "eng-align" => eng_align::run(rest),
         "eng-gb-words" => eng_british::run(rest),
         "eng-tagger" => eng_tagger::run(rest),
         "eng-words" => eng_words::run(rest),
         "kmr-sounds" => kmr_sounds::run(rest),
+        "new-language" => new_language::run(rest),
         "new-pack" => new_pack::run(rest),
         "schema" => Ok(schema::write_schema()?),
         "trace" => trace::print(rest),

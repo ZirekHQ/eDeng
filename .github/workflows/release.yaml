@@ -85,7 +85,7 @@ jobs:
 
   publish:
     name: publish
-    needs: check
+    needs: [check, wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
@@ -112,3 +112,107 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish --workspace --locked --no-verify
+
+  wasm:
+    name: wasm
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update
+
+      - name: Install wasm-bindgen
+        run: |
+          version="$(awk -F '"' '$0 == "name = \"wasm-bindgen\"" { getline; print $2; exit }' Cargo.lock)"
+          [ -n "$version" ] || {
+            echo "::error::Cargo.lock has no version of wasm-bindgen."
+            exit 1
+          }
+          cargo install wasm-bindgen-cli --version "$version" --locked
+
+      - name: Build edeng-wasm
+        run: |
+          cargo build --locked --release --target wasm32-unknown-unknown -p edeng-wasm
+          wasm-bindgen --target web --no-typescript --out-dir dist target/wasm32-unknown-unknown/release/edeng_wasm.wasm
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: edeng-wasm
+          path: |
+            dist/edeng_wasm.js
+            dist/edeng_wasm_bg.wasm
+          if-no-files-found: error
+
+  # The release has its own job, so that a failed upload or notification is rerun
+  # without losing whether this run created the release.
+  release:
+    name: release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.create.outputs.created }}
+    steps:
+      - name: Create the release if the tag has none
+        id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            flags=(--verify-tag --title "$TAG" --notes "See CHANGELOG.md.")
+            [[ "$TAG" != *-* ]] || flags+=(--prerelease)
+            gh release create "$TAG" "${flags[@]}"
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # A release made with github.token fires no `release` event, so notify-docs.yml
+  # does not start by itself.
+  notify:
+    name: notify
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Start the docs notification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run notify-docs.yml --ref "$TAG" -f ref="$TAG"
+
+  assets:
+    name: assets
+    needs: [release, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Get the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: edeng-wasm
+          path: dist
+
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/edeng_wasm.js dist/edeng_wasm_bg.wasm --clobber

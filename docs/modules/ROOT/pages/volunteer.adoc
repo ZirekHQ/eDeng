@@ -194,6 +194,6 @@ For each word, you write how you say it in the `sounds` column, with those symbo
 . Questions about your answers come as comments on your issue.
 . You are credited as you chose in the form: by name or pseudonym in the pack's `NOTICE` file and in the release notes, or not at all. Word lists also record who reviewed each word.
 
-A language reaches users when a voice is trained on its sounds. Your answers are part of that work, and they are ready when the voice is.
+A language reaches users when a voice is trained on its sounds. Until then its pack is a draft in the https://github.com/ZirekHQ/eDeng/tree/main/drafts[`drafts` folder], which no release includes. Your answers are part of that work, and they are ready when the voice is.
 
 All ZirekHQ spaces follow the https://github.com/ZirekHQ/.github/blob/main/CODE_OF_CONDUCT.md[code of conduct].

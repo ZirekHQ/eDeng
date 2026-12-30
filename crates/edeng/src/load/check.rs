@@ -187,7 +187,8 @@ impl Checker<'_, '_> {
     }
 
     fn rules(&self, rules: &[Spanned<Rule>]) -> Result<(), LoadError> {
-        rules.iter().try_for_each(|rule| self.rule(rule))?;
+        let mut each = rules.iter();
+        each.try_for_each(|rule| self.rule(rule).map_err(|e| at_fault(e, rule)))?;
         self.context_budget(rules, "letter")
     }
 
@@ -217,7 +218,7 @@ impl Checker<'_, '_> {
         }
         let limit = Self::CONTEXT_COST;
         let message = format!("context cost of one first {unit} is over {limit}");
-        Err(self.source.reject(rule, message))
+        Err(at_fault(self.source.reject(rule, message), rule))
     }
 
     const CONTEXT_COST: usize = 4096;
@@ -421,6 +422,10 @@ impl Checker<'_, '_> {
                 .reject(value, format!("bad sounds `{ipa}`: {e}"))
         })
     }
+}
+
+fn at_fault(error: LoadError, rule: &Spanned<Rule>) -> LoadError {
+    error.in_rule(rule.get_ref().pattern.get_ref())
 }
 
 /// Why a pass of `kind` cannot follow a pass of `previous`, or start the list

@@ -127,6 +127,23 @@ fn a_dot_above_another_letter_is_reported() -> Result<(), LoadError> {
 }
 
 #[test]
+fn the_dot_of_a_capital_dotted_i_is_exempt_when_i_is_mapped() -> Result<(), LoadError> {
+    let pack = with_letters("\u{307}", &[]).replace("map = {}", "map = { i = \"a\" }");
+    for text in ["\u{130}", "i\u{307}ta", "i"] {
+        assert_eq!(unread_with(&pack, text)?, None, "{text:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_dot_above_a_letter_that_folds_to_i_is_reported() -> Result<(), LoadError> {
+    let pack = with_letters("i\u{307}", &["i"]).replace("map = {}", "map = { q = \"i\" }");
+    assert_eq!(unread_with(&pack, "q\u{307}")?, Some('\u{307}'));
+    assert_eq!(unread_with(&pack, "q\u{130}")?, None);
+    Ok(())
+}
+
+#[test]
 fn selectors_and_inherent_vowels_report_nothing() -> Result<(), LoadError> {
     let marks = [
         '\u{180b}', '\u{180c}', '\u{180d}', '\u{180f}', '\u{17b4}', '\u{17b5}',

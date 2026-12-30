@@ -256,6 +256,14 @@ fn a_pack_with_one_list_compiles_like_its_source() -> Result<(), Box<dyn Error>>
 }
 
 #[test]
+fn a_pack_without_a_declared_list_loads_but_does_not_compile() {
+    assert!(load(MANIFEST, &[]).is_ok());
+    let message = "words.bin needs a [[data]] entry for words.tsv or volunteers.tsv";
+    let want = named("words.bin", 1, message);
+    assert_eq!(compiled_pack(MANIFEST, &[]), Err(vec![want]));
+}
+
+#[test]
 fn compiling_reports_every_line_of_both_files() {
     let words = source("ta\t/x/\nke\t/ka/\n");
     let volunteers = source("ke\t/te/\nt a\t/ka/\n");

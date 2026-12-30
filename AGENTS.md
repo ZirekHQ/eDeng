@@ -11,6 +11,7 @@ Rust library that turns text into phonemes for speech engines. Language rules li
 # Language data
 - One TOML file per language. Each rule carries example words that run as tests.
 - Errors name the file and the line.
+- Word lists are `words.tsv` and `volunteers.tsv`. Each needs a `[[data]]` entry. `words.tsv` is read first. The same word with the same condition in both is an error. `words.bin` covers every declared list.
 
 # Layout
 - `crates/edeng` (engine), `crates/edeng-normalize`, `crates/edeng-testkit`, `crates/edeng-kmr`, `crates/edeng-eng`, `crates/edeng-eng-words`, `crates/edeng-eng-tagger`, `crates/edeng-eng-gb`, `crates/edeng-arb`, `crates/edeng-template` (the pack that `cargo xtask new-pack` and `new-language` copy), `crates/edeng-wasm` (the engine in a browser); repository tasks in `xtask`; draft packs that no release ships in `drafts`.

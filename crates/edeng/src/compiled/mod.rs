@@ -208,6 +208,11 @@ impl WordList {
     }
 }
 
+fn needs_data_entry() -> String {
+    let lists = WORD_LISTS.join(" or ");
+    format!("{COMPILED_LIST} needs a [[data]] entry for {lists}")
+}
+
 /// The symbols that the entries use, sorted.
 fn symbol_table<'a>(says: impl Iterator<Item = &'a Say>) -> Result<Vec<String>, LexiconError> {
     let used: BTreeSet<&str> = says.flat_map(Say::symbols).collect();
@@ -245,12 +250,16 @@ impl Phonemizer {
     /// Compiles the word lists that the manifest of `pack` declares, the
     /// declared ones of `words.tsv` and `volunteers.tsv`, in that order, to the
     /// bytes of one `words.bin`. Reads `language.toml` and those lists, and
-    /// reports every faulty line of both with its file. It also refuses lists
-    /// with more symbols than the format allows, reported against `words.bin`.
-    /// Equal input gives equal bytes. With `words.tsv` alone they are those of
+    /// reports every faulty line of both with its file. It also refuses, against
+    /// `words.bin`, a manifest that declares no list and lists with more symbols
+    /// than the format allows. Equal input gives equal bytes. With `words.tsv` alone they are those of
     /// [`Phonemizer::compile_lexicon`] on an engine built from the same pack.
     pub fn compile_pack(pack: &Pack<'_>) -> Result<Vec<u8>, Vec<LoadError>> {
         let (engine, manifest) = Self::without_data(pack).map_err(|error| vec![error])?;
+        if manifest.data.is_empty() {
+            let refused = Fault::file(needs_data_entry()).into_load_error();
+            return Err(vec![refused]);
+        }
         let lexicon = engine.pack_lexicon(&manifest, pack)?;
         let named = |e: LexiconError| vec![LoadError::new(COMPILED_LIST, e.line, e.message)];
         engine.encoded(lexicon).map_err(named)
@@ -296,7 +305,7 @@ impl Phonemizer {
             return refuse(format!("the pack holds both {list} and words.bin"));
         }
         if !declared {
-            return refuse("words.bin needs a [[data]] entry for words.tsv".to_string());
+            return refuse(needs_data_entry());
         }
         let compiled = Compiled::load(bytes, &self.checks());
         compiled

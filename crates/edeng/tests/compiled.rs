@@ -149,7 +149,7 @@ fn loads_with_q_folding_to(value: &str) -> Result<(), Box<dyn Error>> {
 #[test]
 fn a_compiled_list_needs_a_data_entry() -> Result<(), Box<dyn Error>> {
     let bytes = compile(&source(ROWS))?;
-    let message = "words.bin needs a [[data]] entry for words.tsv".to_string();
+    let message = "words.bin needs a [[data]] entry for words.tsv or volunteers.tsv".to_string();
     let expected = Some(("words.bin".to_string(), 1, message));
     assert_eq!(refusal(load(MANIFEST, &[("words.bin", &bytes)])), expected);
     Ok(())

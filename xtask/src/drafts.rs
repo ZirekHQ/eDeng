@@ -84,11 +84,27 @@ fn passed(path: &Path, name: &str) -> Result<PackFiles, String> {
 /// The files of a pack that passes the data audit and then the rules for drafts.
 fn checked(draft: &Path, code: &str) -> Result<PackFiles, Vec<String>> {
     let files = audit::audited(draft, Notice::Ignore)?;
-    let faults = draft_faults(&files, code);
+    let mut faults = draft_faults(&files, code);
+    faults.extend(folder_faults(draft));
     match faults.is_empty() {
         true => Ok(files),
         false => Err(faults),
     }
+}
+
+/// One fault for each folder in the draft, which [`crate::new_language`] could
+/// not move.
+fn folder_faults(draft: &Path) -> Vec<String> {
+    let names = match names_in(draft) {
+        Ok(names) => names,
+        Err(error) => return vec![error.to_string()],
+    };
+    let folders = names.iter().filter(|name| draft.join(name).is_dir());
+    let fault = |name: &OsString| {
+        let name = name.to_string_lossy();
+        format!("{name}: a folder, and a draft holds files only")
+    };
+    folders.map(fault).collect()
 }
 
 /// The faults of the rules for drafts, or why they could not be checked.
@@ -320,6 +336,15 @@ examples = [["क", "ka"]]
         let other = VALID.replace("CC0-1.0", "CC-BY-4.0");
         let messages = check_one("draft-licence", &other)?;
         assert_one(&messages, &["drafts/xyz/", "`CC-BY-4.0`"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_in_a_draft_fails() -> Result<(), Box<dyn Error>> {
+        let root = root("draft-subfolder", &[("xyz", VALID)])?;
+        fs::create_dir(root.path().join("drafts/xyz/audio"))?;
+        let want = "drafts/xyz/audio: a folder, and a draft holds files only";
+        assert_eq!(check_drafts(root.path()), [want]);
         Ok(())
     }
 

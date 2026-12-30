@@ -17,7 +17,8 @@ ISO 639-3 code. It holds `language.toml` and each data file that a `[[data]]` en
   `REPLACE` in capitals, and its first word is not `replace` in any case;
 - has the `licence` `CC0-1.0` or `MPL-2.0`, in `language.toml` and in each `[[data]]` entry.
 
-It also fails on a symbolic link, and on any other file or folder here.
+It also fails on a symbolic link, on a folder inside a draft, and on any other file or folder
+here.
 
 When a voice trained on the sound set exists, a maintainer runs `cargo xtask new-language <code>`.
 It moves the pack into the crate `crates/edeng-<code>` and removes the draft. To start a pack that

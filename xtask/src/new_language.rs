@@ -34,7 +34,8 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
 /// Creates `crates/edeng-<code>` in the workspace at `root`, moves the pack of
 /// `drafts/<code>/` into it when that draft exists, and prints what it did. An
 /// existing crate without a draft is left unchanged; with a draft it is an
-/// error. A failure before the crate is complete leaves the draft and no new
+/// error, and so is a `drafts/<code>.moving` that an interrupted run left. A
+/// failure before the crate is complete leaves the draft and no new
 /// crate. A draft that no longer holds what was copied is kept beside the
 /// complete crate, and that is an error.
 pub fn new_language(root: &Path, code: &str) -> Result<(), String> {
@@ -59,6 +60,7 @@ fn add(
     new_pack::check_code(code).map_err(|_| format!("`{code}` is not a language code\n{USAGE}"))?;
     let krate = root.join("crates").join(format!("edeng-{code}"));
     let draft = root.join("drafts").join(code);
+    refuse_leftover(&krate, &draft)?;
     match (present(&krate)?, present(&draft)?) {
         (true, true) => Err(format!(
             "{} and {} both exist: nothing changed",
@@ -68,6 +70,28 @@ fn add(
         (true, false) => Ok(Done::Nothing),
         (false, _) => create(root, code, lock),
     }
+}
+
+/// Where [`take`] puts the draft while it compares and removes it.
+fn aside_of(draft: &Path) -> PathBuf {
+    draft.with_extension("moving")
+}
+
+/// Fails when an interrupted run left the draft aside.
+fn refuse_leftover(krate: &Path, draft: &Path) -> Result<(), String> {
+    let aside = aside_of(draft);
+    if !present(&aside)? {
+        return Ok(());
+    }
+    let into = match present(krate)? {
+        true => krate.join("pack"),
+        false => draft.to_path_buf(),
+    };
+    let (aside, into) = (aside.display(), into.display());
+    Err(format!(
+        "{aside} is left from an interrupted run: nothing changed\n\
+         Copy what you need from it into {into}, then delete {aside}"
+    ))
 }
 
 /// Whether anything, a symbolic link included, is at `path`.
@@ -148,7 +172,7 @@ fn remove(draft: &Path, krate: &Path, files: &PackFiles) -> Result<(), String> {
 /// Renames the draft before it reads it, so that no later save by its path can
 /// land in what is removed. An error names the folder that holds the draft.
 fn take(draft: &Path, files: &PackFiles) -> Result<(), (PathBuf, io::Error)> {
-    let aside = draft.with_extension("moving");
+    let aside = aside_of(draft);
     fs::rename(draft, &aside).map_err(|error| (draft.to_path_buf(), error))?;
     remove_copied(&aside, files).map_err(|error| {
         let restored = fs::rename(&aside, draft).is_ok();
@@ -161,7 +185,15 @@ fn remove_copied(dir: &Path, files: &PackFiles) -> io::Result<()> {
     if !holds_only(dir, files)? {
         return Err(io::Error::other("it no longer holds what was copied"));
     }
-    fs::remove_dir_all(dir)
+    delete(dir, files)
+}
+
+/// Removes the copied files by name, then `dir`, which fails and keeps what
+/// else is in it.
+fn delete(dir: &Path, files: &PackFiles) -> io::Result<()> {
+    let mut copied = files.named().into_iter();
+    copied.try_for_each(|(name, _)| fs::remove_file(dir.join(name)))?;
+    fs::remove_dir(dir)
 }
 
 /// Whether `dir` holds each of `files` with its bytes, and nothing else.
@@ -448,6 +480,52 @@ mod tests {
         assert_kept("new-language-removed", |draft| {
             fs::remove_file(draft.join("words.tsv"))
         })
+    }
+
+    #[test]
+    fn a_file_added_after_the_comparison_is_not_removed() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-late")?;
+        let draft = root.path().join("drafts/xyz");
+        let files = checked_draft(root.path(), "xyz")?.ok_or("no draft")?;
+        fs::write(draft.join("notes.txt"), "new")?;
+        assert!(delete(&draft, &files).is_err());
+        assert_eq!(fs::read_to_string(draft.join("notes.txt"))?, "new");
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_with_a_folder_is_refused_before_anything_is_created() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-subfolder")?;
+        fs::create_dir(root.path().join("drafts/xyz/audio"))?;
+        assert_refused(root.path(), &["drafts/xyz/audio: a folder"])?;
+        Ok(())
+    }
+
+    fn leftover(root: &Path) -> io::Result<String> {
+        let aside = root.join("drafts/xyz.moving");
+        fs::create_dir_all(&aside)?;
+        fs::write(aside.join("words.tsv"), LIST)?;
+        Ok(aside.display().to_string())
+    }
+
+    #[test]
+    fn a_leftover_folder_beside_the_crate_is_an_error() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-leftover-crate")?;
+        assert_eq!(locked(root.path())?, Done::Moved);
+        let aside = leftover(root.path())?;
+        let pack = root.path().join("crates/edeng-xyz/pack");
+        let pack = pack.display().to_string();
+        assert_refused(root.path(), &[&aside, &pack, "delete"])?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_leftover_folder_beside_a_new_draft_is_named() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-leftover-draft")?;
+        let aside = leftover(root.path())?;
+        let draft = root.path().join("drafts/xyz").display().to_string();
+        assert_refused(root.path(), &[&aside, &draft, "delete"])?;
+        Ok(())
     }
 
     #[test]

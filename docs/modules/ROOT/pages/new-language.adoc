@@ -28,7 +28,7 @@ It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it 
 
     cargo xtask new-language tur
 
-It creates the crate as `new-pack` does. Then it moves `drafts/tur/language.toml` into `pack/`, with `words.tsv` if the draft has one, and adds `words.tsv` to `FILES` in `src/lib.rs`. It removes `drafts/tur/` only after the crate is complete and in `Cargo.lock`. Without a draft, the crate keeps the template pack.
+It creates the crate as `new-pack` does. Then it moves `drafts/tur/language.toml` into `pack/`, with `words.tsv` if the draft has one, and adds `words.tsv` to `FILES` in `src/lib.rs`. It removes `drafts/tur/` only after the crate is complete and in `Cargo.lock`. A draft that changes during the move is kept, and the command reports an error. Without a draft, the crate keeps the template pack.
 
 The command changes nothing and fails when the draft does not pass the draft checks, or when both `crates/edeng-tur` and `drafts/tur/` exist. It changes nothing and succeeds when only the crate exists. It also fails when an interrupted run left `drafts/tur.moving`, and says what to do with that folder.
 

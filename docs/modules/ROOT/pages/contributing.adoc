@@ -19,7 +19,7 @@ cargo xtask check
 
 A language becomes a shipped pack only with voices trained on its sound set. Until then its pack is a draft: the folder `drafts/<code>/`, with `language.toml` and its data files, where `<code>` is three lowercase letters. No crate includes the folder, so no release ships it.
 
-The data audit fails unless each draft loads, every example of its rules holds, `language` equals the folder name, `source` names a real source rather than a `REPLACE` text, and `licence` is `CC0-1.0` or `MPL-2.0`. A draft can have data files that `[[data]]` entries list, and the `source` and `licence` rules hold for each entry. The message names the draft, and for a rule the file and line.
+The data audit fails unless each draft loads, every example of its rules holds, `language` equals the folder name, `source` names a real source rather than a `REPLACE` text, and `licence` is `CC0-1.0` or `MPL-2.0`. A draft can have data files that `[[data]]` entries list, and the `source` and `licence` rules hold for each entry. A draft holds files only, so a folder inside it fails the audit. The message names the draft, and for a rule the file and line.
 
 When a voice trained on the sound set of a draft exists, a maintainer turns the draft into a crate:
 
@@ -28,7 +28,7 @@ When a voice trained on the sound set of a draft exists, a maintainer turns the 
 cargo xtask new-language <code>
 ----
 
-It creates `crates/edeng-<code>` from the template, moves the pack of the draft into it, adds the crate to `Cargo.lock` and removes `drafts/<code>/`. It changes nothing when the draft fails a check above, or when both the crate and the draft exist. A second run changes nothing. Then follow xref:new-language.adoc[Add a language pack].
+It creates `crates/edeng-<code>` from the template, moves the pack of the draft into it, adds the crate to `Cargo.lock` and removes `drafts/<code>/`. It changes nothing when the draft fails a check above, or when both the crate and the draft exist. It also fails while a leftover `drafts/<code>.moving` exists. A second run changes nothing. Then follow xref:new-language.adoc[Add a language pack].
 
 == Trace a word
 

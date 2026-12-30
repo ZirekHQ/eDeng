@@ -1,29 +1,38 @@
-//! Compiles the word list of the pack, so that loading it parses no text.
+//! Compiles the word lists of the pack, so that loading it parses no text.
 
 use std::error::Error;
+use std::fs::{self, DirEntry};
 use std::path::PathBuf;
-use std::{env, fs};
+use std::{env, io};
 
-use edeng::Phonemizer;
+use edeng::{Pack, Phonemizer};
 
-const MANIFEST: &str = "pack/language.toml";
-const WORDS: &str = "pack/words.tsv";
+const PACK: &str = "pack";
 
 fn main() -> Result<(), Box<dyn Error>> {
-    println!("cargo::rerun-if-changed={MANIFEST}");
-    println!("cargo::rerun-if-changed={WORDS}");
+    println!("cargo::rerun-if-changed={PACK}");
     let out = PathBuf::from(env::var_os("OUT_DIR").ok_or("`OUT_DIR` is not set")?);
     fs::write(out.join("words.bin"), compiled()?)?;
     Ok(())
 }
 
+fn file(entry: io::Result<DirEntry>) -> Result<(String, Vec<u8>), String> {
+    let path = entry.map_err(|error| format!("{PACK}: {error}"))?.path();
+    let name = path.file_name().and_then(|name| name.to_str());
+    let name = name.ok_or_else(|| format!("{}: the name is not UTF-8", path.display()))?;
+    let bytes = fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok((name.to_string(), bytes))
+}
+
 fn compiled() -> Result<Vec<u8>, Box<dyn Error>> {
-    let engine = Phonemizer::from_toml_named(MANIFEST, &fs::read_to_string(MANIFEST)?)?;
-    let compiled = engine.compile_lexicon(&fs::read_to_string(WORDS)?);
-    compiled.map_err(|errors| {
+    let entries = fs::read_dir(PACK).map_err(|error| format!("{PACK}: {error}"))?;
+    let files = entries.map(file).collect::<Result<Vec<_>, _>>()?;
+    let files = files.iter().map(|(name, bytes)| (&**name, &**bytes));
+    let files: Vec<_> = files.collect();
+    Phonemizer::compile_pack(&Pack::new(&files)).map_err(|errors| {
         for error in &errors {
-            eprintln!("{WORDS}:{}: {}", error.line, error.message);
+            eprintln!("{PACK}/{error}");
         }
-        format!("`{WORDS}` has {} faulty lines", errors.len()).into()
+        format!("`{PACK}` has {} faults", errors.len()).into()
     })
 }

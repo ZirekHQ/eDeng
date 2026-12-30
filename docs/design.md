@@ -143,6 +143,11 @@ Engine strategies are generic. They are written from a behaviour description, wi
   - A respelling uses only unconditioned readings. `words.bin` stores the condition and the place in the file (the rank) of each record, format version 2. The records of one key sort by condition, so the lookup searches them in place. The ranks of a key number its readings from 0, and the reading without a condition has the last rank.
 - A reading is IPA, or a respelling in the language's own letters.
 - Sources, highest priority first: text note on the span, caller word list, pack word list.
+- A pack word list may be two files, `words.tsv` and `volunteers.tsv` (#232). The second holds rows from volunteers under their own source and licence, and `dengjen-werger` writes it. The engine reads them as one list, `words.tsv` first, and a contradiction between them is an error that names both files and lines.
+  - Why a second file: each `[[data]]` entry has one licence and one source, and a tool can write its own file without a change to the maintainer's rows.
+  - Alternative, volunteer rows in `words.tsv`: not taken, because the file then mixes licences and sources.
+  - Alternative, one list wins without a message: not taken, because a row that is never used looks like a row that works.
+  - Alternative, any number of lists: not taken, because no third source exists, and a new one needs a decision on its order.
 - An entry with a capital letter matches only that spelling.
 - IPA may hold spaces.
 - The loader reports every bad entry with its line.

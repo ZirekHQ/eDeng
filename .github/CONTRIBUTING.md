@@ -334,7 +334,9 @@ Write everything else in the pack in inventory symbols. A change to a notation d
 
 ## Word lists
 
-A word list is a file of tab-separated lines. A pack declares `words.tsv` in a `[[data]]` entry. It is the only data file the engine reads, and a pack that declares another one does not load. A caller passes the same format to `Phonemizer::parse_lexicon`.
+A word list is a file of tab-separated lines. A pack declares `words.tsv`, `volunteers.tsv` or both, each in its own `[[data]]` entry with its own `licence` and `source`. They are the only data files the engine reads, and a pack that declares another one does not load. A caller passes the same format to `Phonemizer::parse_lexicon`.
+
+`volunteers.tsv` holds rows from volunteers under their own source and licence. `dengjen-werger` writes it. It has the format of `words.tsv`, header included, and either header may have the `when` column without the other. The engine reads the two files as one list, `words.tsv` first. A word may have readings in both files when the conditions differ. The same word with the same condition in both files is an error, and so is a reading that a reading without a condition in the other file hides.
 
 ```text
 written	say	note
@@ -368,12 +370,12 @@ read	/ɹˈiːd/
 
 ### Compiled word lists
 
-A pack may hold `words.bin` in place of `words.tsv`. The `[[data]]` entry still names `words.tsv`. A pack that holds both files does not load. The engine searches `words.bin` as it is, so a large list loads fast and builds no table of its entries.
+A pack may hold `words.bin` in place of its lists. `words.bin` covers every declared list, and the `[[data]]` entries still name `words.tsv` or `volunteers.tsv`. A pack that holds `words.bin` and one of these files does not load. The engine searches `words.bin` as it is, so a large list loads fast and builds no table of its entries.
 
-- `Phonemizer::compile_lexicon` makes the bytes. It refuses the same sources as `Phonemizer::parse_lexicon`.
+- `Phonemizer::compile_pack` makes the bytes from the lists that a pack declares, and names the file and line of every faulty row. `Phonemizer::compile_lexicon` makes them from one source. It refuses the same sources as `Phonemizer::parse_lexicon`.
 - `words.bin` has a format version, now 2. An engine refuses another version, so compile the list again after an engine upgrade.
 - The bytes load only in an engine with the same fold table and inventory. Compile again after a change to either.
-- A language crate compiles its list in its build script. See `crates/edeng-kmr/build.rs`. Git holds only the TSV file.
+- A language crate compiles its lists in its build script. See `crates/edeng-kmr/build.rs`. Git holds only the TSV files.
 - The engine checks every record when it loads `words.bin`. An invalid record is a load error that names its entry, and a fault of the file as a whole, such as wrong magic bytes, names `words.bin`. The check does not detect every changed byte.
 
 ## Spelling

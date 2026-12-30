@@ -140,9 +140,18 @@ Engine strategies are generic. They are written from a behaviour description, wi
   - Alternative, a separate conditions file: rejected, because a homograph's readings then live in two places.
   - No limit on the readings of one word. Alternative, a cap such as 32: not taken, because it turns away valid lists. The cost of a lookup does not grow with the readings of its word (#73). A word lists each condition once, and only eight conditions can hold at a token: each set of the previous word, the next word and the type. The lookup finds each of them by key and takes the one that comes first in the file. For a token with no type, with or without a model, only four can hold.
   - Alternative, index the readings by their first term: rejected, because a hostile list can give 100,000 readings the same first term.
-  - A respelling uses only unconditioned readings. `words.bin` stores the condition and the place in the file (the rank) of each record, format version 2. The records of one key sort by condition, so the lookup searches them in place. The ranks of a key number its readings from 0, and the reading without a condition has the last rank.
+  - A respelling uses only unconditioned readings. `words.bin` stores the condition and the place among the readings of its key (the rank, counted across both lists of a pack) of each record, format version 2. The records of one key sort by condition, so the lookup searches them in place. The ranks of a key number its readings from 0, and the reading without a condition has the last rank.
 - A reading is IPA, or a respelling in the language's own letters.
 - Sources, highest priority first: text note on the span, caller word list, pack word list.
+- A pack word list may be two files, `words.tsv` and `volunteers.tsv` (#232). The second holds rows from volunteers under their own source and licence, and `dengjen-werger` writes it. The engine reads them as one list, `words.tsv` first, and a contradiction between them is an error that names both files and lines.
+  - Why a second file: each `[[data]]` entry has one licence and one source, and a tool can write its own file without a change to the maintainer's rows.
+  - Alternative, volunteer rows in `words.tsv`: not taken, because the file then mixes licences and sources.
+  - Alternative, one list wins without a message: not taken, because a row that is never used looks like a row that works.
+  - Alternative, any number of lists: not taken, because no third source exists, and a new one needs a decision on its order.
+- A build script compiles a pack folder with `Phonemizer::build_folder`, behind the feature `pack-folder` of `edeng` (#232). It also watches the folder, writes `words.bin` to `OUT_DIR` and prints the faults, so a script is one call.
+  - Why a feature: a build dependency or the crate's own tests turn it on, so the engine that ships, also in a browser, has no code that reads files.
+  - Alternative, the function in every build: not taken, because the engine takes its pack from memory.
+  - Alternative, each build script reads the files or writes the result itself: not taken, because the scripts then repeat each other and the list of file names.
 - An entry with a capital letter matches only that spelling.
 - IPA may hold spaces.
 - The loader reports every bad entry with its line.
@@ -409,7 +418,7 @@ Both lists are in `crates/edeng-eng/tests/`. Their sounds and stress come from C
 
 ### English word list
 
-`edeng-eng-words` is the English pack with a word list. Its build script joins the manifest of `edeng-eng` with `list/data.toml` and compiles `list/words.tsv`. The list holds the first CMUdict pronunciation of each word. It leaves out words that a word list cannot hold, such as words with a hyphen, a full stop, or an apostrophe at the start or the end. `cargo xtask eng-words` writes it and keeps every row with a note, which is a correction by hand.
+`edeng-eng-words` is the English pack with a word list. Its build script joins the manifest of `edeng-eng` with `list/data.toml` and compiles `list/words.tsv`, with `list/volunteers.tsv` when the file is there (#232). The build fails when a list it compiles has no `[[data]]` entry in `list/data.toml`. The list holds the first CMUdict pronunciation of each word. It leaves out words that a word list cannot hold, such as words with a hyphen, a full stop, or an apostrophe at the start or the end. `cargo xtask eng-words` writes it and keeps every row with a note, which is a correction by hand.
 - Alternative, commit the CMUdict file and convert it in the build script: not taken, because a correction would need a second file and every build would run the conversion.
 - Alternative, the list inside `edeng-eng`: not taken, because every app would carry a large list.
 

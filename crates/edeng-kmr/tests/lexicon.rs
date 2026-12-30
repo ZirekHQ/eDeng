@@ -1,6 +1,7 @@
 //! The word list of the Kurmanji pack, and caller lists on top of it.
 
 use std::error::Error;
+use std::{fs, io};
 
 use edeng::{Input, Pack, Phonemizer, Sentence};
 
@@ -75,11 +76,8 @@ fn the_pack_list_has_no_errors() -> Outcome {
 
 #[test]
 fn every_entry_changes_how_its_word_is_said() -> Outcome {
-    let files: [(&str, &[u8]); 2] = [
-        ("language.toml", MANIFEST),
-        ("words.tsv", HEADER.as_bytes()),
-    ];
-    let rules_only = Phonemizer::from_pack(&Pack::new(&files))?;
+    let manifest = std::str::from_utf8(MANIFEST)?;
+    let rules_only = Phonemizer::from_toml_named("language.toml", manifest)?;
     let engine = edeng_kmr::phonemizer()?;
     let rows = WORDS.lines().skip(1).filter_map(|row| row.split_once('\t'));
     let unchanged: Vec<_> = rows
@@ -90,10 +88,21 @@ fn every_entry_changes_how_its_word_is_said() -> Outcome {
     Ok(())
 }
 
+/// The volunteer list of the pack, or `None` without the file.
+fn volunteers() -> io::Result<Option<Vec<u8>>> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/pack/volunteers.tsv");
+    match fs::read(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        read => read.map(Some),
+    }
+}
+
 #[test]
 fn the_pack_holds_a_compiled_list() -> Outcome {
     let engine = edeng_kmr::phonemizer()?;
-    let files: [(&str, &[u8]); 2] = [("language.toml", MANIFEST), ("words.tsv", WORDS.as_bytes())];
+    let volunteers = volunteers()?;
+    let mut files = vec![("language.toml", MANIFEST), ("words.tsv", WORDS.as_bytes())];
+    files.extend(volunteers.as_deref().map(|rows| ("volunteers.tsv", rows)));
     let parsed = Phonemizer::from_pack(&Pack::new(&files))?;
     let rows = WORDS.lines().skip(1).filter_map(|row| row.split_once('\t'));
     for (written, _) in rows {

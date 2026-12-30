@@ -1,5 +1,49 @@
-//! Finds the file and line of a fault in the manifest, which the build script
-//! joins from the English pack, an empty line and `list/data.toml`.
+//! Finds the file and line of a fault. The build script joins the manifest from
+//! the English pack, an empty line and `list/data.toml`, and `words.tsv` from
+//! the homograph list and the rows of `list/words.tsv`.
+
+/// A fault of the joined pack as `file:line: message`, with every line of a
+/// joined file turned into the line of its source file. `base` is as for
+/// [`source`], and `first` counts the lines of the homograph list.
+pub(crate) fn located(
+    (file, line): (&str, usize),
+    message: &str,
+    base: &str,
+    first: usize,
+) -> String {
+    let (file, line) = match file {
+        "language.toml" => source(line, base),
+        "words.tsv" => listed(line, first),
+        "volunteers.tsv" => ("list/volunteers.tsv", line),
+        other => (other, line),
+    };
+    format!("{file}:{line}: {}", relisted(message, first))
+}
+
+/// The file and line of `line` of the joined list, whose first `first` lines
+/// are the homograph list.
+fn listed(line: usize, first: usize) -> (&'static str, usize) {
+    if line > first {
+        ("list/words.tsv", line - first + 1)
+    } else {
+        ("list/homographs.tsv", line)
+    }
+}
+
+/// `message` with its `N of words.tsv`, a line of the joined list, as a line of
+/// the source file.
+fn relisted(message: &str, first: usize) -> String {
+    let cut = message
+        .split_once(" of words.tsv")
+        .and_then(|(head, tail)| {
+            let (head, line) = head.rsplit_once(' ')?;
+            Some((head, listed(line.parse().ok()?, first), tail))
+        });
+    cut.map_or_else(
+        || message.to_string(),
+        |(head, (file, line), tail)| format!("{head} {line} of {file}{tail}"),
+    )
+}
 
 /// The file and line in that file of `line` of the joined manifest, where
 /// `base` is the text of the pack, which ends in a newline.
@@ -17,7 +61,24 @@ mod tests {
 
     use edeng::Phonemizer;
 
-    use super::source;
+    use super::{located, source};
+
+    #[test]
+    fn a_line_of_the_joined_list_is_reported_in_its_own_file() {
+        let base = "a = 1\n";
+        let at = |line| located(("words.tsv", line), "bad", base, 3);
+        assert_eq!(at(3), "list/homographs.tsv:3: bad");
+        assert_eq!(at(4), "list/words.tsv:2: bad");
+    }
+
+    #[test]
+    fn a_volunteer_fault_names_both_source_files() {
+        let message = "`a` on line 2 of volunteers.tsv is already on line 5 of words.tsv";
+        let found = located(("volunteers.tsv", 2), message, "a = 1\n", 3);
+        let want = "list/volunteers.tsv:2: \
+            `a` on line 2 of volunteers.tsv is already on line 3 of list/words.tsv";
+        assert_eq!(found, want);
+    }
 
     fn place(data: &str) -> Result<(&'static str, usize), Box<dyn Error>> {
         let manifest = format!("{}\n{data}", edeng_eng::MANIFEST);

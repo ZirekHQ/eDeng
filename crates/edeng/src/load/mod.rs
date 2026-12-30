@@ -12,13 +12,13 @@ use error::SegmentError;
 pub(crate) use format::{Fold, Tokens};
 use format::{Head, Manifest, Symbols};
 
-use crate::lexicon::WORD_LIST;
+use crate::lexicon::WORD_LISTS;
 use crate::sound_pass::BOUNDARY;
 use crate::{Inventory, Phoneme, Stress};
 
 const SCHEMA: u32 = 1;
 const MAX_SYMBOL_BYTES: usize = 16;
-const PACK_MANIFEST: &str = "language.toml";
+pub(crate) const PACK_MANIFEST: &str = "language.toml";
 
 /// The files of a language pack, held in memory.
 #[derive(Debug, Clone, Copy)]
@@ -112,7 +112,7 @@ pub(crate) fn check_data_read(
     (name, text): (&str, &str),
 ) -> Result<(), LoadError> {
     let mut files = manifest.data.iter().map(|entry| &entry.file);
-    let unread = files.find(|file| file.get_ref() != WORD_LIST);
+    let unread = files.find(|file| !WORD_LISTS.contains(&file.get_ref().as_str()));
     unread.map_or(Ok(()), |file| {
         let message = format!("`{}` is not a data file the engine reads", file.get_ref());
         Err(Source { name, text }.reject(file, message))

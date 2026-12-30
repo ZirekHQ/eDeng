@@ -14,7 +14,7 @@ include = ["/build.rs", "/src/**", "/pack/**", "/COPYING", "/NOTICE"]
 edeng = { workspace = true }
 
 [build-dependencies]
-edeng = { workspace = true }
+edeng = { workspace = true, features = ["pack-folder"] }
 
 [dev-dependencies]
 edeng-normalize = { path = "../edeng-normalize" }

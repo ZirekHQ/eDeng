@@ -272,15 +272,26 @@ impl Phonemizer {
         }
     }
 
-    /// Loads a language pack from memory. A `[[data]]` entry for any file other
-    /// than `words.tsv` is an error. In place of `words.tsv` the pack may hold
-    /// `words.bin`, as [`Phonemizer::compile_lexicon`] makes it, if the
-    /// manifest still declares the `[[data]]` entry for `words.tsv`. It may not
-    /// hold both.
+    /// Loads a language pack from memory. Its word lists are `words.tsv` and
+    /// `volunteers.tsv`, and a `[[data]]` entry for any other file is an error.
+    /// The declared lists act as one, `words.tsv` first. In place of them the
+    /// pack may hold `words.bin`, as [`Phonemizer::compile_pack`] makes it, if
+    /// the manifest still declares a `[[data]]` entry. It may not hold
+    /// `words.bin` and a list.
     pub fn from_pack(pack: &Pack<'_>) -> Result<Self, LoadError> {
         let (name, source) = pack.manifest_text()?;
         let manifest = load::manifest(name, source)?;
         Self::with_data(&manifest, (name, source), pack)
+    }
+
+    /// The engine of `pack` before it reads a data file, and its manifest.
+    /// Errors when the manifest does not load, or declares a data file the
+    /// engine does not read.
+    pub(crate) fn without_data(pack: &Pack<'_>) -> Result<(Self, Manifest), LoadError> {
+        let (name, source) = pack.manifest_text()?;
+        let manifest = load::manifest(name, source)?;
+        load::check_data_read(&manifest, (name, source))?;
+        Ok((Self::compile(&manifest, (name, source)), manifest))
     }
 
     /// [`Phonemizer::from_pack`] and the work it does on the data files: the

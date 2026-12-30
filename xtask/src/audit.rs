@@ -344,6 +344,39 @@ mod tests {
     }
 
     #[cfg(unix)]
+    fn pack_with_both_lists(test: &str, volunteers: &str) -> io::Result<TempDir> {
+        use crate::drafts::tests::{VALID, VOLUNTEER_LIST, WORD_LIST};
+
+        let pack = TempDir::new(test)?;
+        let manifest = format!("{VALID}{WORD_LIST}{VOLUNTEER_LIST}");
+        fs::write(pack.path().join(MANIFEST), manifest)?;
+        let words = "written\tsay\tnote\nkak\t/a/\t\n";
+        fs::write(pack.path().join("words.tsv"), words)?;
+        fs::write(pack.path().join("volunteers.tsv"), volunteers)?;
+        Ok(pack)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_loads_both_word_lists() -> io::Result<()> {
+        let pack = pack_with_both_lists("audit-both", "written\tsay\tnote\nkk\t/a/\t\n")?;
+        assert_eq!(audit(pack.path()), Vec::<String>::new());
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_names_the_volunteer_list_that_does_not_load() -> io::Result<()> {
+        let pack = pack_with_both_lists("audit-volunteers", "written\tsay\tnote\nkk\n")?;
+        let findings = audit(pack.path());
+        assert!(
+            matches!(findings.as_slice(), [only] if only.starts_with("volunteers.tsv:2: ")),
+            "{findings:?}"
+        );
+        Ok(())
+    }
+
+    #[cfg(unix)]
     fn pack_without_data(test: &str) -> io::Result<TempDir> {
         let pack = TempDir::new(test)?;
         let manifest = include_str!("../tests/nested/language.toml");

@@ -8,6 +8,8 @@
 use edeng::{LoadError, Pack, Phonemizer};
 
 #[cfg(test)]
+mod declared;
+#[cfg(test)]
 mod places;
 
 const FILES: &[(&str, &[u8])] = &[

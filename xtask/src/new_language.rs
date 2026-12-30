@@ -257,7 +257,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::drafts::tests::{VALID, WORD_LIST};
+    use crate::drafts::tests::{VALID, VOLUNTEER_LIST, WORD_LIST};
     use crate::new_pack::tests::workspace;
     use crate::temp_dir::TempDir;
 
@@ -336,6 +336,27 @@ mod tests {
         let entry = r#"("words.tsv", include_bytes!("../pack/words.tsv")),"#;
         assert!(lib.contains(entry), "{lib}");
         assert!(!root.path().join("drafts/xyz").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn moves_both_word_lists_of_a_draft() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-both-lists")?;
+        let draft = root.path().join("drafts/xyz");
+        let manifest = format!("{}{VOLUNTEER_LIST}", listed_manifest());
+        let volunteers = "written\tsay\tnote\nkk\t/a/\t\n";
+        fs::write(draft.join("language.toml"), &manifest)?;
+        fs::write(draft.join("volunteers.tsv"), volunteers)?;
+        assert_eq!(locked(root.path())?, Done::Moved);
+        let krate = root.path().join("crates/edeng-xyz");
+        assert_eq!(fs::read_to_string(krate.join("pack/words.tsv"))?, LIST);
+        let moved = fs::read_to_string(krate.join("pack/volunteers.tsv"))?;
+        assert_eq!(moved, volunteers);
+        let lib = fs::read_to_string(krate.join("src/lib.rs"))?;
+        for name in ["words.tsv", "volunteers.tsv"] {
+            let entry = format!(r#"("{name}", include_bytes!("../pack/{name}")),"#);
+            assert!(lib.contains(&entry), "{lib}");
+        }
         Ok(())
     }
 

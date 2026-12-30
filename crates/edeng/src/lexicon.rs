@@ -10,7 +10,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::draft::{self, Sound};
 use crate::fold::{fold, FoldTable};
-use crate::load::{LoadError, Sounds};
+use crate::load::format::Manifest;
+use crate::load::{LoadError, Pack, Sounds};
 use crate::part::{self, is_single, Pieces};
 use crate::token::{is_letter, TokenFormat};
 use crate::when::{Around, When, MAX_WHEN_CHARS};
@@ -18,6 +19,8 @@ use crate::{Part, Phonemizer};
 
 /// File name of the word list of a pack.
 pub(crate) const WORD_LIST: &str = "words.tsv";
+/// The word lists of a pack, in the order they are read.
+pub(crate) const WORD_LISTS: [&str; 2] = [WORD_LIST, "volunteers.tsv"];
 const HEADER: &str = "written\tsay\tnote";
 const HEADER_WHEN: &str = "written\tsay\tnote\twhen";
 const MAX_WRITTEN_CHARS: usize = 64;
@@ -32,24 +35,31 @@ pub struct Lexicon {
     table: FoldTable,
 }
 
-/// The readings of one written word, in the order of the file.
+/// The readings of one written word, in the order they were read.
 #[derive(Debug, Clone, Default)]
 struct Entry {
     readings: Vec<Reading>,
     slots: HashMap<When, Slot>,
-    always: Option<usize>,
+    always: Option<Place>,
 }
 
-/// Where the reading of one condition is in the file and in its entry.
+/// A line of a word list.
+#[derive(Debug, Clone, Copy)]
+struct Place {
+    list: &'static str,
+    line: usize,
+}
+
+/// Where the reading of one condition is in its file and in its entry.
 #[derive(Debug, Clone, Copy)]
 struct Slot {
-    line: usize,
+    place: Place,
     at: usize,
 }
 
 #[derive(Debug, Clone)]
 struct Reading {
-    line: usize,
+    place: Place,
     when: When,
     say: Say,
 }
@@ -66,14 +76,15 @@ impl Entry {
 
     fn add(&mut self, written: &str, reading: Reading) -> Result<(), String> {
         if let Some(first) = self.slots.get(&reading.when) {
-            return Err(listed_twice(written, first.line, reading.when.always()));
+            let always = reading.when.always();
+            return Err(listed_twice(written, first.place, reading.place, always));
         }
         if let Some(first) = self.always {
-            return Err(shadowed(written, first));
+            return Err(shadowed(written, first, reading.place));
         }
-        self.always = reading.when.always().then_some(reading.line);
+        self.always = reading.when.always().then_some(reading.place);
         let slot = Slot {
-            line: reading.line,
+            place: reading.place,
             at: self.readings.len(),
         };
         self.slots.insert(reading.when.clone(), slot);
@@ -150,7 +161,7 @@ impl Say {
 pub(crate) struct Listed {
     pub(crate) key: String,
     pub(crate) when: When,
-    /// The place of the reading among those of its key in the file.
+    /// The place of the reading among those of its key in the lists.
     pub(crate) rank: usize,
     pub(crate) say: Say,
 }
@@ -221,19 +232,28 @@ impl Lexicon {
     }
 }
 
-fn listed_twice(written: &str, first: usize, always: bool) -> String {
+fn listed_twice(written: &str, first: Place, second: Place, always: bool) -> String {
     let same = if always {
         ""
     } else {
         " with the same condition"
     };
-    format!("`{written}` is already on line {first}{same}")
+    let Place { list, line } = first;
+    if list == second.list {
+        return format!("`{written}` is already on line {line}{same}");
+    }
+    let (other, at) = (second.list, second.line);
+    format!("`{written}` on line {at} of {other} is already on line {line} of {list}{same}")
 }
 
-fn shadowed(written: &str, first: usize) -> String {
-    format!(
-        "`{written}` has a reading on line {first} that always holds, so this one is never used"
-    )
+fn shadowed(written: &str, first: Place, second: Place) -> String {
+    let Place { list, line } = first;
+    let holds = format!("`{written}` has a reading on line {line}");
+    if list == second.list {
+        return format!("{holds} that always holds, so this one is never used");
+    }
+    let (other, at) = (second.list, second.line);
+    format!("{holds} of {list} that always holds, so the one on line {at} of {other} is never used")
 }
 
 /// Composed, with each character that is no letter or combining mark as
@@ -253,30 +273,31 @@ fn unified(c: char, table: &FoldTable) -> String {
     }
 }
 
-fn parse(
-    source: &str,
+/// Adds the rows of `source`, the text of `list`, to `lexicon` and returns
+/// every faulty line.
+fn read_into(
+    lexicon: &mut Lexicon,
+    (list, source): (&'static str, &str),
     sounds: &Sounds<'_>,
     format: &TokenFormat,
-) -> Result<Lexicon, Vec<LexiconError>> {
-    let mut lexicon = Lexicon {
-        table: format.fold_table().clone(),
-        ..Lexicon::default()
-    };
+) -> Vec<LexiconError> {
     let mut lines = (1..).zip(source.lines());
     let header = header(lines.next());
     let mut errors: Vec<_> = header.as_ref().err().cloned().into_iter().collect();
     let reader = Reader {
+        list,
         sounds,
         format,
         conditions: header.unwrap_or(false),
     };
     let rows = lines.filter(|(_, row)| !row.trim().is_empty());
-    errors.extend(rows.filter_map(|row| row_fault(row, &reader, &mut lexicon)));
-    errors.is_empty().then_some(lexicon).ok_or(errors)
+    errors.extend(rows.filter_map(|row| row_fault(row, &reader, lexicon)));
+    errors
 }
 
 /// What a row is read against.
 struct Reader<'a> {
+    list: &'static str,
     sounds: &'a Sounds<'a>,
     format: &'a TokenFormat,
     /// Whether the header has a `when` column.
@@ -290,8 +311,12 @@ fn row_fault(
     lexicon: &mut Lexicon,
 ) -> Option<LexiconError> {
     let read = columns(row, reader);
+    let place = Place {
+        list: reader.list,
+        line,
+    };
     let added =
-        read.and_then(|(written, when, say)| lexicon.add(written, Reading { line, when, say }));
+        read.and_then(|(written, when, say)| lexicon.add(written, Reading { place, when, say }));
     added.err().map(|message| LexiconError { line, message })
 }
 
@@ -428,11 +453,10 @@ fn cased(written: &str, stem: &str, table: &FoldTable) -> String {
     cased + rest
 }
 
-/// A faulty word list of a pack as a load error, by its first faulty line.
-pub(crate) fn pack_fault(errors: Vec<LexiconError>) -> LoadError {
-    let first = errors.into_iter().next();
-    let (line, message) = first.map_or((1, String::new()), |e| (e.line, e.message));
-    LoadError::new(WORD_LIST, line, message)
+/// The word lists that `manifest` declares, in the order they are read.
+pub(crate) fn declared_lists(manifest: &Manifest) -> impl Iterator<Item = &'static str> + '_ {
+    let declares = |list: &&str| manifest.data.iter().any(|e| e.file.get_ref() == list);
+    WORD_LISTS.into_iter().filter(declares)
 }
 
 impl Phonemizer {
@@ -442,8 +466,50 @@ impl Phonemizer {
     /// word may have several readings, each with its own `when`. Every faulty
     /// line is reported.
     pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>> {
+        let mut lexicon = self.empty_lexicon();
+        let errors = self.read_list(&mut lexicon, (WORD_LIST, source));
+        errors.is_empty().then_some(lexicon).ok_or(errors)
+    }
+
+    /// The lists that `manifest` declares, read as one, with every fault of
+    /// each.
+    pub(crate) fn pack_lexicon(
+        &self,
+        manifest: &Manifest,
+        pack: &Pack<'_>,
+    ) -> Result<Lexicon, Vec<LoadError>> {
+        let mut lexicon = self.empty_lexicon();
+        let lists = declared_lists(manifest);
+        let errors = lists.flat_map(|list| self.pack_list(&mut lexicon, list, pack));
+        let errors: Vec<_> = errors.collect();
+        errors.is_empty().then_some(lexicon).ok_or(errors)
+    }
+
+    fn pack_list(
+        &self,
+        lexicon: &mut Lexicon,
+        list: &'static str,
+        pack: &Pack<'_>,
+    ) -> Vec<LoadError> {
+        let source = match pack.text(list) {
+            Ok(source) => source,
+            Err(error) => return vec![error],
+        };
+        let faults = self.read_list(lexicon, (list, source)).into_iter();
+        let named = faults.map(|fault| LoadError::new(list, fault.line, fault.message));
+        named.collect()
+    }
+
+    fn empty_lexicon(&self) -> Lexicon {
+        Lexicon {
+            table: self.format().fold_table().clone(),
+            ..Lexicon::default()
+        }
+    }
+
+    fn read_list(&self, lexicon: &mut Lexicon, list: (&'static str, &str)) -> Vec<LexiconError> {
         let inventory = self.inventory();
-        parse(source, &Sounds::new(&inventory), self.format())
+        read_into(lexicon, list, &Sounds::new(&inventory), self.format())
     }
 
     /// Reads words as `lexicon` lists them, before the word list of the pack.

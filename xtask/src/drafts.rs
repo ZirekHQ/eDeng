@@ -495,6 +495,57 @@ out = "a."
         Ok(())
     }
 
+    pub(crate) const VOLUNTEER_LIST: &str = r#"
+[[data]]
+file = "volunteers.tsv"
+licence = "CC0-1.0"
+source = "Words volunteered for this test"
+
+[[example]]
+text = "kk"
+out = "a."
+"#;
+
+    fn with_both_lists(test: &str, entry: &str, list: &str) -> Result<Vec<String>, Box<dyn Error>> {
+        let manifest = format!("{VALID}{WORD_LIST}{entry}");
+        let root = root(test, &[("xyz", &manifest)])?;
+        let draft = root.path().join("drafts/xyz");
+        fs::write(draft.join("words.tsv"), "written\tsay\tnote\nkak\t/a/\t\n")?;
+        fs::write(draft.join("volunteers.tsv"), list)?;
+        Ok(check_drafts(root.path()))
+    }
+
+    #[test]
+    fn a_draft_with_both_lists_reads_its_examples_with_them() -> Result<(), Box<dyn Error>> {
+        let list = "written\tsay\tnote\nkk\t/a/\t\n";
+        let messages = with_both_lists("draft-both", VOLUNTEER_LIST, list)?;
+        assert_eq!(messages, Vec::<String>::new());
+        Ok(())
+    }
+
+    #[test]
+    fn a_volunteer_entry_has_its_own_licence_and_source_check() -> Result<(), Box<dyn Error>> {
+        let entry = VOLUNTEER_LIST
+            .replace("CC0-1.0", "GPL-3.0")
+            .replace("Words volunteered for this test", "replace me");
+        let list = "written\tsay\tnote\nkk\t/a/\t\n";
+        let messages = with_both_lists("draft-both-rights", &entry, list)?;
+        let parts = [
+            "`licence` of `volunteers.tsv` is `GPL-3.0`",
+            "`source` of `volunteers.tsv`",
+        ];
+        assert_one(&messages, &parts);
+        Ok(())
+    }
+
+    #[test]
+    fn a_word_in_both_lists_of_a_draft_names_both_files() -> Result<(), Box<dyn Error>> {
+        let list = "written\tsay\tnote\nkak\t/a/\t\n";
+        let messages = with_both_lists("draft-both-twice", VOLUNTEER_LIST, list)?;
+        assert_one(&messages, &["volunteers.tsv:2:", "line 2 of words.tsv"]);
+        Ok(())
+    }
+
     #[test]
     fn a_data_entry_needs_a_licence_and_a_source_of_a_draft() -> Result<(), Box<dyn Error>> {
         let entry = WORD_LIST

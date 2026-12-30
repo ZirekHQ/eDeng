@@ -10,6 +10,8 @@ mod english;
 mod examples;
 mod expand;
 mod fold;
+#[cfg(feature = "pack-folder")]
+mod folder;
 mod forms;
 mod input;
 mod letters;

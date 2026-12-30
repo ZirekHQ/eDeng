@@ -236,24 +236,26 @@ fn image(lexicon: Lexicon, fingerprint: u64) -> Result<Image, LexiconError> {
 
 impl Phonemizer {
     /// Compiles a word list to the bytes of `words.bin`. The bytes hold this
-    /// one source, so [`Phonemizer::from_pack`] takes them in place of
-    /// `words.tsv` in a pack that declares no `volunteers.tsv`; for both lists
-    /// use [`Phonemizer::compile_pack`]. It accepts and refuses the same
-    /// sources as [`Phonemizer::parse_lexicon`], and also a list that uses more
-    /// symbols than the format allows. Equal input gives equal bytes. The bytes
-    /// load only in an engine with the fold table and inventory of this one.
+    /// one source. [`Phonemizer::from_pack`] takes them in place of
+    /// `words.tsv`. For a pack that also declares `volunteers.tsv`, make the
+    /// bytes with [`Phonemizer::compile_pack`], which holds both lists. This
+    /// function accepts and refuses the same sources as
+    /// [`Phonemizer::parse_lexicon`], and also a list that uses more symbols
+    /// than the format allows. Equal input gives equal bytes. The bytes load
+    /// only in an engine with the fold table and inventory of this one.
     pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>> {
         let lexicon = self.parse_lexicon(source)?;
         self.encoded(lexicon).map_err(|error| vec![error])
     }
 
-    /// Compiles the word lists that the manifest of `pack` declares, the
-    /// declared ones of `words.tsv` and `volunteers.tsv`, in that order, to the
-    /// bytes of one `words.bin`. Reads `language.toml` and those lists, and
-    /// reports every faulty line of both with its file. It also refuses, against
-    /// `words.bin`, a manifest that declares no list and lists with more symbols
-    /// than the format allows. Equal input gives equal bytes. With `words.tsv` alone they are those of
-    /// [`Phonemizer::compile_lexicon`] on an engine built from the same pack.
+    /// Compiles `words.tsv` and `volunteers.tsv`, those of the two that the
+    /// manifest of `pack` declares, in that order, to the bytes of one
+    /// `words.bin`. Reads `language.toml` and those lists, and reports every
+    /// faulty line of both with its file. It also refuses, against
+    /// `words.bin`, a manifest that declares no list and lists with more
+    /// symbols than the format allows. Equal input gives equal bytes. With
+    /// `words.tsv` alone they are those of [`Phonemizer::compile_lexicon`] on
+    /// an engine built from the same pack.
     pub fn compile_pack(pack: &Pack<'_>) -> Result<Vec<u8>, Vec<LoadError>> {
         let (engine, manifest) = Self::without_data(pack).map_err(|error| vec![error])?;
         if manifest.data.is_empty() {

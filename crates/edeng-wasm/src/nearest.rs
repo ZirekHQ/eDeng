@@ -142,10 +142,43 @@ fn spellings<'a>(sound_set: &[&'a str]) -> BTreeMap<String, &'a str> {
     sounds
 }
 
+/// The spelling in `sounds` of `c`, or else of each character of its
+/// decomposed form.
+fn spelled<'a>(c: char, sounds: &BTreeMap<String, &'a str>) -> Option<Vec<&'a str>> {
+    let held = |c: char| sounds.get(&key(&c.to_string())).copied();
+    let whole = held(c).map(|sound| vec![sound]);
+    whole.or_else(|| std::iter::once(c).nfd().map(held).collect())
+}
+
+/// Whether reading the joined `parts`, with the longest sound of `sound_set` at
+/// each position, gives `parts` again.
+fn reads_back(parts: &[&str], sound_set: &[&str]) -> bool {
+    let text = parts.concat();
+    let mut rest = text.as_str();
+    parts.iter().all(|part| {
+        let starting = sound_set.iter().filter(|sound| rest.starts_with(**sound));
+        let longest = starting.max_by_key(|sound| sound.len());
+        rest = &rest[part.len()..];
+        longest == Some(part)
+    })
+}
+
+/// The symbol of `key` written with the spellings in `sounds` of the characters
+/// of its NFC form, if [`reads_back`] holds for them.
+fn joined(key: &str, sounds: &BTreeMap<String, &str>, sound_set: &[&str]) -> Option<String> {
+    // `key` holds `ɡ`, which does not compose with a mark as `g` does.
+    let composed = key.nfd().map(|c| if c == 'ɡ' { 'g' } else { c }).nfc();
+    let parts: Option<Vec<_>> = composed.map(|c| spelled(c, sounds)).collect();
+    let parts = parts?.concat();
+    let readable = !parts.is_empty() && reads_back(&parts, sound_set);
+    readable.then(|| parts.concat())
+}
+
 /// A symbol that has no sound to play. [`nearest`] fails for a symbol that has
-/// no row in the sound table and is not in the set. A consonant that ends in
-/// one `ː` has the row of its short form. [`map_to`] also fails for a symbol
-/// whose class the set lacks. The symbol is as the caller wrote it.
+/// no row in the sound table and that the set does not hold. A consonant that
+/// ends in one `ː` has the row of its short form. [`map_to`] also fails for a
+/// symbol whose class the set lacks, unless the set holds the symbol. The
+/// symbol is as the caller wrote it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownSound(pub String);
 
@@ -160,7 +193,7 @@ impl Error for UnknownSound {}
 /// The phonemes of a text in the sounds of a voice.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Mapped {
-    /// The phonemes, each in the sound set.
+    /// The phonemes, each held by the sound set.
     pub phonemes: Vec<String>,
     /// Each replaced symbol with the sound that plays for it, once, in the
     /// order of first use. Two spellings of one sound are one entry, with the
@@ -186,9 +219,17 @@ impl Mapped {
 /// read as `ɡ`. The result has the spellings of the set. Of two spellings of
 /// one sound in the set, it has the one with the lower code points.
 ///
-/// `symbol` comes first when the set holds it. Each other sound of the result
-/// has a row in the sound table and the class of `symbol`. A consonant that
-/// ends in one `ː` has the row of its short form.
+/// The set holds a symbol when it has the symbol itself, or else each character
+/// of its NFC form. A character that the set lacks counts when the set has each
+/// character of its decomposed form. A symbol that the set holds comes first.
+/// When it is held by its characters, the result joins their spellings in the
+/// set. The set holds it that way only if reading the result, with the longest
+/// sound of the set at each position, gives those spellings again, so a voice
+/// reads it as it stands.
+///
+/// Each other sound of the result is one sound of the set. It has a row in the
+/// sound table and the class of `symbol`. A consonant that ends in one `ː` has
+/// the row of its short form.
 ///
 /// Those other sounds are ordered by the number of features that differ. At
 /// the same number, the closer articulation comes first: the fewest steps of
@@ -198,7 +239,7 @@ impl Mapped {
 /// `sound_set` does not matter. The result is empty when the set has no sound
 /// of that class.
 ///
-/// Fails when `symbol` has no row and is not in the set.
+/// Fails when `symbol` has no row and the set does not hold it.
 pub fn nearest(
     symbol: &str,
     sound_set: &[&str],
@@ -206,14 +247,15 @@ pub fn nearest(
 ) -> Result<Vec<String>, UnknownSound> {
     let mut sounds = spellings(sound_set);
     let wanted = key(symbol);
-    let own = sounds.remove(&wanted);
+    let own = sounds.remove(&wanted).map(str::to_string);
+    let own = own.or_else(|| joined(&wanted, &sounds, sound_set));
     let others = match row(&wanted) {
         Some(row) => ranked(row, &wanted, &sounds),
         None if own.is_some() => Vec::new(),
         None => return Err(UnknownSound(symbol.to_string())),
     };
-    let sounds = own.into_iter().chain(others).take(count);
-    Ok(sounds.map(str::to_string).collect())
+    let others = others.into_iter().map(str::to_string);
+    Ok(own.into_iter().chain(others).take(count).collect())
 }
 
 /// The spellings of `sounds` in the class of `own`, in the order that
@@ -229,8 +271,10 @@ fn ranked<'a>(own: &Row, asked: &str, sounds: &BTreeMap<String, &'a str>) -> Vec
     ordered.into_iter().map(|(.., sound)| sound).collect()
 }
 
-/// `phonemes` with each sound that `sound_set` lacks replaced by its
-/// [`nearest`] one.
+/// `phonemes` with each sound that `sound_set` does not hold replaced by its
+/// [`nearest`] one. A sound that the set holds, whole or by its characters as
+/// [`nearest`] states, stays in the spelling of the set and is not
+/// approximate.
 ///
 /// Fails on the first phoneme that has no sound to play.
 pub fn map_to(phonemes: &[&str], sound_set: &[&str]) -> Result<Mapped, UnknownSound> {

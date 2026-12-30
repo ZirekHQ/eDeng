@@ -1,7 +1,7 @@
 //! A draft pack is checked and reads text.
 
 use edeng_template::MANIFEST;
-use edeng_wasm::{check, check_json, phonemize};
+use edeng_wasm::{check, check_examples, check_examples_js, check_json, phonemize, ExampleFailure};
 
 const MISSING_SOUND_RULE: &str = r#"
 [[pass.rule]]
@@ -135,4 +135,64 @@ fn problems_are_json_with_escaped_text() {
 fn a_problem_without_rule_has_a_null_rule_in_json() {
     let json = check_json("schema = ");
     assert!(json.starts_with(r#"[{"rule":null,"message":""#), "{json}");
+}
+
+/// A pack whose one rule reads `k`, with the example `ka`.
+fn k_pack(alphabet: &str, sounds_of_ka: &str) -> String {
+    MANIFEST
+        .replace("consonants = []", r#"consonants = ["k"]"#)
+        .replace(r#"alphabet = "a""#, &format!(r#"alphabet = "{alphabet}""#))
+        .replace(r#"match = "a""#, r#"match = "k""#)
+        .replace(r#"sounds = "a""#, r#"sounds = "k""#)
+        .replace(r#"[["a", "a"]]"#, &format!(r#"[["ka", "{sounds_of_ka}"]]"#))
+}
+
+fn failure(rule: Option<&str>, expected: &str, got: &str, fired: bool) -> ExampleFailure {
+    ExampleFailure {
+        rule: rule.map(str::to_string),
+        word: "ka".to_string(),
+        expected: expected.to_string(),
+        got: got.to_string(),
+        fired,
+    }
+}
+
+#[test]
+fn an_example_with_a_letter_outside_the_alphabet_fails() {
+    let pack = k_pack("k", "ka");
+    assert_eq!(check(&pack), []);
+    let failed = failure(Some("k"), "ka", "k", true);
+    assert_eq!(check_examples(&pack), Ok(vec![failed]));
+}
+
+#[test]
+fn a_rule_that_a_longer_rule_shadows_did_not_fire() {
+    let longer = "[[pass.rule]]\nmatch = \"ka\"\nsounds = \"ka\"\nexamples = [[\"ka\", \"ka\"]]\n";
+    let pack = format!("{}\n{longer}", k_pack("ak", "ka"));
+    let failed = failure(Some("k"), "ka", "ka", false);
+    assert_eq!(check_examples(&pack), Ok(vec![failed]));
+}
+
+#[test]
+fn a_right_draft_has_no_example_failures() {
+    assert_eq!(check_examples(MANIFEST), Ok(Vec::new()));
+    assert_eq!(check_examples_js(MANIFEST), Ok("[]".to_string()));
+}
+
+#[test]
+fn example_failures_are_json_and_a_chain_example_has_no_rule() {
+    let chain = "[[example]]\ntext = \"a\"\nout = \"\\\"\"\n";
+    let pack = format!("{MANIFEST}\n{chain}");
+    let json = r#"[{"rule":null,"word":"a","expected":"\"","got":"a.","fired":true}]"#;
+    assert_eq!(check_examples_js(&pack), Ok(json.to_string()));
+}
+
+#[test]
+fn examples_of_a_broken_pack_are_the_load_problem() {
+    let failed = check_examples("schema = ");
+    assert!(
+        matches!(&failed, Err(why) if why.starts_with("language.toml:1:")),
+        "{failed:?}"
+    );
+    assert_eq!(check_examples_js("schema = ").err(), failed.err());
 }

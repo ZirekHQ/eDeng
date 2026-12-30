@@ -386,6 +386,76 @@ fn every_sound_of_the_shipped_inventories_has_a_row() -> Result<(), edeng::LoadE
 }
 
 #[test]
+fn a_sound_whose_characters_are_all_in_the_set_comes_first() {
+    for (sound, set) in [("kʰ", ["k", "ʰ"]), ("aː", ["a", "ː"]), ("tʃ", ["t", "ʃ"])] {
+        assert_eq!(nearest(sound, &set, 1), Ok(owned(&[sound])));
+        assert_eq!(map_to(&[sound], &set), mapped(&[sound], &[]));
+    }
+}
+
+#[test]
+fn a_joined_sound_is_followed_by_the_other_sounds_of_its_class() {
+    assert_eq!(
+        nearest("kʰ", &["ʰ", "k", "t"], 9),
+        Ok(owned(&["kʰ", "k", "t"]))
+    );
+}
+
+#[test]
+fn a_sound_with_one_missing_character_falls_back_to_the_nearest() {
+    assert_eq!(map_to(&["kʰ"], &["k"]), mapped(&["k"], &[("kʰ", "k")]));
+    assert_eq!(map_to(&["tʃ"], &["t"]), mapped(&["t"], &[("tʃ", "t")]));
+    assert_eq!(nearest("", &["a"], 1), Err(unknown("")));
+}
+
+#[test]
+fn a_whole_sound_of_the_set_wins_over_its_characters() {
+    let set = ["gʰ", "ɡ", "ʰ"];
+    assert_eq!(map_to(&["gʰ"], &set), mapped(&["gʰ"], &[]));
+}
+
+#[test]
+fn a_character_that_the_set_lacks_is_read_decomposed() {
+    let set = ["i", "\u{303}", "ç", "ː"];
+    assert_eq!(map_to(&["ĩ"], &set), mapped(&["i\u{303}"], &[]));
+    assert_eq!(map_to(&["ĩːç"], &set), mapped(&["i\u{303}ːç"], &[]));
+}
+
+#[test]
+fn a_joined_sound_has_the_letter_g_of_the_set() {
+    assert_eq!(map_to(&["gʰ"], &["ɡ", "ʰ"]), mapped(&["ɡʰ"], &[]));
+    assert_eq!(map_to(&["ɡʰ"], &["g", "ʰ"]), mapped(&["gʰ"], &[]));
+}
+
+#[test]
+fn a_g_with_a_mark_is_joined_from_its_characters() {
+    for g in ["ĝ", "g\u{302}", "ɡ\u{302}", "ǵ", "ǧ", "ḡ", "ğ", "ġ"] {
+        let (sound, letter) = (format!("{g}ʰ"), g.nfc().collect::<String>());
+        let set = [letter.as_str(), "ʰ"];
+        let joined = format!("{letter}ʰ");
+        assert_eq!(map_to(&[&sound], &set), mapped(&[&joined], &[]), "{g}");
+    }
+    let parts = ["g", "\u{302}", "ʰ"];
+    assert_eq!(map_to(&["ĝʰ"], &parts), mapped(&["g\u{302}ʰ"], &[]));
+}
+
+#[test]
+fn a_join_that_longest_match_reads_differently_is_not_held() {
+    let set = ["a", "i\u{303}", "ai"];
+    assert_eq!(map_to(&["aĩ"], &set), Err(unknown("aĩ")));
+    let without_ai = ["a", "i\u{303}"];
+    assert_eq!(map_to(&["aĩ"], &without_ai), mapped(&["ai\u{303}"], &[]));
+}
+
+#[test]
+fn map_to_keeps_joined_sounds_and_lists_only_replaced_ones() {
+    let set = ["k", "ʰ", "a", "c"];
+    let expected = mapped(&["kʰ", "a", "c"], &[("cʰː", "c")]);
+    let phonemes = ["kʰ", "a", "cʰː"];
+    assert_eq!(map_to(&phonemes, &set), expected);
+}
+
+#[test]
 fn javascript_wrappers_take_and_return_json() {
     assert_eq!(
         nearest_json("cʰ", r#"["k","c","a"]"#, 2),

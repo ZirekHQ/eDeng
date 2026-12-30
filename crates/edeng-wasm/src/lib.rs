@@ -11,6 +11,7 @@ mod nearest;
 use std::fmt::Write;
 
 use edeng::{Input, LoadError, Pack, Phoneme, Phonemizer, Stress, Word};
+use edeng_testkit::{run_examples, Failure};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 pub use nearest::{map_to, map_to_json, nearest, nearest_json, Mapped, UnknownSound};
@@ -33,11 +34,50 @@ impl From<LoadError> for Problem {
     }
 }
 
+/// One example of a draft pack that does not pass.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleFailure {
+    /// The `match` value of the rule under test, if it has one.
+    pub rule: Option<String>,
+    /// The written example.
+    pub word: String,
+    /// The sounds that the example promises.
+    pub expected: String,
+    /// The sounds that the pack gave.
+    pub got: String,
+    /// Whether the rule, suffix or repair under test fired. It is `true` for
+    /// an `[[example]]`, which tests none.
+    pub fired: bool,
+}
+
+impl From<Failure> for ExampleFailure {
+    fn from(failure: Failure) -> Self {
+        Self {
+            rule: failure.rule,
+            word: failure.word,
+            expected: failure.expected,
+            got: failure.got,
+            fired: failure.fired,
+        }
+    }
+}
+
+/// The examples of a draft pack that do not pass, as `cargo xtask check` runs
+/// them.
+///
+/// Fails when the pack does not load.
+pub fn check_examples(pack_toml: &str) -> Result<Vec<ExampleFailure>, String> {
+    let files = files(pack_toml);
+    let report = run_examples(&Pack::new(&files)).map_err(|error| error.to_string())?;
+    let failures = report.failures.into_iter();
+    Ok(failures.map(ExampleFailure::from).collect())
+}
+
 /// The problems of a draft pack. Loading stops at the first one, so there is at
 /// most one.
 ///
 /// It does not run the examples of the pack, so an empty result does not mean
-/// that the examples are right.
+/// that the examples are right. [`check_examples`] runs them.
 pub fn check(pack_toml: &str) -> Vec<Problem> {
     load(pack_toml)
         .err()
@@ -74,6 +114,16 @@ pub fn check_json(pack_toml: &str) -> String {
     format!("[{}]", problems.join(","))
 }
 
+/// [`check_examples`] for JavaScript: a JSON array of objects with the keys
+/// `rule`, a string or `null`, `word`, `expected`, `got`, strings, and `fired`,
+/// a boolean. The error is thrown as a string.
+#[wasm_bindgen(js_name = check_examples)]
+pub fn check_examples_js(pack_toml: &str) -> Result<String, String> {
+    let failures = check_examples(pack_toml)?;
+    let failures: Vec<String> = failures.iter().map(failure_object).collect();
+    Ok(format!("[{}]", failures.join(",")))
+}
+
 /// [`phonemize`] for JavaScript, which gets the error as an exception.
 #[wasm_bindgen(js_name = phonemize)]
 pub fn phonemize_js(pack_toml: &str, text: &str) -> Result<String, String> {
@@ -81,8 +131,11 @@ pub fn phonemize_js(pack_toml: &str, text: &str) -> Result<String, String> {
 }
 
 fn load(pack_toml: &str) -> Result<Phonemizer, LoadError> {
-    let files = [("language.toml", pack_toml.as_bytes())];
-    Phonemizer::from_pack(&Pack::new(&files))
+    Phonemizer::from_pack(&Pack::new(&files(pack_toml)))
+}
+
+fn files(pack_toml: &str) -> [(&str, &[u8]); 1] {
+    [("language.toml", pack_toml.as_bytes())]
 }
 
 fn sounds(word: &Word) -> String {
@@ -96,10 +149,21 @@ fn sound(phoneme: &Phoneme) -> String {
 }
 
 fn object(problem: &Problem) -> String {
-    let rule = problem.rule.as_deref().map(string);
-    let rule = rule.unwrap_or_else(|| "null".to_string());
+    let rule = nullable(problem.rule.as_deref());
     let message = string(&problem.message);
     format!(r#"{{"rule":{rule},"message":{message}}}"#)
+}
+
+fn failure_object(failure: &ExampleFailure) -> String {
+    let rule = nullable(failure.rule.as_deref());
+    let [word, expected, got] = [&failure.word, &failure.expected, &failure.got].map(|s| string(s));
+    let fired = failure.fired;
+    format!(r#"{{"rule":{rule},"word":{word},"expected":{expected},"got":{got},"fired":{fired}}}"#)
+}
+
+/// `text` as a JSON string, or `null`.
+fn nullable(text: Option<&str>) -> String {
+    text.map_or_else(|| "null".to_string(), string)
 }
 
 /// `text` as a JSON string.

@@ -66,7 +66,7 @@ fn add(
     match (present(&krate)?, present(&draft)?) {
         (true, true) => Err(format!(
             "{krate} and {draft} both exist: nothing changed\n\
-             Compare {draft} with {krate}/pack, then remove the one that you do not want",
+             Copy what you need from {draft} into {krate}/pack, then delete {draft}",
             krate = krate.display(),
             draft = draft.display()
         )),
@@ -428,7 +428,8 @@ mod tests {
         fs::create_dir(&krate)?;
         let paths = [krate, root.path().join("drafts/xyz")];
         let [krate, draft] = paths.map(|path| path.display().to_string());
-        let next = format!("Compare {draft} with {krate}/pack, then remove the one");
+        let next =
+            format!("Copy what you need from {draft} into {krate}/pack, then delete {draft}");
         assert_refused(root.path(), &[&krate, &draft, &next])?;
         Ok(())
     }

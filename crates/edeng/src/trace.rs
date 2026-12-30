@@ -149,8 +149,6 @@ impl Phonemizer {
     }
 }
 
-/// Whether `c`, which follows `before`, changes a reading: a letter, or a
-/// combining mark that shows.
 /// Each character of the lowercase `text`, and whether it is the dot that
 /// lowercasing `İ` makes.
 fn marked(text: &str) -> impl Iterator<Item = (char, bool)> + '_ {
@@ -192,6 +190,7 @@ fn same_length(left: impl Iterator<Item = char>, right: impl Iterator<Item = cha
     same.map(|(c, _)| c.len_utf8()).sum()
 }
 
+/// Whether `c` changes a reading: a letter, or a combining mark that shows.
 fn needs_rule(c: char) -> bool {
     // Variation selectors and the Khmer inherent vowels.
     let unseen = matches!(

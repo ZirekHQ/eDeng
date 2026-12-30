@@ -144,6 +144,18 @@ fn a_dot_above_a_letter_that_folds_to_i_is_reported() -> Result<(), LoadError> {
 }
 
 #[test]
+fn the_dot_stays_exempt_when_a_suffix_repair_moves_it() -> Result<(), LoadError> {
+    for becomes in ["i\u{307}", "tatai\u{307}"] {
+        let repair = format!(
+            "[[repairs.cut]]\nends = \"ti\u{307}\"\nbecomes = \"{becomes}\"\nexamples = [[\"a\", \"a\"]]\n\n[[suffix]]\nrepair = \"cut\""
+        );
+        let pack = with_letters("i\u{307}", &["i"]).replace("[[suffix]]", &repair);
+        assert_eq!(unread_with(&pack, "at\u{130}s")?, None, "{becomes:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn selectors_and_inherent_vowels_report_nothing() -> Result<(), LoadError> {
     let marks = [
         '\u{180b}', '\u{180c}', '\u{180d}', '\u{180f}', '\u{17b4}', '\u{17b5}',

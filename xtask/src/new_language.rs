@@ -65,9 +65,10 @@ fn add(
     refuse_leftover(&krate, &draft)?;
     match (present(&krate)?, present(&draft)?) {
         (true, true) => Err(format!(
-            "{} and {} both exist: nothing changed",
-            krate.display(),
-            draft.display()
+            "{krate} and {draft} both exist: nothing changed\n\
+             Compare {draft} with {krate}/pack, then remove the one that you do not want",
+            krate = krate.display(),
+            draft = draft.display()
         )),
         (true, false) => Ok(Done::Nothing),
         (false, _) => create(root, code, lock),
@@ -97,7 +98,7 @@ fn refuse_leftover(krate: &Path, draft: &Path) -> Result<(), String> {
 }
 
 /// Whether anything, a symbolic link included, is at `path`.
-fn present(path: &Path) -> Result<bool, String> {
+pub(crate) fn present(path: &Path) -> Result<bool, String> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -427,7 +428,35 @@ mod tests {
         fs::create_dir(&krate)?;
         let paths = [krate, root.path().join("drafts/xyz")];
         let [krate, draft] = paths.map(|path| path.display().to_string());
-        assert_refused(root.path(), &[&krate, &draft])?;
+        let next = format!("Compare {draft} with {krate}/pack, then remove the one");
+        assert_refused(root.path(), &[&krate, &draft, &next])?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_that_cannot_be_put_aside_is_not_cleaned() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-unmovable")?;
+        let files = checked_draft(root.path(), "xyz")?.ok_or("no draft")?;
+        let draft = root.path().join("drafts/xyz");
+        fs::remove_dir_all(&draft)?;
+        let krate = root.path().join("crates/edeng-xyz");
+        let result = remove(&draft, &krate, &files, |_, _| {
+            Err(io::Error::other("cleaned"))
+        });
+        let want = format!("Delete {} yourself", draft.display());
+        let holds = |error: &String| error.contains(&want) && !error.contains("cleaned");
+        assert!(result.as_ref().is_err_and(holds), "{result:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_draft_that_cannot_be_put_back_is_named_where_it_is() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-not-restored")?;
+        let draft = root.path().join("drafts/xyz");
+        let aside = aside_of(&draft);
+        // Nothing is left to rename back, so the restore fails.
+        fs::remove_dir_all(&draft)?;
+        assert_eq!(restored(&draft, aside.clone()), [aside]);
         Ok(())
     }
 

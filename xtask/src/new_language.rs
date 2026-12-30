@@ -434,6 +434,18 @@ mod tests {
     }
 
     #[test]
+    fn a_leftover_of_an_interrupted_run_says_what_to_do() -> Result<(), Box<dyn Error>> {
+        let root = workspace("new-language-leftover")?;
+        let aside = root.path().join("drafts/xyz.moving");
+        fs::create_dir_all(&aside)?;
+        let draft = root.path().join("drafts/xyz");
+        let [aside, draft] = [aside, draft].map(|path| path.display().to_string());
+        let next = format!("Copy what you need from it into {draft}, then delete {aside}");
+        assert_refused(root.path(), &[&next])?;
+        Ok(())
+    }
+
+    #[test]
     fn a_draft_that_cannot_be_put_aside_is_not_cleaned() -> Result<(), Box<dyn Error>> {
         let root = with_list("new-language-unmovable")?;
         let files = checked_draft(root.path(), "xyz")?.ok_or("no draft")?;

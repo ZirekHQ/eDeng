@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs::{self, DirEntry};
 use std::io::{self, Write};
+use std::iter;
 use std::path::{Path, PathBuf};
 
 use crate::audit::PackFiles;
@@ -36,8 +37,9 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
 /// existing crate without a draft is left unchanged; with a draft it is an
 /// error, and so is a `drafts/<code>.moving` that an interrupted run left. A
 /// failure before the crate is complete leaves the draft and no new
-/// crate. A draft that no longer holds what was copied is kept beside the
-/// complete crate, and that is an error.
+/// crate. A draft that no longer holds what was copied, or that a save makes
+/// again during the removal, is kept beside the complete crate, and that is an
+/// error.
 pub fn new_language(root: &Path, code: &str) -> Result<(), String> {
     let done = add(root, code, || new_pack::lock(root))?;
     writeln!(io::stdout(), "{}", report(&done, code)).map_err(|error| error.to_string())
@@ -118,7 +120,8 @@ fn create(
     let Some(files) = files else {
         return Ok(Done::Template);
     };
-    remove(&root.join("drafts").join(code), &krate, &files).map(|()| Done::Moved)
+    let draft = root.join("drafts").join(code);
+    remove(&draft, &krate, &files, remove_copied).map(|()| Done::Moved)
 }
 
 fn fill(krate: &Path, files: &PackFiles) -> Result<(), Box<dyn Error>> {
@@ -159,9 +162,15 @@ fn file_entry(name: &str) -> String {
 }
 
 /// Removes the draft when it still holds exactly the `files` that the crate got.
-fn remove(draft: &Path, krate: &Path, files: &PackFiles) -> Result<(), String> {
-    take(draft, files).map_err(|(kept, error)| {
-        let (krate, kept) = (krate.display(), kept.display());
+fn remove(
+    draft: &Path,
+    krate: &Path,
+    files: &PackFiles,
+    clean: impl FnOnce(&Path, &PackFiles) -> io::Result<()>,
+) -> Result<(), String> {
+    take(draft, files, clean).map_err(|(kept, error)| {
+        let kept: Vec<_> = kept.iter().map(|path| path.display().to_string()).collect();
+        let (krate, kept) = (krate.display(), kept.join(" and "));
         format!(
             "{krate} is complete, but {kept} could not be removed: {error}\n\
              Copy any change into {krate}/pack first. Delete {kept} yourself"
@@ -169,16 +178,37 @@ fn remove(draft: &Path, krate: &Path, files: &PackFiles) -> Result<(), String> {
     })
 }
 
-/// Renames the draft before it reads it, so that no later save by its path can
-/// land in what is removed. An error names the folder that holds the draft.
-fn take(draft: &Path, files: &PackFiles) -> Result<(), (PathBuf, io::Error)> {
+/// Renames the draft before `clean` reads it, so that no later save by its path
+/// can land in what is removed. A draft that such a save makes again is an
+/// error. An error names each folder that holds a part of the draft.
+fn take(
+    draft: &Path,
+    files: &PackFiles,
+    clean: impl FnOnce(&Path, &PackFiles) -> io::Result<()>,
+) -> Result<(), (Vec<PathBuf>, io::Error)> {
     let aside = aside_of(draft);
-    fs::rename(draft, &aside).map_err(|error| (draft.to_path_buf(), error))?;
-    remove_copied(&aside, files).map_err(|error| {
-        let restored = fs::rename(&aside, draft).is_ok();
-        let kept = if restored { draft.to_path_buf() } else { aside };
-        (kept, error)
-    })
+    fs::rename(draft, &aside).map_err(|error| (vec![draft.to_path_buf()], error))?;
+    clean(&aside, files).map_err(|error| (restored(draft, aside), error))?;
+    if !occupied(draft) {
+        return Ok(());
+    }
+    let error = io::Error::other("a save made it again during the removal");
+    Err((vec![draft.to_path_buf()], error))
+}
+
+/// Moves `aside` back to `draft`, and returns the folders that then hold a part
+/// of the draft.
+fn restored(draft: &Path, aside: PathBuf) -> Vec<PathBuf> {
+    if fs::rename(&aside, draft).is_ok() {
+        return vec![draft.to_path_buf()];
+    }
+    let made_again = occupied(draft).then(|| draft.to_path_buf());
+    iter::once(aside).chain(made_again).collect()
+}
+
+/// Whether `path` may hold something: an unreadable path counts.
+fn occupied(path: &Path) -> bool {
+    !matches!(present(path), Ok(false))
 }
 
 fn remove_copied(dir: &Path, files: &PackFiles) -> io::Result<()> {
@@ -498,6 +528,75 @@ mod tests {
         let root = with_list("new-language-subfolder")?;
         fs::create_dir(root.path().join("drafts/xyz/audio"))?;
         assert_refused(root.path(), &["drafts/xyz/audio: a folder"])?;
+        Ok(())
+    }
+
+    /// Removes the moved draft after `save` ran, as a save during the removal
+    /// would, and returns the error and the draft path.
+    fn removed_after(
+        root: &Path,
+        save: impl FnOnce(&Path, &Path) -> io::Result<()>,
+    ) -> Result<(Result<(), String>, PathBuf), Box<dyn Error>> {
+        let draft = root.join("drafts/xyz");
+        let files = checked_draft(root, "xyz")?.ok_or("no draft")?;
+        let krate = root.join("crates/edeng-xyz");
+        let result = remove(&draft, &krate, &files, |aside, files| {
+            save(&draft, aside)?;
+            remove_copied(aside, files)
+        });
+        Ok((result, draft))
+    }
+
+    #[test]
+    fn a_draft_saved_again_during_the_removal_is_reported() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-recreated")?;
+        let (result, draft) = removed_after(root.path(), |draft, _| {
+            fs::create_dir(draft)?;
+            fs::write(draft.join("language.toml"), "new")
+        })?;
+        let want = format!("Delete {} yourself", draft.display());
+        assert!(
+            result.as_ref().is_err_and(|e| e.contains(&want)),
+            "{result:?}"
+        );
+        assert_eq!(fs::read_to_string(draft.join("language.toml"))?, "new");
+        assert!(!present(&aside_of(&draft))?);
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_made_at_the_draft_during_the_removal_is_reported() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-relinked")?;
+        let (result, draft) = removed_after(root.path(), |draft, _| symlink("nowhere", draft))?;
+        let want = format!("Delete {} yourself", draft.display());
+        assert!(
+            result.as_ref().is_err_and(|e| e.contains(&want)),
+            "{result:?}"
+        );
+        assert_eq!(fs::read_link(&draft)?, PathBuf::from("nowhere"));
+        Ok(())
+    }
+
+    #[test]
+    fn both_folders_are_named_when_both_keep_a_save() -> Result<(), Box<dyn Error>> {
+        let root = with_list("new-language-two-kept")?;
+        let (result, draft) = removed_after(root.path(), |draft, aside| {
+            fs::write(aside.join("notes.txt"), "late")?;
+            fs::create_dir(draft)?;
+            fs::write(draft.join("language.toml"), "new")
+        })?;
+        let aside = aside_of(&draft);
+        let want = format!(
+            "Delete {} and {} yourself",
+            aside.display(),
+            draft.display()
+        );
+        assert!(
+            result.as_ref().is_err_and(|e| e.contains(&want)),
+            "{result:?}"
+        );
+        assert_eq!(fs::read_to_string(aside.join("notes.txt"))?, "late");
+        assert_eq!(fs::read_to_string(draft.join("language.toml"))?, "new");
         Ok(())
     }
 

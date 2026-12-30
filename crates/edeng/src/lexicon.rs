@@ -253,15 +253,13 @@ fn unified(c: char, table: &FoldTable) -> String {
     }
 }
 
-fn parse(
+/// Adds the rows of `source` to `lexicon` and returns every faulty line.
+fn read_into(
+    lexicon: &mut Lexicon,
     source: &str,
     sounds: &Sounds<'_>,
     format: &TokenFormat,
-) -> Result<Lexicon, Vec<LexiconError>> {
-    let mut lexicon = Lexicon {
-        table: format.fold_table().clone(),
-        ..Lexicon::default()
-    };
+) -> Vec<LexiconError> {
     let mut lines = (1..).zip(source.lines());
     let header = header(lines.next());
     let mut errors: Vec<_> = header.as_ref().err().cloned().into_iter().collect();
@@ -271,8 +269,8 @@ fn parse(
         conditions: header.unwrap_or(false),
     };
     let rows = lines.filter(|(_, row)| !row.trim().is_empty());
-    errors.extend(rows.filter_map(|row| row_fault(row, &reader, &mut lexicon)));
-    errors.is_empty().then_some(lexicon).ok_or(errors)
+    errors.extend(rows.filter_map(|row| row_fault(row, &reader, lexicon)));
+    errors
 }
 
 /// What a row is read against.
@@ -442,8 +440,21 @@ impl Phonemizer {
     /// word may have several readings, each with its own `when`. Every faulty
     /// line is reported.
     pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>> {
+        let mut lexicon = self.empty_lexicon();
+        let errors = self.read_list(&mut lexicon, source);
+        errors.is_empty().then_some(lexicon).ok_or(errors)
+    }
+
+    fn empty_lexicon(&self) -> Lexicon {
+        Lexicon {
+            table: self.format().fold_table().clone(),
+            ..Lexicon::default()
+        }
+    }
+
+    fn read_list(&self, lexicon: &mut Lexicon, source: &str) -> Vec<LexiconError> {
         let inventory = self.inventory();
-        parse(source, &Sounds::new(&inventory), self.format())
+        read_into(lexicon, source, &Sounds::new(&inventory), self.format())
     }
 
     /// Reads words as `lexicon` lists them, before the word list of the pack.

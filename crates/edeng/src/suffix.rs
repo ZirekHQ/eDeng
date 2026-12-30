@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::sync::Arc;
 
 use toml::Spanned;
@@ -87,6 +88,21 @@ impl Suffixes {
         })
     }
 
+    /// Where the reading of `word` holds each U+0307 at `dots`. A repair moves
+    /// the letters after it, and its n-th U+0307 stands for the n-th one that
+    /// it replaces.
+    pub(crate) fn moved_dots(&self, word: &str, dots: HashSet<usize>) -> HashSet<usize> {
+        let found = self
+            .list
+            .iter()
+            .find_map(|suffix| Some((suffix, suffix.stem(word)?)));
+        let repaired = found.and_then(|(suffix, stem)| Some((stem, suffix.repair(stem)?)));
+        match repaired {
+            Some((stem, (rest, repair))) => repair.moved_dots(rest.len()..stem.len(), dots),
+            None => dots,
+        }
+    }
+
     /// Lines of the suffix and the repair that read `word`.
     pub(crate) fn sections(&self, word: &str) -> impl Iterator<Item = usize> + '_ {
         let found = self
@@ -107,6 +123,26 @@ impl Suffixes {
             output: sounds.map(|phoneme| phoneme.symbol).collect(),
         }
     }
+}
+
+impl Repair {
+    /// [`Suffixes::moved_dots`] for a repair of the bytes `replaced`.
+    fn moved_dots(&self, replaced: Range<usize>, dots: HashSet<usize>) -> HashSet<usize> {
+        let start = replaced.start;
+        let new_end = start + self.becomes.len();
+        let pairs = dot_offsets(&self.ends).zip(dot_offsets(&self.becomes));
+        let written = pairs.filter(|(old, _)| dots.contains(&(start + old)));
+        let outside = dots.iter().filter_map(|&at| match at {
+            _ if at < start => Some(at),
+            _ if at >= replaced.end => Some(at - replaced.end + new_end),
+            _ => None,
+        });
+        outside.chain(written.map(|(_, new)| start + new)).collect()
+    }
+}
+
+fn dot_offsets(text: &str) -> impl Iterator<Item = usize> + '_ {
+    text.match_indices('\u{307}').map(|(at, _)| at)
 }
 
 impl Suffix {
@@ -140,12 +176,19 @@ impl Suffix {
 
     /// `stem` with the first repair that holds, and the line of that repair.
     fn repaired(&self, stem: &str) -> (String, Option<usize>) {
-        let repaired = self.repairs.iter().find_map(|repair| {
-            let rest = stem.strip_suffix(repair.ends.as_str())?;
-            let holds = ends_with(rest, &repair.left);
-            holds.then(|| (format!("{rest}{}", repair.becomes), Some(repair.line)))
+        let repaired = self.repair(stem).map(|(rest, repair)| {
+            let word = format!("{rest}{}", repair.becomes);
+            (word, Some(repair.line))
         });
         repaired.unwrap_or_else(|| (stem.to_string(), None))
+    }
+
+    /// The first repair that holds for `stem`, and what it leaves of `stem`.
+    fn repair<'s>(&self, stem: &'s str) -> Option<(&'s str, &Repair)> {
+        self.repairs.iter().find_map(|repair| {
+            let rest = stem.strip_suffix(repair.ends.as_str())?;
+            ends_with(rest, &repair.left).then_some((rest, repair))
+        })
     }
 
     /// The sounds of the ending: those of the first form that holds for `last`,

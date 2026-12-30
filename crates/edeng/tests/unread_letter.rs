@@ -144,13 +144,52 @@ fn a_dot_above_a_letter_that_folds_to_i_is_reported() -> Result<(), LoadError> {
 }
 
 #[test]
+fn a_letter_that_the_dot_maps_to_is_reported() -> Result<(), LoadError> {
+    for dot in ["b", "ab", "bq\u{307}"] {
+        let map = format!("map = {{ i = \"a\", \"\u{307}\" = \"{dot}\" }}");
+        let pack = with_letters("\u{307}", &[]).replace("map = {}", &map);
+        assert_eq!(unread_with(&pack, "\u{130}")?, Some('b'), "{dot:?}");
+    }
+    Ok(())
+}
+
+/// The pack of [`with_letters`] with a suffix repair of `ends` to `becomes`.
+fn with_repair(ends: &str, becomes: &str) -> String {
+    let repair = format!(
+        "[[repairs.cut]]\nends = \"{ends}\"\nbecomes = \"{becomes}\"\nexamples = [[\"a\", \"a\"]]\n\n[[suffix]]\nrepair = \"cut\""
+    );
+    with_letters("i\u{307}", &["i"]).replace("[[suffix]]", &repair)
+}
+
+#[test]
 fn the_dot_stays_exempt_when_a_suffix_repair_moves_it() -> Result<(), LoadError> {
-    for becomes in ["i\u{307}", "tatai\u{307}"] {
-        let repair = format!(
-            "[[repairs.cut]]\nends = \"ti\u{307}\"\nbecomes = \"{becomes}\"\nexamples = [[\"a\", \"a\"]]\n\n[[suffix]]\nrepair = \"cut\""
-        );
-        let pack = with_letters("i\u{307}", &["i"]).replace("[[suffix]]", &repair);
+    for becomes in ["i\u{307}", "i\u{307}ta", "tatai\u{307}"] {
+        let pack = with_repair("ti\u{307}", becomes);
         assert_eq!(unread_with(&pack, "at\u{130}s")?, None, "{becomes:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_suffix_repair_exempts_no_other_letter() -> Result<(), LoadError> {
+    let cases = [
+        (
+            "ti\u{307}",
+            "i\u{307}ta",
+            "a\u{301}\u{307}t\u{130}s",
+            '\u{307}',
+        ),
+        ("ta", "i\u{307}ta", "atas", '\u{307}'),
+        ("ti\u{307}", "i\u{307}i\u{307}", "at\u{130}s", '\u{307}'),
+        ("ti\u{307}", "i\u{307}ba", "at\u{130}s", 'b'),
+    ];
+    for (ends, becomes, text, letter) in cases {
+        let pack = with_repair(ends, becomes);
+        assert_eq!(
+            unread_with(&pack, text)?,
+            Some(letter),
+            "{becomes:?} {text:?}"
+        );
     }
     Ok(())
 }

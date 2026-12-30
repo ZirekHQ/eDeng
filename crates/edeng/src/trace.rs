@@ -106,21 +106,21 @@ impl Phonemizer {
         let mut letters = marked(&lowered);
         let dropped = letters.find(|&(c, exempt)| !exempt && needs_rule(c) && table.drops(c));
         let dropped = dropped.map(|(c, _)| c);
-        dropped.or_else(|| self.unmatched(&fold(piece, table), &dots_of_i(&lowered, table)))
+        dropped.or_else(|| self.unmatched(&fold(piece, table), dots_of_i(&lowered, table)))
     }
 
     /// The first letter of the reading of `folded` that needs a rule and has
     /// none, leaving out the `exempt` offsets of `folded`.
-    fn unmatched(&self, folded: &str, exempt: &HashSet<usize>) -> Option<char> {
+    fn unmatched(&self, folded: &str, exempt: HashSet<usize>) -> Option<char> {
         let reading = self.read_folded(folded.to_string());
-        let exempt = kept_offsets(folded, &reading.word, exempt);
+        let exempt = self.moved_dots(folded, exempt);
         // `applied` is in word order and its ranges do not overlap.
         let mut rules = reading.applied.iter().peekable();
         let mut letters = reading.word.char_indices();
         let unread = letters.find(|&(at, c)| {
             while rules.next_if(|one| one.at.end <= at).is_some() {}
             let read = rules.peek().is_some_and(|one| one.at.contains(&at));
-            !read && needs_rule(c) && !exempt(at)
+            !read && needs_rule(c) && !exempt.contains(&at)
         });
         unread.map(|(_, c)| c)
     }
@@ -157,37 +157,17 @@ fn marked(text: &str) -> impl Iterator<Item = (char, bool)> + '_ {
         .map(move |c| (c, before.replace(c) == Some('i') && c == '\u{307}'))
 }
 
-/// Where `fold` puts the dots of the `İ`s of the lowercase `text`.
+/// Where `fold` keeps the dots of the `İ`s of the lowercase `text`. What a map
+/// writes for such a dot in its place is not one of them.
 fn dots_of_i(text: &str, table: &FoldTable) -> HashSet<usize> {
     let mut end = 0;
     let dots = marked(text).filter_map(|(c, dot)| {
         let start = end;
-        end += fold(c.encode_utf8(&mut [0; 4]), table).len();
-        (dot && end > start).then_some(start)
+        let folded = fold(c.encode_utf8(&mut [0; 4]), table);
+        end += folded.len();
+        (dot && folded == "\u{307}").then_some(start)
     });
     dots.collect()
-}
-
-/// Whether an offset of `word` holds one of the `offsets` of `folded`. A suffix
-/// repair changes the middle of a word, so both ends are matched.
-fn kept_offsets<'a>(
-    folded: &str,
-    word: &str,
-    offsets: &'a HashSet<usize>,
-) -> impl Fn(usize) -> bool + 'a {
-    let start = same_length(folded.chars(), word.chars());
-    let end = same_length(folded.chars().rev(), word.chars().rev());
-    let (old, new) = (folded.len(), word.len());
-    move |at| {
-        at < start && offsets.contains(&at)
-            || at + end >= new && offsets.contains(&(at + old - new))
-    }
-}
-
-/// The length in bytes of what `left` and `right` share before they differ.
-fn same_length(left: impl Iterator<Item = char>, right: impl Iterator<Item = char>) -> usize {
-    let same = left.zip(right).take_while(|(left, right)| left == right);
-    same.map(|(c, _)| c.len_utf8()).sum()
 }
 
 /// Whether `c` changes a reading: a letter, or a combining mark that shows.

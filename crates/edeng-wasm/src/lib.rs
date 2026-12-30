@@ -47,7 +47,7 @@ pub fn check(pack_toml: &str) -> Vec<Problem> {
 }
 
 /// Reads `text` with a draft pack. One space separates the sounds of a word,
-/// and ` | ` separates the words.
+/// and ` | ` separates the words. A word without sounds is left out.
 ///
 /// Fails when the pack does not load or cannot read a part of `text`.
 pub fn phonemize(pack_toml: &str, text: &str) -> Result<String, String> {
@@ -62,6 +62,7 @@ pub fn phonemize(pack_toml: &str, text: &str) -> Result<String, String> {
     }
     let clauses = read.sentences.iter().flat_map(|sentence| &sentence.clauses);
     let words = clauses.flat_map(|clause| &clause.words).map(sounds);
+    let words = words.filter(|word| !word.is_empty());
     Ok(words.collect::<Vec<_>>().join(" | "))
 }
 

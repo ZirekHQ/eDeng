@@ -54,6 +54,25 @@ fn a_bad_sounds_rule_is_named() {
     assert_eq!(rule_at_fault(&source), Some(Some("a".to_string())));
 }
 
+fn fault(source: &str) -> Option<(Option<String>, String)> {
+    let loaded = Phonemizer::from_toml_named("language.toml", source);
+    loaded
+        .err()
+        .map(|e: LoadError| (e.rule.clone(), e.to_string()))
+}
+
+#[test]
+fn a_sounds_rule_that_grows_a_reading_too_much_is_named() {
+    let long = "a".repeat(16);
+    let sounds = SOUNDS.replace(r#"sounds = "b""#, &format!(r#"sounds = "{long}""#));
+    let source = format!("{LETTERS}{sounds}{sounds}");
+    let found = fault(&source);
+    assert!(
+        matches!(&found, Some((Some(rule), why)) if rule == "a" && why.contains("times longer")),
+        "{found:?}"
+    );
+}
+
 #[test]
 fn a_fault_outside_the_rules_names_none() {
     let source = LETTERS.replace(r#"vowels = ["a"]"#, r#"vowels = [""]"#);

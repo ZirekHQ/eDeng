@@ -85,9 +85,20 @@ fn stress_marks_come_before_their_sound() {
 
 #[test]
 fn text_outside_the_alphabet_is_an_error_not_a_panic() {
-    for text in ["z", "a z a", "😀"] {
-        let read = phonemize(MANIFEST, text);
-        assert!(read.is_err(), "{text:?} gave {read:?}");
+    for text in ["z", "a z a"] {
+        assert_eq!(phonemize(MANIFEST, text), unread('z'), "{text:?}");
+    }
+    let symbol = Err("the pack cannot read `😀`".to_string());
+    assert_eq!(phonemize(MANIFEST, "😀"), symbol);
+}
+
+#[test]
+fn a_word_without_sounds_leaves_no_empty_slot() {
+    let silent = "[[pass.rule]]\nmatch = \"h\"\nsounds = \"\"\nexamples = [[\"ha\", \"a\"]]\n";
+    let pack = MANIFEST.replace(r#"alphabet = "a""#, r#"alphabet = "ah""#);
+    let pack = format!("{pack}\n{silent}");
+    for (text, want) in [("h", ""), ("a h a", "a | a"), ("h a h", "a")] {
+        assert_eq!(phonemize(&pack, text), Ok(want.to_string()), "{text:?}");
     }
 }
 

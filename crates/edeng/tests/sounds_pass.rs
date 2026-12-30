@@ -637,6 +637,14 @@ fn a_first_character_has_a_context_cost_of_at_most_4096() -> Outcome {
 }
 
 #[test]
+fn the_rule_that_exceeds_the_context_budget_is_named() {
+    let mut rules = sound_rules_at_the_budget();
+    rules.push(sound_rule("a", "right = [\"t\"]"));
+    let got = load(&sounds_pack(&rules)).err().and_then(|e| e.rule);
+    assert_eq!(got.as_deref(), Some("a"));
+}
+
+#[test]
 fn a_deleting_sounds_pass_does_not_lift_the_length_limit() {
     let text = format!(
         "{HEAD}{}{}{}{TAIL}",

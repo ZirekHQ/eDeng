@@ -375,7 +375,7 @@ A pack may hold `words.bin` in place of its lists. `words.bin` covers every decl
 - `Phonemizer::compile_pack` makes the bytes from the lists that a pack declares, and names the file and line of every faulty row. `Phonemizer::compile_lexicon` makes them from one source. It refuses the same sources as `Phonemizer::parse_lexicon`.
 - `words.bin` has a format version, now 2. An engine refuses another version, so compile the list again after an engine upgrade.
 - The bytes load only in an engine with the same fold table and inventory. Compile again after a change to either.
-- A language crate compiles its lists in its build script. See `crates/edeng-kmr/build.rs`, which calls `Phonemizer::compile_folder` from the feature `pack-folder` of its `edeng` build dependency. Git holds only the TSV files.
+- A language crate compiles its lists in its build script. See `crates/edeng-kmr/build.rs`, which calls `Phonemizer::build_folder` from the feature `pack-folder` of its `edeng` build dependency. Git holds only the TSV files.
 - The engine checks every record when it loads `words.bin`. An invalid record is a load error that names its entry, and a fault of the file as a whole, such as wrong magic bytes, names `words.bin`. The check does not detect every changed byte.
 
 ## Spelling

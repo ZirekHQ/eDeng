@@ -4,7 +4,8 @@ mod synthetic;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
+use std::process::Command;
+use std::{env, fs, io};
 
 use edeng::{Input, LoadError, Pack, Phonemizer};
 use synthetic::{compile, compiled, load, parsed, source, MANIFEST};
@@ -371,5 +372,87 @@ fn a_list_that_cannot_be_read_is_refused() -> Result<(), Box<dyn Error>> {
     let folder = folder("unreadable", &[("language.toml", &both())])?;
     fs::create_dir(folder.join(WORDS))?;
     assert_eq!(places(&folder), [(inside(&folder, WORDS), 1)]);
+    Ok(())
+}
+
+/// Names the folder for [`build_script`] in a child process.
+const BUILT: &str = "EDENG_TEST_BUILT_FOLDER";
+
+/// The build script that [`run_build`] starts. It does nothing in a plain run.
+#[test]
+fn build_script() -> Result<(), String> {
+    env::var_os(BUILT).map_or(Ok(()), |folder| {
+        Phonemizer::build_folder(Path::new(&folder))
+    })
+}
+
+/// Runs [`build_script`] on `folder` in a child process, as Cargo would.
+fn run_build(folder: &Path, out: Option<&Path>) -> io::Result<(bool, String, String)> {
+    let mut command = Command::new(env::current_exe()?);
+    command.args(["build_script", "--exact", "--nocapture"]);
+    command.env(BUILT, folder).env_remove("OUT_DIR");
+    command.envs(out.map(|out| ("OUT_DIR", out)));
+    let output = command.output()?;
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    let (said, complained) = (text(&output.stdout), text(&output.stderr));
+    Ok((output.status.success(), said, complained))
+}
+
+/// A folder with one list of `rows`, and an empty folder for the output.
+fn built(name: &str, rows: &str) -> io::Result<(PathBuf, PathBuf)> {
+    let manifest = manifest(&[WORDS]);
+    let files = [("language.toml", manifest.as_str()), (WORDS, rows)];
+    let pack = folder(name, &files)?;
+    Ok((pack, folder(&format!("{name}-out"), &[])?))
+}
+
+#[test]
+fn a_build_writes_the_compiled_list_and_names_the_folder_to_watch() -> Result<(), Box<dyn Error>> {
+    let (pack, out) = built("build", &source("ta\t/ka/\n"))?;
+    let (passed, said, complained) = run_build(&pack, Some(&out))?;
+    assert!(passed, "{said}{complained}");
+    let watched = format!("cargo::rerun-if-changed={}", pack.display());
+    assert!(said.contains(&watched), "{said}");
+    let written = fs::read(out.join("words.bin"))?;
+    assert_eq!(Ok(written), compiled_folder(&pack));
+    Ok(())
+}
+
+#[test]
+fn a_build_prints_each_fault_on_its_own_line() -> Result<(), Box<dyn Error>> {
+    let (pack, out) = built("build-faults", &source("ta\t/x/\nke\t/x/\n"))?;
+    let (passed, said, complained) = run_build(&pack, Some(&out))?;
+    assert!(!passed, "{said}");
+    let faults = compiled_folder(&pack).err().unwrap_or_default();
+    assert_eq!(faults.len(), 2);
+    for (file, line, message) in faults {
+        let want = format!("{file}:{line}: {message}");
+        assert!(complained.lines().any(|l| l == want), "{complained}");
+    }
+    let count = format!("`{}` has 2 faults", pack.display());
+    assert!(format!("{said}{complained}").contains(&count), "{said}");
+    assert!(!out.join("words.bin").exists());
+    Ok(())
+}
+
+#[test]
+fn a_build_needs_an_output_folder() -> Result<(), Box<dyn Error>> {
+    let (pack, _) = built("build-no-out", &source("ta\t/ka/\n"))?;
+    let (passed, said, complained) = run_build(&pack, None)?;
+    assert!(!passed);
+    let output = format!("{said}{complained}");
+    assert!(output.contains("`OUT_DIR` is not set"), "{output}");
+    Ok(())
+}
+
+#[test]
+fn a_build_names_the_file_it_cannot_write() -> Result<(), Box<dyn Error>> {
+    let (pack, out) = built("build-unwritable", &source("ta\t/ka/\n"))?;
+    fs::create_dir(out.join("words.bin"))?;
+    let (passed, said, complained) = run_build(&pack, Some(&out))?;
+    assert!(!passed);
+    let output = format!("{said}{complained}");
+    let file = out.join("words.bin").display().to_string();
+    assert!(output.contains(&file), "{output}");
     Ok(())
 }

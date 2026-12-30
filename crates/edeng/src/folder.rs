@@ -1,7 +1,7 @@
 //! Compiling the word lists of a pack folder, for build scripts.
 
-use std::path::Path;
-use std::{fs, io, iter};
+use std::path::{Path, PathBuf};
+use std::{env, fs, io, iter};
 
 use crate::lexicon::WORD_LISTS;
 use crate::load::{LoadError, Pack, PACK_MANIFEST};
@@ -29,6 +29,29 @@ impl Phonemizer {
             errors.into_iter().map(located).collect()
         })
     }
+
+    /// Does the work of the build script of a language crate. It tells Cargo to
+    /// run the script again when `folder` changes, compiles `folder` as
+    /// [`Phonemizer::compile_folder`] does, and writes `words.bin` to
+    /// `OUT_DIR`. It prints each fault of the pack on its own line of standard
+    /// error. The error says how many there are, that `OUT_DIR` is not set, or
+    /// why `words.bin` could not be written.
+    /// Needs the feature `pack-folder`.
+    pub fn build_folder(folder: &Path) -> Result<(), String> {
+        println!("cargo::rerun-if-changed={}", folder.display());
+        let out = env::var_os("OUT_DIR").ok_or("`OUT_DIR` is not set")?;
+        let words = Self::compile_folder(folder).map_err(|errors| listed(folder, &errors))?;
+        let file = PathBuf::from(out).join("words.bin");
+        fs::write(&file, words).map_err(|error| format!("{}: {error}", file.display()))
+    }
+}
+
+/// Prints each of `errors` on its own line and returns how many there are.
+fn listed(folder: &Path, errors: &[LoadError]) -> String {
+    for error in errors {
+        eprintln!("{error}");
+    }
+    format!("`{}` has {} faults", folder.display(), errors.len())
 }
 
 fn located(folder: &Path, file: &str) -> String {

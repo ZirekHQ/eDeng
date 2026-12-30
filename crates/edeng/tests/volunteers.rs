@@ -1,0 +1,262 @@
+//! A pack with a second word list, `volunteers.tsv`, on a synthetic pack.
+
+mod synthetic;
+
+use std::error::Error;
+
+use edeng::{Input, LoadError, Pack, Phonemizer};
+use synthetic::{compile, compiled, load, parsed, source, MANIFEST};
+
+const WORDS: &str = "words.tsv";
+const VOLUNTEERS: &str = "volunteers.tsv";
+
+type Fault = (String, usize, String);
+
+fn entry(file: &str) -> String {
+    format!("\n[[data]]\nfile = \"{file}\"\nlicence = \"MIT\"\nsource = \"test\"\n")
+}
+
+fn manifest(files: &[&str]) -> String {
+    let entries: String = files.iter().map(|file| entry(file)).collect();
+    format!("{MANIFEST}{entries}")
+}
+
+fn both() -> String {
+    manifest(&[WORDS, VOLUNTEERS])
+}
+
+fn lists(words: &str, volunteers: &str) -> Result<Phonemizer, LoadError> {
+    let files = [
+        (WORDS, words.as_bytes()),
+        (VOLUNTEERS, volunteers.as_bytes()),
+    ];
+    load(&both(), &files)
+}
+
+fn with_when(rows: &str) -> String {
+    format!("written\tsay\tnote\twhen\n{rows}")
+}
+
+fn said(engine: &Phonemizer, text: &str) -> String {
+    let out = engine.phonemize(&Input::text(text));
+    out.sentences.iter().map(edeng::Sentence::text).collect()
+}
+
+fn fault(error: LoadError) -> Fault {
+    (error.file, error.line, error.message)
+}
+
+fn refusal(result: Result<Phonemizer, LoadError>) -> Option<Fault> {
+    result.err().map(fault)
+}
+
+fn named(file: &str, line: usize, message: &str) -> Fault {
+    (file.to_string(), line, message.to_string())
+}
+
+fn compiled_pack(manifest: &str, files: &[(&str, &[u8])]) -> Result<Vec<u8>, Vec<Fault>> {
+    let mut all = vec![("language.toml", manifest.as_bytes())];
+    all.extend_from_slice(files);
+    let compiled = Phonemizer::compile_pack(&Pack::new(&all));
+    compiled.map_err(|errors| errors.into_iter().map(fault).collect())
+}
+
+#[test]
+fn both_lists_are_read() -> Result<(), LoadError> {
+    let engine = lists(&source("ta\t/ka/\n"), &source("ke\t/te/\n"))?;
+    assert_eq!(said(&engine, "ta ke"), "ka te.");
+    Ok(())
+}
+
+#[test]
+fn a_volunteer_list_loads_alone() -> Result<(), LoadError> {
+    let rows = source("ta\t/ka/\n");
+    let engine = load(&manifest(&[VOLUNTEERS]), &[(VOLUNTEERS, rows.as_bytes())])?;
+    assert_eq!(said(&engine, "ta"), "ka.");
+    Ok(())
+}
+
+#[test]
+fn words_come_first_whatever_the_order_of_the_entries() -> Result<(), LoadError> {
+    let words = with_when("ta\t/ke/\t\tprev=ka\n");
+    let volunteers = source("ta\t/te/\n");
+    let files = [
+        (WORDS, words.as_bytes()),
+        (VOLUNTEERS, volunteers.as_bytes()),
+    ];
+    let engine = load(&manifest(&[VOLUNTEERS, WORDS]), &files)?;
+    assert_eq!(said(&engine, "ka ta"), "ka ke.");
+    assert_eq!(said(&engine, "ta"), "te.");
+    Ok(())
+}
+
+#[test]
+fn a_condition_of_words_wins_over_a_later_condition_of_volunteers() -> Result<(), LoadError> {
+    let words = with_when("ta\t/ke/\t\tprev=ka\n");
+    let volunteers = with_when("ta\t/te/\t\tnext=ka\n");
+    let engine = lists(&words, &volunteers)?;
+    assert_eq!(said(&engine, "ka ta ka"), "ka ke ka.");
+    assert_eq!(said(&engine, "ta ka"), "te ka.");
+    Ok(())
+}
+
+#[test]
+fn a_word_in_both_files_names_both() {
+    let found = refusal(lists(
+        &source("ta\t/ka/\n"),
+        &source("ke\t/te/\nta\t/te/\n"),
+    ));
+    let message = "`ta` on line 3 of volunteers.tsv is already on line 2 of words.tsv";
+    assert_eq!(found, Some(named(VOLUNTEERS, 3, message)));
+}
+
+#[test]
+fn a_condition_in_both_files_names_both() {
+    let rows = with_when("ta\t/ka/\t\tprev=ka\n");
+    let found = refusal(lists(&rows, &rows));
+    let message = "`ta` on line 2 of volunteers.tsv is already on line 2 of words.tsv \
+        with the same condition";
+    assert_eq!(found, Some(named(VOLUNTEERS, 2, message)));
+}
+
+#[test]
+fn words_are_compared_as_in_one_list() {
+    for (first, second) in [("qa", "ka"), ("ta", "tá"), ("Ta", "Ta"), ("k'a", "k’a")] {
+        let words = source(&format!("{first}\t/ka/\n"));
+        let volunteers = source(&format!("{second}\t/te/\n"));
+        let found = refusal(lists(&words, &volunteers));
+        assert_eq!(
+            found.map(|f| (f.0, f.1)),
+            Some((VOLUNTEERS.to_string(), 2)),
+            "{second}"
+        );
+    }
+    assert!(lists(&source("Ta\t/ka/\n"), &source("ta\t/te/\n")).is_ok());
+}
+
+#[test]
+fn a_reading_hidden_by_the_other_file_names_both() {
+    let found = refusal(lists(
+        &source("ta\t/ka/\n"),
+        &with_when("ta\t/te/\t\tprev=ka\n"),
+    ));
+    let message = "`ta` has a reading on line 2 of words.tsv that always holds, \
+        so the one on line 2 of volunteers.tsv is never used";
+    assert_eq!(found, Some(named(VOLUNTEERS, 2, message)));
+}
+
+#[test]
+fn a_fault_inside_one_file_reads_as_before() {
+    let twice = source("ta\t/ka/\nta\t/te/\n");
+    let message = "`ta` is already on line 2";
+    let found = refusal(lists(&source(""), &twice));
+    assert_eq!(found, Some(named(VOLUNTEERS, 3, message)));
+    assert_eq!(
+        refusal(lists(&twice, &source(""))),
+        Some(named(WORDS, 3, message))
+    );
+}
+
+#[test]
+fn a_bad_header_of_volunteers_names_it() {
+    let found = refusal(lists(&source(""), "written\n"));
+    assert_eq!(found.map(|f| (f.0, f.1)), Some((VOLUNTEERS.to_string(), 1)));
+}
+
+#[test]
+fn a_declared_volunteer_list_must_be_in_the_pack() {
+    let found = refusal(load(&both(), &[(WORDS, source("").as_bytes())]));
+    let message = "file is missing from the pack";
+    assert_eq!(found, Some(named(VOLUNTEERS, 1, message)));
+}
+
+#[test]
+fn a_list_declared_twice_is_refused_at_the_second_entry() {
+    let twice = manifest(&[VOLUNTEERS, VOLUNTEERS]);
+    let line = twice.lines().count() - 2;
+    let found = refusal(load(&twice, &[(VOLUNTEERS, source("").as_bytes())]));
+    let message = "`volunteers.tsv` is listed twice";
+    assert_eq!(found, Some(named("language.toml", line, message)));
+}
+
+#[test]
+fn a_compiled_list_refuses_a_volunteer_list_beside_it() -> Result<(), Box<dyn Error>> {
+    let bytes = compile(&source(""))?;
+    let rows = source("");
+    let files = [
+        (VOLUNTEERS, rows.as_bytes()),
+        ("words.bin", bytes.as_slice()),
+    ];
+    let message = "the pack holds both volunteers.tsv and words.bin";
+    let found = refusal(load(&both(), &files));
+    assert_eq!(found, Some(named("words.bin", 1, message)));
+    Ok(())
+}
+
+#[test]
+fn a_compiled_pack_reads_like_its_two_lists() -> Result<(), Box<dyn Error>> {
+    let words = with_when("ta\t/ke/\t\tprev=ka\n");
+    let volunteers = source("ta\t/te/\nKe\t/ak/\n");
+    let files = [
+        (WORDS, words.as_bytes()),
+        (VOLUNTEERS, volunteers.as_bytes()),
+    ];
+    let bytes = compiled_pack(&both(), &files).map_err(|all| format!("{all:?}"))?;
+    let compiled = load(&both(), &[("words.bin", &bytes)])?;
+    let parsed = load(&both(), &files)?;
+    for text in ["ka ta", "ta", "Ke ke"] {
+        assert_eq!(said(&compiled, text), said(&parsed, text), "{text}");
+    }
+    assert_eq!(compiled_pack(&both(), &files), Ok(bytes));
+    Ok(())
+}
+
+#[test]
+fn a_volunteer_list_alone_loads_compiled() -> Result<(), Box<dyn Error>> {
+    let rows = source("ta\t/ka/\n");
+    let only = manifest(&[VOLUNTEERS]);
+    let bytes = compiled_pack(&only, &[(VOLUNTEERS, rows.as_bytes())]);
+    let bytes = bytes.map_err(|all| format!("{all:?}"))?;
+    let engine = load(&only, &[("words.bin", &bytes)])?;
+    assert_eq!(said(&engine, "ta"), "ka.");
+    Ok(())
+}
+
+#[test]
+fn a_pack_with_one_list_compiles_like_its_source() -> Result<(), Box<dyn Error>> {
+    let rows = source("AK\t/ak/\nta\t/te/\n");
+    let bytes = compiled_pack(&manifest(&[WORDS]), &[(WORDS, rows.as_bytes())]);
+    assert_eq!(bytes, Ok(compile(&rows)?));
+    let rows = "ta\t/te/\n";
+    assert_eq!(said(&compiled(rows)?, "ta"), said(&parsed(rows)?, "ta"));
+    Ok(())
+}
+
+#[test]
+fn compiling_reports_every_line_of_both_files() {
+    let words = source("ta\t/x/\nke\t/ka/\n");
+    let volunteers = source("ke\t/te/\nt a\t/ka/\n");
+    let files = [
+        (WORDS, words.as_bytes()),
+        (VOLUNTEERS, volunteers.as_bytes()),
+    ];
+    let errors = compiled_pack(&both(), &files).err().unwrap_or_default();
+    let places: Vec<_> = errors.iter().map(|f| (f.0.as_str(), f.1)).collect();
+    assert_eq!(places, [(WORDS, 2), (VOLUNTEERS, 2), (VOLUNTEERS, 3)]);
+}
+
+#[test]
+fn compiling_reports_a_missing_list_and_the_faults_of_the_other() {
+    let volunteers = source("ta\t/x/\n");
+    let errors = compiled_pack(&both(), &[(VOLUNTEERS, volunteers.as_bytes())]);
+    let errors = errors.err().unwrap_or_default();
+    let places: Vec<_> = errors.iter().map(|f| (f.0.as_str(), f.1)).collect();
+    assert_eq!(places, [(WORDS, 1), (VOLUNTEERS, 2)]);
+}
+
+#[test]
+fn compiling_refuses_a_data_file_the_engine_does_not_read() {
+    let errors = compiled_pack(&manifest(&["word.tsv"]), &[]).err();
+    let files = errors.map(|all| all.into_iter().map(|f| f.0).collect::<Vec<_>>());
+    assert_eq!(files, Some(vec!["language.toml".to_string()]));
+}

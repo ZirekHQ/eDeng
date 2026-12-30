@@ -12,7 +12,7 @@ use std::ops::Range;
 
 use self::read::{Cursor, Stored};
 use crate::fold::{fold, FoldTable};
-use crate::lexicon::{pack_fault, spelling, Lexicon, Say, Sorted, WORD_LIST};
+use crate::lexicon::{declared_lists, spelling, Lexicon, Say, Sorted, WORD_LIST, WORD_LISTS};
 use crate::load::format::Manifest;
 use crate::load::{LoadError, Pack, Sounds};
 use crate::when::{Around, Terms};
@@ -231,14 +231,31 @@ fn image(lexicon: Lexicon, fingerprint: u64) -> Result<Image, LexiconError> {
 
 impl Phonemizer {
     /// Compiles a word list to the bytes of `words.bin`, which
-    /// [`Phonemizer::from_pack`] takes in place of `words.tsv`. It accepts and
+    /// [`Phonemizer::from_pack`] takes in place of the word lists. It accepts and
     /// refuses the same sources as [`Phonemizer::parse_lexicon`], and also a
     /// list that uses more symbols than the format allows. Equal input gives
     /// equal bytes. The bytes load only in an engine with the fold
     /// table and inventory of this one.
     pub fn compile_lexicon(&self, source: &str) -> Result<Vec<u8>, Vec<LexiconError>> {
         let lexicon = self.parse_lexicon(source)?;
-        let image = image(lexicon, self.fingerprint()).map_err(|error| vec![error])?;
+        self.encoded(lexicon).map_err(|error| vec![error])
+    }
+
+    /// Compiles the word lists that the manifest of `pack` declares,
+    /// `words.tsv` and then `volunteers.tsv`, to the bytes of one `words.bin`.
+    /// Reads `language.toml` and those lists, and reports every faulty line of
+    /// both with its file. Equal input gives equal bytes. With `words.tsv`
+    /// alone they are those of [`Phonemizer::compile_lexicon`].
+    pub fn compile_pack(pack: &Pack<'_>) -> Result<Vec<u8>, Vec<LoadError>> {
+        let (engine, manifest) = Self::without_data(pack).map_err(|error| vec![error])?;
+        let lexicon = engine.pack_lexicon(&manifest, pack)?;
+        let first = declared_lists(&manifest).next().unwrap_or(WORD_LIST);
+        let named = |e: LexiconError| vec![LoadError::new(first, e.line, e.message)];
+        engine.encoded(lexicon).map_err(named)
+    }
+
+    fn encoded(&self, lexicon: Lexicon) -> Result<Vec<u8>, LexiconError> {
+        let image = image(lexicon, self.fingerprint())?;
         Ok(write::encode(&image))
     }
 
@@ -251,14 +268,18 @@ impl Phonemizer {
         let declared = !manifest.data.is_empty();
         match pack.bytes(COMPILED_LIST) {
             Some(bytes) => self.compiled_words(bytes, declared, pack),
-            None if declared => self.parsed_words(pack),
+            None if declared => self.parsed_words(manifest, pack),
             None => Ok(WordList::default()),
         }
     }
 
-    fn parsed_words(&self, pack: &Pack<'_>) -> Result<WordList, LoadError> {
-        let lexicon = self.parse_lexicon(pack.text(WORD_LIST)?);
-        lexicon.map(WordList::Parsed).map_err(pack_fault)
+    fn parsed_words(&self, manifest: &Manifest, pack: &Pack<'_>) -> Result<WordList, LoadError> {
+        let first = |errors: Vec<LoadError>| {
+            let fault = errors.into_iter().next();
+            fault.unwrap_or_else(|| LoadError::new(WORD_LIST, 1, String::new()))
+        };
+        let lexicon = self.pack_lexicon(manifest, pack);
+        lexicon.map(WordList::Parsed).map_err(first)
     }
 
     fn compiled_words(
@@ -267,12 +288,13 @@ impl Phonemizer {
         declared: bool,
         pack: &Pack<'_>,
     ) -> Result<WordList, LoadError> {
-        let refuse = |message| Err(Fault::file(message).into_load_error());
-        if pack.bytes(WORD_LIST).is_some() {
-            return refuse("the pack holds both words.tsv and words.bin");
+        let refuse = |message: String| Err(Fault::file(message).into_load_error());
+        let held = WORD_LISTS.iter().find(|list| pack.bytes(list).is_some());
+        if let Some(list) = held {
+            return refuse(format!("the pack holds both {list} and words.bin"));
         }
         if !declared {
-            return refuse("words.bin needs a [[data]] entry for words.tsv");
+            return refuse("words.bin needs a [[data]] entry for words.tsv".to_string());
         }
         let compiled = Compiled::load(bytes, &self.checks());
         compiled

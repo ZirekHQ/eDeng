@@ -567,7 +567,7 @@ A voice that reads a new language lacks some of its sounds. `edeng-wasm` owns a 
 
 `nearest` and `map_to` read their lists with `serde_json`, because a parser of JSON strings with escapes is easy to get wrong. Symbols are compared, and looked up, in NFC with `g` (U+0067) read as `ɡ` (U+0261), because voices and packs write both. The table then needs one row for both forms of `ã` and of `ɡ`, and a voice that holds one form plays the other without calling it approximate.
 
-Sound sets of real voices hold single characters, and `dengjen`'s encoder takes the longest key of the voice's map at each position. So a set holds a symbol when it has the whole symbol or each of its characters, and a voice with `k` and `ʰ` says `kʰ`. A character that the set lacks is read in its decomposed form. Alternative, whole symbols only: not taken, because it replaced sounds that the voice can say. Alternative, joined sounds as candidates for other symbols: not taken, because the set does not say which characters make a sound.
+Sound sets of real voices hold single characters, and `dengjen`'s encoder takes the longest key of the voice's map at each position. So a set holds a symbol when it has the whole symbol or each of its characters, and a voice with `k` and `ʰ` says `kʰ`. A character that the set lacks is read in its decomposed form. A joined symbol counts only if that longest-key reading gives back the same parts. Alternative, a search for another split that reads back: not taken, because no voice set is known to need it. Alternative, whole symbols only: not taken, because it replaced sounds that the voice can say. Alternative, joined sounds as candidates for other symbols: not taken, because the set does not say which characters make a sound.
 
 ## Draft packs
 

@@ -144,17 +144,34 @@ fn spellings<'a>(sound_set: &[&'a str]) -> BTreeMap<String, &'a str> {
 
 /// The spelling in `sounds` of `c`, or else of each character of its
 /// decomposed form.
-fn spelled(c: char, sounds: &BTreeMap<String, &str>) -> Option<String> {
+fn spelled<'a>(c: char, sounds: &BTreeMap<String, &'a str>) -> Option<Vec<&'a str>> {
     let held = |c: char| sounds.get(&key(&c.to_string())).copied();
-    let whole = held(c).map(str::to_string);
+    let whole = held(c).map(|sound| vec![sound]);
     whole.or_else(|| std::iter::once(c).nfd().map(held).collect())
 }
 
-/// `key` written with the sounds of `sounds`, one for each of its characters.
-fn joined(key: &str, sounds: &BTreeMap<String, &str>) -> Option<String> {
-    let parts = key.chars().map(|c| spelled(c, sounds));
-    let joined: Option<String> = parts.collect();
-    joined.filter(|sound| !sound.is_empty())
+/// Whether reading the joined `parts`, with the longest sound of `sound_set` at
+/// each position, gives `parts` again.
+fn reads_back(parts: &[&str], sound_set: &[&str]) -> bool {
+    let text = parts.concat();
+    let mut rest = text.as_str();
+    parts.iter().all(|part| {
+        let starting = sound_set.iter().filter(|sound| rest.starts_with(**sound));
+        let longest = starting.max_by_key(|sound| sound.len());
+        rest = &rest[part.len()..];
+        longest == Some(part)
+    })
+}
+
+/// The symbol of `key` written with the sounds of `sounds`, one for each
+/// character of its NFC form, if [`reads_back`] holds for them.
+fn joined(key: &str, sounds: &BTreeMap<String, &str>, sound_set: &[&str]) -> Option<String> {
+    // `key` holds `ɡ`, which does not compose with a mark as `g` does.
+    let composed = key.nfd().map(|c| if c == 'ɡ' { 'g' } else { c }).nfc();
+    let parts: Option<Vec<_>> = composed.map(|c| spelled(c, sounds)).collect();
+    let parts = parts?.concat();
+    let readable = !parts.is_empty() && reads_back(&parts, sound_set);
+    readable.then(|| parts.concat())
 }
 
 /// A symbol that has no sound to play. [`nearest`] fails for a symbol that has
@@ -206,7 +223,9 @@ impl Mapped {
 /// of its NFC form. A character that the set lacks counts when the set has each
 /// character of its decomposed form. A symbol that the set holds comes first.
 /// When it is held by its characters, the result joins their spellings in the
-/// set, so a voice reads it as it stands.
+/// set. The set holds it that way only if reading the result, with the longest
+/// sound of the set at each position, gives those spellings again, so a voice
+/// reads it as it stands.
 ///
 /// Each other sound of the result is one sound of the set. It has a row in the
 /// sound table and the class of `symbol`. A consonant that ends in one `ː` has
@@ -229,7 +248,7 @@ pub fn nearest(
     let mut sounds = spellings(sound_set);
     let wanted = key(symbol);
     let own = sounds.remove(&wanted).map(str::to_string);
-    let own = own.or_else(|| joined(&wanted, &sounds));
+    let own = own.or_else(|| joined(&wanted, &sounds, sound_set));
     let others = match row(&wanted) {
         Some(row) => ranked(row, &wanted, &sounds),
         None if own.is_some() => Vec::new(),

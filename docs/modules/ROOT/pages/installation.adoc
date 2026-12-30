@@ -15,16 +15,17 @@ The minimum supported Rust version is 1.85. The library forbids `unsafe` code an
 
 [source,js]
 ----
-import init, { check, phonemize } from "./edeng_wasm.js";
+import init, { check, check_examples, phonemize } from "./edeng_wasm.js";
 
 await init();
 const problems = JSON.parse(check(packToml));
+const failures = JSON.parse(check_examples(packToml)); // throws if the pack does not load
 const sounds = phonemize(packToml, "a a"); // "a | a"
 ----
 
 The pack is the text of its `language.toml`, and a pack loaded in the browser cannot declare data files. `check` returns a JSON array of `rule` and `message`. `phonemize` puts one space between sounds and ` | ` between words, and throws a string when the pack does not load or cannot read the text.
 
-`check` does not run the examples of a pack, so an empty result does not mean that the examples are right.
+`check` does not run the examples of a pack, so an empty result does not mean that the examples are right. `check_examples` runs them and returns a JSON array of the failures, each with `rule`, `word`, `expected`, `got` and `fired`.
 
 `nearest` and `map_to` find, in the sound set of a voice, the nearest sound to one that the voice lacks. The https://github.com/ZirekHQ/eDeng/blob/main/crates/edeng-wasm/README.md[README of the crate] describes them.
 

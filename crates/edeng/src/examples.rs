@@ -25,6 +25,8 @@ pub struct Example {
     /// The pass and the index of the rule under test, both in file order.
     /// `None` for an example of the whole chain.
     pub rule: Option<(usize, usize)>,
+    /// The `match` value of the rule under test, if it has one.
+    pub pattern: Option<String>,
     /// Line of the suffix or repair under test, which must read the word.
     pub section: Option<usize>,
 }
@@ -243,8 +245,13 @@ fn rule_examples<'a>(
     let rules = spec.rules.iter().enumerate();
     rules.flat_map(move |(index, rule)| {
         let under_test = Some((pass, index));
+        let pattern = rule.get_ref().pattern.get_ref();
         let examples = rule.get_ref().examples.iter();
-        examples.filter_map(move |pair| rule_example(file, pair, under_test, lines))
+        let listed = examples.filter_map(move |pair| rule_example(file, pair, under_test, lines));
+        listed.map(move |example| Example {
+            pattern: Some(pattern.clone()),
+            ..example
+        })
     })
 }
 
@@ -279,6 +286,7 @@ fn example(
         word: word.get_ref().clone(),
         expected: out.get_ref().clone(),
         rule,
+        pattern: None,
         section: None,
     }
 }

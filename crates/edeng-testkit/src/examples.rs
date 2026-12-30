@@ -18,6 +18,8 @@ pub struct Failure {
     pub file: String,
     /// Line of the example, counted from 1.
     pub line: usize,
+    /// The `match` value of the rule under test, if it has one.
+    pub rule: Option<String>,
     /// Text the example reads.
     pub word: String,
     /// Output the pack promises.
@@ -65,6 +67,7 @@ fn check(engine: &Phonemizer, example: Example) -> Option<Failure> {
     failed.then_some(Failure {
         file: example.file,
         line: example.line,
+        rule: example.pattern,
         word: example.word,
         expected: example.expected,
         got,

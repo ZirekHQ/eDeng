@@ -1,9 +1,10 @@
 //! Moves a draft pack into a new language crate.
 
+use std::collections::BTreeMap;
 use std::error::Error;
-use std::fs;
+use std::fs::{self, DirEntry};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::audit::PackFiles;
 use crate::drafts::checked_draft;
@@ -33,8 +34,9 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
 /// Creates `crates/edeng-<code>` in the workspace at `root`, moves the pack of
 /// `drafts/<code>/` into it when that draft exists, and prints what it did. An
 /// existing crate without a draft is left unchanged; with a draft it is an
-/// error. A failure before the draft is removed leaves the draft and no new
-/// crate.
+/// error. A failure before the crate is complete leaves the draft and no new
+/// crate. A draft that no longer holds what was copied is kept beside the
+/// complete crate, and that is an error.
 pub fn new_language(root: &Path, code: &str) -> Result<(), String> {
     let done = add(root, code, || new_pack::lock(root))?;
     writeln!(io::stdout(), "{}", report(&done, code)).map_err(|error| error.to_string())
@@ -89,10 +91,10 @@ fn create(
         lock()
     };
     new_pack::add(root, code, finish).map_err(|error| error.to_string())?;
-    let Some(_) = files else {
+    let Some(files) = files else {
         return Ok(Done::Template);
     };
-    remove(&root.join("drafts").join(code), &krate).map(|()| Done::Moved)
+    remove(&root.join("drafts").join(code), &krate, &files).map(|()| Done::Moved)
 }
 
 fn fill(krate: &Path, files: &PackFiles) -> Result<(), Box<dyn Error>> {
@@ -132,14 +134,55 @@ fn file_entry(name: &str) -> String {
     format!("    ({name:?}, include_bytes!({path:?})),\n")
 }
 
-fn remove(draft: &Path, krate: &Path) -> Result<(), String> {
-    fs::remove_dir_all(draft).map_err(|error| {
-        let (krate, draft) = (krate.display(), draft.display());
+/// Removes the draft when it still holds exactly the `files` that the crate got.
+fn remove(draft: &Path, krate: &Path, files: &PackFiles) -> Result<(), String> {
+    take(draft, files).map_err(|(kept, error)| {
+        let (krate, kept) = (krate.display(), kept.display());
         format!(
-            "{krate} is complete, but {draft} could not be removed: {error}\n\
-             Delete {draft} yourself"
+            "{krate} is complete, but {kept} could not be removed: {error}\n\
+             Copy any change into {krate}/pack first. Delete {kept} yourself"
         )
     })
+}
+
+/// Renames the draft before it reads it, so that no later save by its path can
+/// land in what is removed. An error names the folder that holds the draft.
+fn take(draft: &Path, files: &PackFiles) -> Result<(), (PathBuf, io::Error)> {
+    let aside = draft.with_extension("moving");
+    fs::rename(draft, &aside).map_err(|error| (draft.to_path_buf(), error))?;
+    remove_copied(&aside, files).map_err(|error| {
+        let restored = fs::rename(&aside, draft).is_ok();
+        let kept = if restored { draft.to_path_buf() } else { aside };
+        (kept, error)
+    })
+}
+
+fn remove_copied(dir: &Path, files: &PackFiles) -> io::Result<()> {
+    if !holds_only(dir, files)? {
+        return Err(io::Error::other("it no longer holds what was copied"));
+    }
+    fs::remove_dir_all(dir)
+}
+
+/// Whether `dir` holds each of `files` with its bytes, and nothing else.
+fn holds_only(dir: &Path, files: &PackFiles) -> io::Result<bool> {
+    let copied: BTreeMap<_, _> = files.named().into_iter().collect();
+    let mut found = 0;
+    for entry in fs::read_dir(dir)? {
+        if !is_copy(&entry?, &copied)? {
+            return Ok(false);
+        }
+        found += 1;
+    }
+    Ok(found == copied.len())
+}
+
+fn is_copy(entry: &DirEntry, copied: &BTreeMap<&str, &[u8]>) -> io::Result<bool> {
+    let name = entry.file_name();
+    let Some(&bytes) = name.to_str().and_then(|name| copied.get(name)) else {
+        return Ok(false);
+    };
+    Ok(entry.file_type()?.is_file() && fs::read(entry.path())? == bytes)
 }
 
 #[cfg(all(test, unix))]
@@ -166,7 +209,10 @@ mod tests {
     fn draft(root: &Path, manifest: &str) -> io::Result<PathBuf> {
         let draft = root.join("drafts/xyz");
         // A directory left by an earlier run with the same process id.
-        let _ = fs::remove_dir_all(root.join("drafts"));
+        match fs::remove_dir_all(root.join("drafts")) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
         fs::create_dir_all(&draft)?;
         fs::write(draft.join("language.toml"), manifest)?;
         Ok(draft)
@@ -354,6 +400,54 @@ mod tests {
             .join("crates/edeng-xyz/pack/words.tsv")
             .is_file());
         Ok(())
+    }
+
+    /// Runs the command with a save that lands while the workspace is locked, and
+    /// asserts that the draft stays as the save left it.
+    fn assert_kept(test: &str, save: fn(&Path) -> io::Result<()>) -> Result<(), Box<dyn Error>> {
+        let root = with_list(test)?;
+        let draft = root.path().join("drafts/xyz");
+        let mut saved = BTreeMap::new();
+        let result = add(root.path(), "xyz", || {
+            save(&draft)?;
+            saved = snapshot(&draft)?;
+            Ok(())
+        });
+        let krate = root.path().join("crates/edeng-xyz");
+        let paths = [&draft, &krate].map(|path| path.display().to_string());
+        let holds = |error: &String| paths.iter().all(|path| error.contains(path));
+        assert!(result.as_ref().is_err_and(holds), "{result:?}");
+        assert_eq!(snapshot(&draft)?, saved);
+        assert_eq!(fs::read_dir(root.path().join("drafts"))?.count(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_saved_during_the_move_keeps_the_draft() -> Result<(), Box<dyn Error>> {
+        assert_kept("new-language-saved", |draft| {
+            fs::write(draft.join("words.tsv"), "written\tsay\tnote\n")
+        })
+    }
+
+    #[test]
+    fn a_file_added_during_the_move_keeps_the_draft() -> Result<(), Box<dyn Error>> {
+        assert_kept("new-language-added", |draft| {
+            fs::write(draft.join("notes.txt"), "new")
+        })
+    }
+
+    #[test]
+    fn a_folder_added_during_the_move_keeps_the_draft() -> Result<(), Box<dyn Error>> {
+        assert_kept("new-language-folder", |draft| {
+            fs::create_dir(draft.join("audio"))
+        })
+    }
+
+    #[test]
+    fn a_file_removed_during_the_move_keeps_the_draft() -> Result<(), Box<dyn Error>> {
+        assert_kept("new-language-removed", |draft| {
+            fs::remove_file(draft.join("words.tsv"))
+        })
     }
 
     #[test]

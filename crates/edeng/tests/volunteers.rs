@@ -212,6 +212,25 @@ fn a_compiled_pack_reads_like_its_two_lists() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn a_compiled_pack_reads_the_same_with_the_entries_reversed() -> Result<(), Box<dyn Error>> {
+    let words = with_when("ta\t/ke/\t\tprev=ka\n");
+    let volunteers = source("ta\t/te/\n");
+    let files = [
+        (WORDS, words.as_bytes()),
+        (VOLUNTEERS, volunteers.as_bytes()),
+    ];
+    let reversed = manifest(&[VOLUNTEERS, WORDS]);
+    let bytes = compiled_pack(&reversed, &files).map_err(|all| format!("{all:?}"))?;
+    let compiled = load(&reversed, &[("words.bin", &bytes)])?;
+    let parsed = load(&reversed, &files)?;
+    for text in ["ka ta", "ta"] {
+        assert_eq!(said(&compiled, text), said(&parsed, text), "{text}");
+    }
+    assert_eq!(compiled_pack(&both(), &files), Ok(bytes));
+    Ok(())
+}
+
+#[test]
 fn a_volunteer_list_alone_loads_compiled() -> Result<(), Box<dyn Error>> {
     let rows = source("ta\t/ka/\n");
     let only = manifest(&[VOLUNTEERS]);

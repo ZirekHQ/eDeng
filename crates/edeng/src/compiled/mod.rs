@@ -12,7 +12,7 @@ use std::ops::Range;
 
 use self::read::{Cursor, Stored};
 use crate::fold::{fold, FoldTable};
-use crate::lexicon::{declared_lists, spelling, Lexicon, Say, Sorted, WORD_LIST, WORD_LISTS};
+use crate::lexicon::{spelling, Lexicon, Say, Sorted, WORD_LIST, WORD_LISTS};
 use crate::load::format::Manifest;
 use crate::load::{LoadError, Pack, Sounds};
 use crate::when::{Around, Terms};
@@ -249,8 +249,7 @@ impl Phonemizer {
     pub fn compile_pack(pack: &Pack<'_>) -> Result<Vec<u8>, Vec<LoadError>> {
         let (engine, manifest) = Self::without_data(pack).map_err(|error| vec![error])?;
         let lexicon = engine.pack_lexicon(&manifest, pack)?;
-        let first = declared_lists(&manifest).next().unwrap_or(WORD_LIST);
-        let named = |e: LexiconError| vec![LoadError::new(first, e.line, e.message)];
+        let named = |e: LexiconError| vec![LoadError::new(COMPILED_LIST, e.line, e.message)];
         engine.encoded(lexicon).map_err(named)
     }
 

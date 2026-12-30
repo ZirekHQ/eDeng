@@ -2,13 +2,13 @@
 //! word list text.
 
 use std::error::Error;
-use std::fs::{self, DirEntry};
-use std::path::PathBuf;
-use std::{env, io};
+use std::path::{Path, PathBuf};
+use std::{env, fs, io};
 
 use edeng::{Pack, Phonemizer};
 
 const PACK: &str = "pack";
+const FILES: [&str; 3] = ["language.toml", "words.tsv", "volunteers.tsv"];
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed={PACK}");
@@ -17,19 +17,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn file(entry: io::Result<DirEntry>) -> Result<(String, Vec<u8>), String> {
-    let path = entry.map_err(|error| format!("{PACK}: {error}"))?.path();
-    let name = path.file_name().and_then(|name| name.to_str());
-    let name = name.ok_or_else(|| format!("{}: the name is not UTF-8", path.display()))?;
-    let bytes = fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    Ok((name.to_string(), bytes))
+/// The file `name` of the pack, or `None` without the file.
+fn file(name: &'static str) -> Result<Option<(&'static str, Vec<u8>)>, String> {
+    match fs::read(Path::new(PACK).join(name)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        read => read
+            .map(|bytes| Some((name, bytes)))
+            .map_err(|error| format!("{PACK}/{name}: {error}")),
+    }
 }
 
 fn compiled() -> Result<Vec<u8>, Box<dyn Error>> {
-    let entries = fs::read_dir(PACK).map_err(|error| format!("{PACK}: {error}"))?;
-    let files = entries.map(file).collect::<Result<Vec<_>, _>>()?;
-    let files = files.iter().map(|(name, bytes)| (&**name, &**bytes));
-    let files: Vec<_> = files.collect();
+    let files = FILES.into_iter().filter_map(|name| file(name).transpose());
+    let files = files.collect::<Result<Vec<_>, _>>()?;
+    let files: Vec<_> = files
+        .iter()
+        .map(|(name, bytes)| (*name, &**bytes))
+        .collect();
     Phonemizer::compile_pack(&Pack::new(&files)).map_err(|errors| {
         for error in &errors {
             eprintln!("{PACK}/{error}");

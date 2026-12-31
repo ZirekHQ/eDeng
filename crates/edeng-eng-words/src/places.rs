@@ -31,10 +31,13 @@ fn listed(line: usize, first: usize) -> (&'static str, usize) {
 }
 
 /// `message`, a fault of the source file `own`, with each `on line N` of the
-/// joined list as a line of its source file.
+/// joined list as a line of its source file. The text up to the last quoted
+/// value stays as it is: a word or a `say` can read like a line.
 fn relisted(message: &str, own: &str, first: usize) -> String {
-    let mut parts = message.split("on line ");
-    let head = parts.next().unwrap_or_default().to_string();
+    let after_quotes = message.rfind('`').map_or(0, |at| at + 1);
+    let (quoted, plain) = message.split_at(after_quotes);
+    let mut parts = plain.split("on line ");
+    let head = quoted.to_string() + parts.next().unwrap_or_default();
     parts.fold(head, |done, part| {
         done + "on line " + &renumbered(part, own, first)
     })
@@ -103,6 +106,15 @@ mod tests {
         assert_eq!(at(6, 4), want);
         let want = "list/words.tsv:4: `a` is already on line 3 of list/homographs.tsv";
         assert_eq!(at(6, 3), want);
+    }
+
+    #[test]
+    fn a_quoted_value_that_reads_like_a_line_keeps_its_number() {
+        let at = |message| located(("words.tsv", 5), message, "a = 1\n", 3);
+        let message = "bad IPA `/on line 5/`: unknown sound";
+        assert_eq!(at(message), format!("list/words.tsv:3: {message}"));
+        let want = "list/words.tsv:3: `on line 5` is already on line 2";
+        assert_eq!(at("`on line 5` is already on line 4"), want);
     }
 
     fn place(data: &str) -> Result<(&'static str, usize), Box<dyn Error>> {

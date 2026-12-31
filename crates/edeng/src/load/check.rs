@@ -331,10 +331,13 @@ impl Checker<'_, '_> {
     }
 
     /// Checks each space-separated part of a rule example's output: a word
-    /// list reading or a camel-case word has several parts.
+    /// list reading or a camel-case word has several parts. A part with a
+    /// faulty symbol is left out, and so is the whole output when that symbol
+    /// has a space.
     fn example_output(&self, out: &Spanned<String>) -> Result<(), LoadError> {
         let text = out.get_ref();
-        if self.holds_faulty(text) {
+        let mut spaced = self.faulty.iter().filter(|symbol| symbol.contains(' '));
+        if spaced.any(|symbol| holds(text, symbol)) {
             return Ok(());
         }
         let mut parts = text.split(' ').filter(|part| !self.holds_faulty(part));
@@ -480,14 +483,9 @@ impl Checker<'_, '_> {
         self.phonemes(value).map(drop)
     }
 
-    /// Whether `text` holds a symbol that cannot be read. A symbol of marks
-    /// alone counts only when it is the whole text.
+    /// Whether `text` holds a symbol that cannot be read, see [`holds`].
     fn holds_faulty(&self, text: &str) -> bool {
-        let mut faulty = self.faulty.iter().filter(|symbol| !symbol.is_empty());
-        faulty.any(|symbol| match symbol.trim_matches(SYMBOL_MARKS) {
-            "" => text == *symbol,
-            _ => text.contains(symbol),
-        })
+        self.faulty.iter().any(|symbol| holds(text, symbol))
     }
 
     /// How many phonemes `value` holds, or `None` when it holds a symbol that
@@ -502,6 +500,15 @@ impl Checker<'_, '_> {
             self.source
                 .reject(value, format!("bad sounds `{ipa}`: {e}"))
         })
+    }
+}
+
+/// Whether `text` holds `symbol`. A symbol of marks alone counts only when it
+/// is the whole text, and an empty one never counts.
+fn holds(text: &str, symbol: &str) -> bool {
+    match symbol.trim_matches(SYMBOL_MARKS) {
+        "" => !symbol.is_empty() && text == symbol,
+        _ => text.contains(symbol),
     }
 }
 

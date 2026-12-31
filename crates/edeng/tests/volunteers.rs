@@ -65,6 +65,37 @@ fn compiled_pack(manifest: &str, files: &[(&str, &[u8])]) -> Result<Vec<u8>, Vec
     compiled.map_err(|errors| errors.into_iter().map(fault).collect())
 }
 
+fn problems(words: &str, volunteers: &str) -> Vec<Fault> {
+    let manifest = both();
+    let files = [
+        ("language.toml", manifest.as_bytes()),
+        (WORDS, words.as_bytes()),
+        (VOLUNTEERS, volunteers.as_bytes()),
+    ];
+    let found = Phonemizer::check_pack(&Pack::new(&files));
+    found.into_iter().map(fault).collect()
+}
+
+#[test]
+fn a_check_of_the_pack_lists_the_faults_of_both_lists() {
+    let words = source("ta\t/x/\nke\t/te/\nka\t/z/\n");
+    let volunteers = source("te\t/y/\n");
+    let bad = |ipa: &str| format!("bad IPA `/{ipa}/`: unknown symbol at byte 0");
+    let want = [
+        named(WORDS, 2, &bad("x")),
+        named(WORDS, 4, &bad("z")),
+        named(VOLUNTEERS, 2, &bad("y")),
+    ];
+    assert_eq!(problems(&words, &volunteers), want);
+    assert_eq!(refusal(lists(&words, &volunteers)).as_ref(), want.first());
+}
+
+#[test]
+fn a_check_of_the_pack_lists_at_most_100_faults_of_its_lists() {
+    let words = source(&"ta\t/x/\n".repeat(120));
+    assert_eq!(problems(&words, &source("")).len(), 100);
+}
+
 #[test]
 fn both_lists_are_read() -> Result<(), LoadError> {
     let engine = lists(&source("ta\t/ka/\n"), &source("ke\t/te/\n"))?;
@@ -165,6 +196,14 @@ fn a_fault_inside_one_file_reads_as_before() {
 fn a_bad_header_of_volunteers_names_it() {
     let found = refusal(lists(&source(""), "written\n"));
     assert_eq!(found.map(|f| (f.0, f.1)), Some((VOLUNTEERS.to_string(), 1)));
+}
+
+#[test]
+fn a_bad_header_hides_no_faulty_row_and_faults_no_good_one() {
+    let rows = "ta\t/ka/\t\tprev=ka\nta\t/te/\t\t\nke\t/x/\t\tprev=ka\n";
+    let found = problems(&format!("written\tsay\tnotes\twhen\n{rows}"), &source(""));
+    let places: Vec<_> = found.iter().map(|f| (f.0.as_str(), f.1)).collect();
+    assert_eq!(places, [(WORDS, 1), (WORDS, 4)]);
 }
 
 #[test]

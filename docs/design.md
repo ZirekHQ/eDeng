@@ -385,8 +385,8 @@ Alternatives considered for the compiled list:
 - One fault for each rule, class, sound class, boundary, chain example, `[[data]]` entry, suffix and repair, one for each section of notations, fold, tokens, spelling, acronym and numbers, and one for each stress pass. Alternative, every fault of a part: not taken, because a later fault of the same part often follows from the first.
 - At most 100 problems, so a pack with more faults does not list them all. A fault costs a count of the lines before it, and the limit bounds that work. Alternative, no limit: not taken, because a large faulty draft would then stop a page.
 - The first problem is the error that loading gives, and the rest come by line. Alternative, all by line: not taken, because a caller that shows one problem would then get another one than before.
-- A check that reads a faulty part is left out, such as the spelling after a fault in `fold`. A fault that hides other parts of the pack, such as text that is not TOML, comes alone.
-- The faults of the data files show only when the manifest has none. A data file is read with the rules of the manifest, so a faulty manifest would give faults that are not in the data. Alternative, both at once: not taken for that reason.
+- A check that reads a faulty part is left out, such as the spelling after a fault in `fold`, or the conditions under a faulty header of a word list. A fault that hides other parts of the pack, such as text that is not TOML, comes alone.
+- The faults of the data files show only when the manifest has none, one for each faulty row, `words.tsv` first. A data file is read with the rules of the manifest, so a faulty manifest would give faults that are not in the data. Alternative, both at once: not taken for that reason.
 
 ## 11. Testing
 

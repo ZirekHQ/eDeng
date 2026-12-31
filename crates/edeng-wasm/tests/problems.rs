@@ -187,6 +187,30 @@ fn an_example_output_with_a_mark_as_one_part_is_not_a_second_problem() {
 }
 
 #[test]
+fn each_part_of_an_example_output_is_checked_beside_a_faulty_sound() {
+    let pack = with_sounds(r#"["a", "ˈt"]"#, "[]");
+    assert_only_the_sound("ˈt", &pack, &with_example_output("ˈt a"));
+    let problems = check(&format!("{pack}{}", with_example_output("ˈt qq")));
+    assert_eq!(places(&problems), [(None, Some("ˈt")), (Some("b"), None)]);
+}
+
+#[test]
+fn an_example_output_with_a_faulty_sound_that_has_a_space_is_not_a_second_problem() {
+    let pack = with_sounds(r#"["a", "ˈq q"]"#, "[]");
+    assert_only_the_sound("ˈq q", &pack, &with_example_output("a ˈq q"));
+}
+
+#[test]
+fn every_data_entry_that_the_engine_does_not_read_is_a_problem() {
+    let entry = |file: &str| {
+        format!("\n[[data]]\nfile = \"{file}\"\nlicence = \"MIT\"\nsource = \"test\"\n")
+    };
+    let got = messages(&format!("{MANIFEST}{}{}", entry("x.tsv"), entry("y.tsv")));
+    let want = |file: &str| format!("`{file}` is not a data file the engine reads");
+    assert_eq!(got, [want("x.tsv"), want("y.tsv")]);
+}
+
+#[test]
 fn a_sounds_rule_with_a_sound_that_is_only_a_mark_is_not_a_second_problem() {
     for mark in MARKS {
         let pack = with_sounds(&format!(r#"["a", "{mark}"]"#), "[]");

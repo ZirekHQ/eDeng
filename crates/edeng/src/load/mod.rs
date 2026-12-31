@@ -149,17 +149,25 @@ fn faults_of(source: &Source<'_>, manifest: &Manifest) -> Vec<LoadError> {
 }
 
 /// Fails when the manifest declares a data file that the engine does not read.
-pub(crate) fn check_data_read(
+pub(crate) fn check_data_read(manifest: &Manifest, file: (&str, &str)) -> Result<(), LoadError> {
+    let first = unread_data(manifest, file, 1).into_iter().next();
+    first.map_or(Ok(()), Err)
+}
+
+/// The faults of the `[[data]]` entries that the engine does not read, one for
+/// each entry, at most `limit`.
+pub(crate) fn unread_data(
     manifest: &Manifest,
     (name, text): (&str, &str),
-) -> Result<(), LoadError> {
-    let mut files = manifest.data.iter().map(|entry| &entry.file);
-    let unread = files.find(|file| !WORD_LISTS.contains(&file.get_ref().as_str()));
-    unread.map_or(Ok(()), |file| {
+    limit: usize,
+) -> Vec<LoadError> {
+    let source = Source { name, text, limit };
+    let files = manifest.data.iter().map(|entry| &entry.file);
+    let unread = files.filter(|file| !WORD_LISTS.contains(&file.get_ref().as_str()));
+    source.faults(unread.map(|file| {
         let message = format!("`{}` is not a data file the engine reads", file.get_ref());
-        let limit = 1;
-        Err(Source { name, text, limit }.reject(file, message))
-    })
+        Err(source.reject(file, message))
+    }))
 }
 
 /// The faults of the symbols, and the symbols that cannot be read.

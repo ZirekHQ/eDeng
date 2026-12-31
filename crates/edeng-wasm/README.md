@@ -11,7 +11,7 @@ const failures = JSON.parse(check_examples(packToml)); // throws if the pack doe
 const sounds = phonemize(packToml, "a a"); // "a | a"
 ```
 
-- `check` returns a JSON array of `{ "rule": string | null, "sound"?: string, "message": string }`. `rule` is the `match` value of the rule at fault. `sound` is the symbol of the inventory at fault, and the key is absent when no one sound is at fault. The first item is the problem that stops loading, and the rest come by line. There is one item for each rule, class or section at fault, and at most 100 items, so a pack with more faults does not list them all. A fault that hides other parts of the pack, such as text that is not TOML, comes alone.
+- `check` returns a JSON array of `{ "rule": string | null, "sound"?: string, "message": string }`. `rule` is the `match` value of the rule at fault. `sound` is the symbol of the inventory at fault, and the key is absent when no one sound is at fault. The first item is the problem that stops loading, and the rest come by line. There is one item for each rule, class or section at fault, and at most 100 items, so a pack with more faults does not list them all. A check that depends on a faulty part is left out, so more items can appear after that part is fixed. A fault that hides other parts of the pack, such as text that is not TOML, comes alone.
 - `phonemize` puts one space between sounds and ` | ` between words. It leaves out a word without sounds. It throws a string when the pack does not load or cannot read the text.
 - A pack without `[tokens]` gives an error for punctuation.
 - `check` does not run the examples of a pack, so an empty result does not mean that the examples are right. `check_examples` runs them.

@@ -19,7 +19,7 @@ use crate::when::{Around, Terms};
 use crate::{LexiconError, Phonemizer};
 
 /// File name of the compiled word list of a pack.
-const COMPILED_LIST: &str = "words.bin";
+pub(crate) const COMPILED_LIST: &str = "words.bin";
 const MAGIC: &[u8; 4] = b"eDWL";
 const VERSION: u16 = 2;
 /// Bits of the flag byte of a record, one for each condition it has.

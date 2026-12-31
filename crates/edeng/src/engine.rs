@@ -4,7 +4,7 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::acronym::{clause_allows_acronyms, Acronym};
 use crate::boundary::{cut, Boundary};
-use crate::compiled::WordList;
+use crate::compiled::{WordList, COMPILED_LIST};
 use crate::draft::{self, Draft, Sound};
 use crate::fold::{fold, Classes};
 use crate::letters::{apply_letters, joined, Applied, LettersPass};
@@ -286,21 +286,40 @@ impl Phonemizer {
 
     /// The faults that keep `pack` from loading, at most 100, and none when
     /// [`Phonemizer::from_pack`] loads it. The first is the error that
-    /// `from_pack` gives, and the rest come by line. A fault that hides other
-    /// parts of the pack comes alone. The faults of the data files come only
-    /// when the manifest has none.
+    /// `from_pack` gives, and the rest come by line. A check that depends on a
+    /// faulty part is left out, so a later check can find more. A fault that
+    /// hides other parts of the pack comes alone. The faults of the data files
+    /// come only when the manifest has none, those of `words.tsv` first.
     pub fn check_pack(pack: &Pack<'_>) -> Vec<LoadError> {
         let Err(first) = Self::from_pack(pack) else {
             return Vec::new();
         };
         let text = pack.manifest_text();
         let found = text.map(|(name, source)| load::manifest_faults(name, source));
-        let found = found.unwrap_or_default();
-        // The manifest has no fault when the fault is in a data file.
+        let mut found = found.unwrap_or_default();
+        if found.is_empty() {
+            found = Self::data_faults(pack).unwrap_or_default();
+        }
         if found.is_empty() {
             return vec![first];
         }
         found
+    }
+
+    /// The faults of the `[[data]]` entries, at most [`load::MAX_FAULTS`].
+    /// Without any, those of the word lists, and none when the pack holds
+    /// compiled lists. An error when the manifest does not load.
+    fn data_faults(pack: &Pack<'_>) -> Result<Vec<LoadError>, LoadError> {
+        let file = pack.manifest_text()?;
+        let manifest = load::manifest(file.0, file.1)?;
+        let unread = load::unread_data(&manifest, file, load::MAX_FAULTS);
+        if !unread.is_empty() || pack.bytes(COMPILED_LIST).is_some() {
+            return Ok(unread);
+        }
+        let read = Self::compile(&manifest, file).pack_lexicon(&manifest, pack);
+        let mut found = read.err().unwrap_or_default();
+        found.truncate(load::MAX_FAULTS);
+        Ok(found)
     }
 
     /// The engine of `pack` before it reads a data file, and its manifest.

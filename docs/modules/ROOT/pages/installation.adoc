@@ -4,7 +4,7 @@ Releases are pre-releases, and `cargo add` skips them unless you name the versio
 
 [source,shell]
 ----
-cargo add edeng@0.1.0-alpha.1 edeng-kmr@0.1.0-alpha.1
+cargo add edeng@0.2.0-alpha.1 edeng-kmr@0.2.0-alpha.1
 ----
 
 The minimum supported Rust version is 1.85. The library forbids `unsafe` code and builds for `wasm32-unknown-unknown`.

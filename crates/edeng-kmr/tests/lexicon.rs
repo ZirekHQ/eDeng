@@ -1,11 +1,12 @@
 //! The word list of the Kurmanji pack, and caller lists on top of it.
 
 use std::error::Error;
-use std::{fs, io};
 
 use edeng::{Input, Pack, Phonemizer, Sentence};
+use edeng_testkit::{conditional, optional_list, rows};
 
 const WORDS: &str = include_str!("../pack/words.tsv");
+const VOLUNTEERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/pack/volunteers.tsv");
 const MANIFEST: &[u8] = include_bytes!("../pack/language.toml");
 const HEADER: &str = "written\tsay\tnote\n";
 
@@ -79,7 +80,7 @@ fn every_entry_changes_how_its_word_is_said() -> Outcome {
     let manifest = std::str::from_utf8(MANIFEST)?;
     let rules_only = Phonemizer::from_toml_named("language.toml", manifest)?;
     let engine = edeng_kmr::phonemizer()?;
-    let volunteered = String::from_utf8(volunteers()?.unwrap_or_default())?;
+    let volunteered = optional_list(VOLUNTEERS)?.unwrap_or_default();
     let listed = rows("words.tsv", WORDS).chain(rows("volunteers.tsv", &volunteered));
     let unchanged: Vec<_> = listed
         .filter(|(_, row)| !conditional(row))
@@ -91,39 +92,13 @@ fn every_entry_changes_how_its_word_is_said() -> Outcome {
     Ok(())
 }
 
-/// A reading that needs its sentence, so the word alone does not say it.
-fn conditional(row: &str) -> bool {
-    row.split('\t').nth(3).is_some_and(|when| !when.is_empty())
-}
-
-#[test]
-fn only_a_row_with_a_filled_condition_is_conditional() {
-    assert!(conditional("ser\t/sˈɛr/\t\tnext=av"));
-    assert!(!conditional("ser\t/sˈɛr/\t\t"));
-    assert!(!conditional("ser\t/sˈɛr/"));
-}
-
-/// Each row of `list` after its header, with its place in `file`.
-fn rows<'a>(file: &'a str, list: &'a str) -> impl Iterator<Item = (String, &'a str)> {
-    let numbered = list.lines().enumerate().skip(1);
-    numbered.map(move |(at, row)| (format!("{file}:{}", at + 1), row))
-}
-
-/// The volunteer list of the pack, or `None` without the file.
-fn volunteers() -> io::Result<Option<Vec<u8>>> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/pack/volunteers.tsv");
-    match fs::read(path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        read => read.map(Some),
-    }
-}
-
 #[test]
 fn the_pack_holds_a_compiled_list() -> Outcome {
     let engine = edeng_kmr::phonemizer()?;
-    let volunteers = volunteers()?;
+    let volunteers = optional_list(VOLUNTEERS)?;
+    let volunteers = volunteers.as_deref().map(str::as_bytes);
     let mut files = vec![("language.toml", MANIFEST), ("words.tsv", WORDS.as_bytes())];
-    files.extend(volunteers.as_deref().map(|rows| ("volunteers.tsv", rows)));
+    files.extend(volunteers.map(|rows| ("volunteers.tsv", rows)));
     let parsed = Phonemizer::from_pack(&Pack::new(&files))?;
     let rows = WORDS.lines().skip(1).filter_map(|row| row.split_once('\t'));
     for (written, _) in rows {

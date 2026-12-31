@@ -17,7 +17,7 @@ pub(crate) fn located(
         "volunteers.tsv" => ("list/volunteers.tsv", line),
         other => (other, line),
     };
-    format!("{file}:{line}: {}", relisted(message, first))
+    format!("{file}:{line}: {}", relisted(message, file, first))
 }
 
 /// The file and line of `line` of the joined list, whose first `first` lines
@@ -30,19 +30,35 @@ fn listed(line: usize, first: usize) -> (&'static str, usize) {
     }
 }
 
-/// `message` with its `N of words.tsv`, a line of the joined list, as a line of
-/// the source file.
-fn relisted(message: &str, first: usize) -> String {
-    let cut = message
-        .split_once(" of words.tsv")
-        .and_then(|(head, tail)| {
-            let (head, line) = head.rsplit_once(' ')?;
-            Some((head, listed(line.parse().ok()?, first), tail))
-        });
-    cut.map_or_else(
-        || message.to_string(),
-        |(head, (file, line), tail)| format!("{head} {line} of {file}{tail}"),
-    )
+/// `message`, a fault of the source file `own`, with each `on line N` of the
+/// joined list as a line of its source file. The text up to the last quoted
+/// value stays as it is: a word or a `say` can read like a line.
+fn relisted(message: &str, own: &str, first: usize) -> String {
+    let after_quotes = message.rfind('`').map_or(0, |at| at + 1);
+    let (quoted, plain) = message.split_at(after_quotes);
+    let mut parts = plain.split("on line ");
+    let head = quoted.to_string() + parts.next().unwrap_or_default();
+    parts.fold(head, |done, part| {
+        done + "on line " + &renumbered(part, own, first)
+    })
+}
+
+/// `part`, the text after `on line `, with a line of the joined list as the line
+/// of its source file. The file is named unless it is `own`. Text about any
+/// other file stays as it is.
+fn renumbered(part: &str, own: &str, first: usize) -> String {
+    let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
+    let digits = part.strip_suffix(rest).unwrap_or_default();
+    let Ok(line) = digits.parse() else {
+        return part.to_string();
+    };
+    let (file, line) = listed(line, first);
+    match rest.strip_prefix(" of words.tsv") {
+        Some(tail) => format!("{line} of {file}{tail}"),
+        None if rest.starts_with(" of ") || own == "list/volunteers.tsv" => part.to_string(),
+        None if file == own => format!("{line}{rest}"),
+        None => format!("{line} of {file}{rest}"),
+    }
 }
 
 /// The file and line in that file of `line` of the joined manifest, where
@@ -78,6 +94,27 @@ mod tests {
         let want = "list/volunteers.tsv:2: \
             `a` on line 2 of volunteers.tsv is already on line 3 of list/words.tsv";
         assert_eq!(found, want);
+    }
+
+    #[test]
+    fn a_word_that_is_twice_names_both_lines_of_their_files() {
+        let at = |line, first| {
+            let message = format!("`a` is already on line {first}");
+            located(("words.tsv", line), &message, "a = 1\n", 3)
+        };
+        let want = "list/words.tsv:4: `a` is already on line 2";
+        assert_eq!(at(6, 4), want);
+        let want = "list/words.tsv:4: `a` is already on line 3 of list/homographs.tsv";
+        assert_eq!(at(6, 3), want);
+    }
+
+    #[test]
+    fn a_quoted_value_that_reads_like_a_line_keeps_its_number() {
+        let at = |message| located(("words.tsv", 5), message, "a = 1\n", 3);
+        let message = "bad IPA `/on line 5/`: unknown sound";
+        assert_eq!(at(message), format!("list/words.tsv:3: {message}"));
+        let want = "list/words.tsv:3: `on line 5` is already on line 2";
+        assert_eq!(at("`on line 5` is already on line 4"), want);
     }
 
     fn place(data: &str) -> Result<(&'static str, usize), Box<dyn Error>> {

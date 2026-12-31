@@ -644,6 +644,31 @@ fn the_rule_that_exceeds_the_context_budget_is_named() {
     assert_eq!(got.as_deref(), Some("a"));
 }
 
+fn problems(manifest: &str) -> Vec<String> {
+    let files = [("language.toml", manifest.as_bytes())];
+    let found = Phonemizer::check_pack(&Pack::new(&files));
+    found.into_iter().map(|e| e.message).collect()
+}
+
+#[test]
+fn the_budget_of_rules_with_a_fault_is_not_a_second_problem() {
+    let mut rules = sound_rules_at_the_budget();
+    rules.push(sound_rule("a", "right = [\"t\"]"));
+    rules.push(sound_rule("o", "right = [\"@Nope\"]"));
+    assert_eq!(
+        problems(&sounds_pack(&rules)),
+        ["unknown sound class `@Nope`"]
+    );
+}
+
+#[test]
+fn the_growth_of_faulty_passes_is_not_a_second_problem() {
+    let empty = "\n[[pass]]\ntype = \"sounds\"\n";
+    let long = [lengthening("aaaa"), lengthening("aaaaa")].concat();
+    let got = problems(&format!("{HEAD}{long}{empty}{TAIL}"));
+    assert_eq!(got, ["a sounds pass has no rules"]);
+}
+
 #[test]
 fn a_deleting_sounds_pass_does_not_lift_the_length_limit() {
     let text = format!(

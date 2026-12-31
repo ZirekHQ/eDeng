@@ -288,7 +288,7 @@ fn read_into(
         list,
         sounds,
         format,
-        conditions: header.unwrap_or(false),
+        conditions: header.ok(),
     };
     let rows = lines.filter(|(_, row)| !row.trim().is_empty());
     errors.extend(rows.filter_map(|row| row_fault(row, &reader, lexicon)));
@@ -300,11 +300,12 @@ struct Reader<'a> {
     list: &'static str,
     sounds: &'a Sounds<'a>,
     format: &'a TokenFormat,
-    /// Whether the header has a `when` column.
-    conditions: bool,
+    /// Whether the header has a `when` column, and none for a faulty header.
+    conditions: Option<bool>,
 }
 
-/// Adds the row to `lexicon`, or says why it cannot.
+/// Adds the row to `lexicon`, or says why it cannot. Under a faulty header the
+/// row is checked without its condition and not added.
 fn row_fault(
     (line, row): (usize, &str),
     reader: &Reader<'_>,
@@ -315,8 +316,10 @@ fn row_fault(
         list: reader.list,
         line,
     };
-    let added =
-        read.and_then(|(written, when, say)| lexicon.add(written, Reading { place, when, say }));
+    let added = read.and_then(|(written, when, say)| match reader.conditions {
+        Some(_) => lexicon.add(written, Reading { place, when, say }),
+        None => Ok(()),
+    });
     added.err().map(|message| LexiconError { line, message })
 }
 
@@ -334,14 +337,19 @@ fn header(first: Option<(usize, &str)>) -> Result<bool, LexiconError> {
 }
 
 fn columns<'r>(row: &'r str, reader: &Reader<'_>) -> Result<(&'r str, When, Say), String> {
-    let width = if reader.conditions { 4 } else { 3 };
+    let width = if reader.conditions == Some(false) {
+        3
+    } else {
+        4
+    };
     let cells: Vec<&str> = row.split('\t').take(width + 1).collect();
     let (Some(&written), Some(&say), true) = (cells.first(), cells.get(1), cells.len() <= width)
     else {
         return Err("expected `written`, `say` and an optional note, separated by tabs".into());
     };
     check_written(written, reader.format)?;
-    let when = condition(cells.get(3).copied().unwrap_or_default(), reader)?;
+    let when = reader.conditions.and(cells.get(3).copied());
+    let when = condition(when.unwrap_or_default(), reader)?;
     let say = read_say(say, reader.sounds, reader.format.fold_table())?;
     Ok((written, when, say))
 }
@@ -464,7 +472,8 @@ impl Phonemizer {
     /// `when`, then one reading per line, separated by tabs. A `say` between
     /// slashes is IPA. Any other `say` is a respelling and holds no slash. A
     /// word may have several readings, each with its own `when`. Every faulty
-    /// line is reported.
+    /// line is reported. Under a faulty header the conditions and the repeated
+    /// words are not checked.
     pub fn parse_lexicon(&self, source: &str) -> Result<Lexicon, Vec<LexiconError>> {
         let mut lexicon = self.empty_lexicon();
         let errors = self.read_list(&mut lexicon, (WORD_LIST, source));

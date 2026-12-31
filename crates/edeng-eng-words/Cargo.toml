@@ -20,6 +20,7 @@ edeng-eng = { path = "../edeng-eng" }
 
 [dev-dependencies]
 edeng-eng = { path = "../edeng-eng" }
+edeng-testkit = { path = "../edeng-testkit" }
 
 [lints]
 workspace = true

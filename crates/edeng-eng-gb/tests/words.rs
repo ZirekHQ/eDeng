@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 use std::error::Error;
 
 use edeng::{Input, Phonemizer, Sentence};
+use edeng_testkit::{optional_list, rows};
 
 const LIST: &str = include_str!("../pack/words.tsv");
+const VOLUNTEERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/pack/volunteers.tsv");
 const LIMIT: usize = 10 * 1024 * 1024;
 const MARKS: [char; 2] = ['ˈ', 'ˌ'];
 const VOWEL_STARTS: &str = "iɪɛæɑɒɔʊuʌɜəea";
@@ -27,24 +29,37 @@ fn dropped(say: &str) -> String {
     say.chars().enumerate().filter_map(heard).collect()
 }
 
-/// The word and the sounds of a row that has no condition.
+/// The word and the sounds of a row that has no condition and is no respelling.
 fn entry(row: &str) -> Option<(&str, &str)> {
     let cells: Vec<_> = row.split('\t').collect();
     let (word, say) = (cells.first()?, cells.get(1)?);
+    let sounds = say.strip_prefix('/')?.strip_suffix('/')?;
     cells
         .get(3)
-        .is_none()
-        .then_some((*word, say.trim_matches('/')))
+        .is_none_or(|when| when.is_empty())
+        .then_some((*word, sounds))
+}
+
+#[test]
+fn an_entry_is_a_row_with_sounds_and_no_condition() {
+    assert_eq!(entry("boat\t/bˈəʊt/"), Some(("boat", "bˈəʊt")));
+    assert_eq!(entry("boat\t/bˈəʊt/\t\t"), Some(("boat", "bˈəʊt")));
+    assert_eq!(entry("boat\t/bˈəʊt/\t\tprev=a"), None);
+    assert_eq!(entry("boat\tbote\t"), None);
 }
 
 #[test]
 fn every_listed_word_says_its_entry() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng_gb::phonemizer()?;
-    let entries: Vec<_> = LIST.lines().skip(1).filter_map(entry).collect();
+    let volunteered = optional_list(VOLUNTEERS)?.unwrap_or_default();
+    let listed = rows("words.tsv", LIST).chain(rows("volunteers.tsv", &volunteered));
+    let entries: Vec<_> = listed
+        .filter_map(|(place, row)| Some((place, entry(row)?)))
+        .collect();
     assert!(entries.len() > 100_000, "{}", entries.len());
     let said = entries
         .iter()
-        .map(|(word, say)| (word, read(&engine, word), dropped(say)));
+        .map(|(place, (word, say))| (place, read(&engine, word), dropped(say)));
     let differs: Vec<_> = said.filter(|(_, got, want)| got != want).take(20).collect();
     assert_eq!(differs, []);
     Ok(())

@@ -102,7 +102,7 @@ impl Checker<'_, '_> {
     ) -> Result<(), LoadError> {
         let text = sound.get_ref();
         let mut vowels = manifest.inventory.vowels.iter();
-        if vowels.any(|vowel| vowel.get_ref() == text) {
+        if self.sounds.is_vowel(text) || vowels.any(|vowel| vowel.get_ref() == text) {
             return Ok(());
         }
         let message = format!("`{text}` in `{key}` is not a vowel of the inventory");

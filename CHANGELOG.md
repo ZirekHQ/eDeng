@@ -4,6 +4,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `edeng` adds `Phonemizer::check_pack`, which returns every fault that keeps a pack from loading, and the field `LoadError::sound`, the symbol of the inventory at fault (#235).
+- `edeng-wasm` adds the field `Problem::sound`, and the key `sound` in the JSON of `check` when one sound is at fault (#235).
+- `edeng-testkit` adds `rows`, `conditional` and `optional_list`, which read the rows of a word list in the tests of a pack (#235).
+
+### Changed
+
+- `check` of `edeng-wasm` returns every problem at its own place, at most 100, in place of the first one only. The first problem stays the one that stops loading, and the rest come by line. There is one problem for each rule, class or section at fault. A check that depends on a faulty part is left out, so more problems can appear after that part is fixed. The problems of the data files show only when the manifest has none (#235).
+- The error about a word that is twice in the English word list gives both line numbers of their files (#235).
+
 ## [0.2.0-alpha.1] - 2026-12-31
 
 ### Added

@@ -21,6 +21,8 @@ pub use nearest::{map_to, map_to_json, nearest, nearest_json, Mapped, UnknownSou
 pub struct Problem {
     /// The `match` value of the rule at fault, if one rule is at fault.
     pub rule: Option<String>,
+    /// The symbol of the inventory at fault, if one symbol is at fault.
+    pub sound: Option<String>,
     /// The whole `file:line: message` text of the fault.
     pub message: String,
 }
@@ -30,6 +32,7 @@ impl From<LoadError> for Problem {
         Self {
             message: error.to_string(),
             rule: error.rule,
+            sound: error.sound,
         }
     }
 }
@@ -73,17 +76,15 @@ pub fn check_examples(pack_toml: &str) -> Result<Vec<ExampleFailure>, String> {
     Ok(failures.map(ExampleFailure::from).collect())
 }
 
-/// The problems of a draft pack. Loading stops at the first one, so there is at
-/// most one.
+/// The problems of a draft pack, as [`Phonemizer::check_pack`] finds them: at
+/// most 100, first the one that stops loading and the rest by line.
 ///
 /// It does not run the examples of the pack, so an empty result does not mean
 /// that the examples are right. [`check_examples`] runs them.
 pub fn check(pack_toml: &str) -> Vec<Problem> {
-    load(pack_toml)
-        .err()
-        .map(Problem::from)
-        .into_iter()
-        .collect()
+    let files = files(pack_toml);
+    let faults = Phonemizer::check_pack(&Pack::new(&files));
+    faults.into_iter().map(Problem::from).collect()
 }
 
 /// Reads `text` with a draft pack. One space separates the sounds of a word,
@@ -106,8 +107,9 @@ pub fn phonemize(pack_toml: &str, text: &str) -> Result<String, String> {
     Ok(words.collect::<Vec<_>>().join(" | "))
 }
 
-/// [`check`] for JavaScript: a JSON array of objects with the keys `rule`,
-/// a string or `null`, and `message`.
+/// [`check`] for JavaScript: a JSON array of objects with the keys `rule`, a
+/// string or `null`, and `message`, and the key `sound`, a string, when one
+/// sound is at fault.
 #[wasm_bindgen(js_name = check)]
 pub fn check_json(pack_toml: &str) -> String {
     let problems: Vec<String> = check(pack_toml).iter().map(object).collect();
@@ -150,8 +152,11 @@ fn sound(phoneme: &Phoneme) -> String {
 
 fn object(problem: &Problem) -> String {
     let rule = nullable(problem.rule.as_deref());
+    let sound = problem.sound.as_deref();
+    let sound = sound.map(|symbol| format!(r#""sound":{},"#, string(symbol)));
+    let sound = sound.unwrap_or_default();
     let message = string(&problem.message);
-    format!(r#"{{"rule":{rule},"message":{message}}}"#)
+    format!(r#"{{"rule":{rule},{sound}"message":{message}}}"#)
 }
 
 fn failure_object(failure: &ExampleFailure) -> String {

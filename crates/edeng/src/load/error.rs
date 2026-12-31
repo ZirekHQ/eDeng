@@ -13,6 +13,8 @@ pub struct LoadError {
     pub message: String,
     /// The `match` value of the rule at fault, if one rule is at fault.
     pub rule: Option<String>,
+    /// The symbol of the inventory at fault, if one symbol is at fault.
+    pub sound: Option<String>,
 }
 
 impl LoadError {
@@ -22,6 +24,14 @@ impl LoadError {
             line,
             message: message.into(),
             rule: None,
+            sound: None,
+        }
+    }
+
+    pub(crate) fn of_sound(self, symbol: &str) -> Self {
+        Self {
+            sound: Some(symbol.to_string()),
+            ..self
         }
     }
 

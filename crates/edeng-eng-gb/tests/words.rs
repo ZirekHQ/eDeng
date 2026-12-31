@@ -28,14 +28,15 @@ fn dropped(say: &str) -> String {
     say.chars().enumerate().filter_map(heard).collect()
 }
 
-/// The word and the sounds of a row that has no condition.
+/// The word and the sounds of a row that has no condition and is no respelling.
 fn entry(row: &str) -> Option<(&str, &str)> {
     let cells: Vec<_> = row.split('\t').collect();
     let (word, say) = (cells.first()?, cells.get(1)?);
+    let sounds = say.strip_prefix('/')?.strip_suffix('/')?;
     cells
         .get(3)
-        .is_none()
-        .then_some((*word, say.trim_matches('/')))
+        .is_none_or(|when| when.is_empty())
+        .then_some((*word, sounds))
 }
 
 /// The volunteer list of the pack, or nothing without the file.
@@ -52,6 +53,14 @@ fn rows<'a>(file: &'a str, list: &'a str) -> impl Iterator<Item = (String, &'a s
     let numbered = list.lines().enumerate().skip(1);
     let filled = numbered.filter(|(_, row)| !row.is_empty());
     filled.map(move |(at, row)| (format!("{file}:{}", at + 1), row))
+}
+
+#[test]
+fn an_entry_is_a_row_with_sounds_and_no_condition() {
+    assert_eq!(entry("boat\t/bˈəʊt/"), Some(("boat", "bˈəʊt")));
+    assert_eq!(entry("boat\t/bˈəʊt/\t\t"), Some(("boat", "bˈəʊt")));
+    assert_eq!(entry("boat\t/bˈəʊt/\t\tprev=a"), None);
+    assert_eq!(entry("boat\tbote\t"), None);
 }
 
 #[test]

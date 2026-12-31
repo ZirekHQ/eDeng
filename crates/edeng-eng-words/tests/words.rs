@@ -43,10 +43,9 @@ fn conditional(row: &str) -> bool {
     row.split('\t').nth(3).is_some_and(|when| !when.is_empty())
 }
 
+/// How `row` differs from what the engine says. A respelling names no sounds to compare.
 fn fault(engine: &Phonemizer, place: &str, row: &str) -> Option<String> {
-    let Some((word, want)) = entry(row) else {
-        return Some(format!("{place}: `{row}` is not an entry"));
-    };
+    let (word, want) = entry(row)?;
     if conditional(row) {
         return None;
     }
@@ -71,13 +70,14 @@ fn every_listed_word_says_its_entry() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn a_volunteer_row_is_checked_unless_it_has_a_condition() -> Result<(), Box<dyn Error>> {
+fn a_volunteer_row_with_sounds_is_checked_unless_it_has_a_condition() -> Result<(), Box<dyn Error>>
+{
     let engine = edeng_eng_words::phonemizer()?;
     let found = |row| fault(&engine, "volunteers.tsv:2", row).is_some();
     assert!(found("colonel\t/ə/\t"));
     assert!(found("colonel\t/ə/\t\t"));
-    assert!(!found("colonel\t/ə/\t\tafter:to"));
-    assert!(found("colonel\tə\t\tafter:to"));
+    assert!(!found("colonel\t/ə/\t\tprev=to"));
+    assert!(!found("colonel\tkernel\t"));
     Ok(())
 }
 

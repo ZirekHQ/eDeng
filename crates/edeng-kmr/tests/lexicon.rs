@@ -82,12 +82,25 @@ fn every_entry_changes_how_its_word_is_said() -> Outcome {
     let volunteered = String::from_utf8(volunteers()?.unwrap_or_default())?;
     let listed = rows("words.tsv", WORDS).chain(rows("volunteers.tsv", &volunteered));
     let unchanged: Vec<_> = listed
+        .filter(|(_, row)| !conditional(row))
         .filter_map(|(place, row)| Some((place, row.split_once('\t')?.0)))
         .filter(|(_, written)| read(&engine, written) == read(&rules_only, written))
         .collect();
     assert_eq!(unchanged, []);
     assert!(WORDS.lines().count() > 1);
     Ok(())
+}
+
+/// A reading that needs its sentence, so the word alone does not say it.
+fn conditional(row: &str) -> bool {
+    row.split('\t').nth(3).is_some_and(|when| !when.is_empty())
+}
+
+#[test]
+fn only_a_row_with_a_filled_condition_is_conditional() {
+    assert!(conditional("ser\t/sˈɛr/\t\tnext=av"));
+    assert!(!conditional("ser\t/sˈɛr/\t\t"));
+    assert!(!conditional("ser\t/sˈɛr/"));
 }
 
 /// Each row of `list` after its header, with its place in `file`.

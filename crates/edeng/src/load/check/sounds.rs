@@ -10,9 +10,10 @@ const STRESS_MARKS: [char; 2] = ['ˈ', 'ˌ'];
 const MAX_GROWTH: usize = 16;
 
 impl Checker<'_, '_> {
-    pub(super) fn sound_class_members(&self) -> Result<(), LoadError> {
-        let mut classes = self.sound_classes.into_iter().flatten();
-        classes.try_for_each(|(name, members)| self.sound_class(name, members))
+    pub(super) fn sound_class_members(&self) -> Vec<LoadError> {
+        let classes = self.sound_classes.into_iter().flatten();
+        let classes = classes.map(|(name, members)| self.sound_class(name, members));
+        self.source.faults(classes)
     }
 
     fn sound_class(&self, name: &str, members: &List) -> Result<(), LoadError> {
@@ -20,7 +21,10 @@ impl Checker<'_, '_> {
             let message = format!("sound class `{name}` is empty");
             return Err(self.source.reject(members, message));
         }
-        members.get_ref().iter().try_for_each(|member| {
+        let members = members.get_ref().iter();
+        let mut members =
+            members.filter(|member| !self.faulty.contains(&member.get_ref().as_str()));
+        members.try_for_each(|member| {
             let text = member.get_ref();
             symbol_fault(text, self.sounds).map_or(Ok(()), |fault| {
                 let message = format!("`{text}` in sound class `{name}`: {fault}");
@@ -53,18 +57,13 @@ impl Checker<'_, '_> {
         })
     }
 
-    pub(super) fn sound_rules(&self, pass: &Pass) -> Result<(), LoadError> {
+    pub(super) fn sound_rules(&self, pass: &Pass) -> Vec<LoadError> {
         let (rules, clause) = (&pass.rules, pass.scope.is_some());
-        if rules.is_empty() {
-            let message = "a sounds pass has no rules";
-            return Err(self.source.reject(&pass.kind, message));
-        }
-        let mut each = rules.iter();
-        each.try_for_each(|rule| {
+        let found = self.source.faults(rules.iter().map(|rule| {
             let checked = self.sound_rule(rule, clause);
             checked.map_err(|e| at_fault(e, rule))
-        })?;
-        self.context_budget(rules, "character")
+        }));
+        self.or_over_budget(found, rules, "character")
     }
 
     /// Rejects sounds passes whose rules together can make a reading more
@@ -89,17 +88,19 @@ impl Checker<'_, '_> {
         Ok(())
     }
 
+    /// The rule that grows a reading most, among those whose sounds can be read.
     fn largest_growth<'r>(
         &self,
         rules: &'r [Spanned<Rule>],
     ) -> Result<Option<(usize, &'r Spanned<Rule>)>, LoadError> {
         let growth = |rule: &'r Spanned<Rule>| {
-            let matched = self.phonemes(&rule.get_ref().pattern)?.max(1);
+            let matched = self.phonemes(&rule.get_ref().pattern)?;
             let written = self.phonemes(&rule.get_ref().sounds)?;
-            Ok((written.div_ceil(matched), rule))
+            let counts = matched.zip(written);
+            Ok(counts.map(|(matched, written)| (written.div_ceil(matched.max(1)), rule)))
         };
         let grown: Result<Vec<_>, LoadError> = rules.iter().map(growth).collect();
-        Ok(grown?.into_iter().max_by_key(|(most, _)| *most))
+        Ok(grown?.into_iter().flatten().max_by_key(|(most, _)| *most))
     }
 
     fn sound_rule(&self, spanned: &Spanned<Rule>, clause: bool) -> Result<(), LoadError> {
@@ -132,7 +133,8 @@ impl Checker<'_, '_> {
     }
 
     fn rewritten_sounds(&self, sounds: &Spanned<String>) -> Result<(), LoadError> {
-        if sounds.get_ref().contains(STRESS_MARKS) {
+        let text = sounds.get_ref();
+        if text.contains(STRESS_MARKS) && !self.holds_faulty(text) {
             let message = "a sounds rule writes no stress mark";
             return Err(self.source.reject(sounds, message));
         }
@@ -148,12 +150,13 @@ impl Checker<'_, '_> {
         if marks.contains(&text) {
             return Ok(());
         }
-        if text == BOUNDARY {
-            let message = "`#` needs `scope = \"clause\"` in its pass";
-            return Err(self.source.error(at, message));
-        }
         match text.strip_prefix('!').unwrap_or(text).strip_prefix('@') {
             Some(name) => self.known_sound_class(name, at),
+            None if self.holds_faulty(text) => Ok(()),
+            None if text == BOUNDARY => {
+                let message = "`#` needs `scope = \"clause\"` in its pass";
+                Err(self.source.error(at, message))
+            }
             None if text.contains(CONTEXT_MARKS) || text.contains(BOUNDARY) => {
                 let message = format!("misplaced mark in context item `{text}`");
                 Err(self.source.error(at, message))
@@ -172,8 +175,12 @@ impl Checker<'_, '_> {
     }
 
     /// Accepts inventory symbols without stress marks, at most
-    /// [`Self::LITERAL_CHARS`] characters.
+    /// [`Self::LITERAL_CHARS`] characters. Text that holds a faulty symbol
+    /// passes, because the symbol has its own fault.
     fn unstressed(&self, text: &str, at: usize) -> Result<(), LoadError> {
+        if self.holds_faulty(text) {
+            return Ok(());
+        }
         self.short(text, at)?;
         if text.contains(STRESS_MARKS) {
             let message = format!("`{text}` holds a stress mark");

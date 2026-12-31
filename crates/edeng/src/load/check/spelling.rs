@@ -81,8 +81,9 @@ impl Checker<'_, '_> {
             return Err(self.source.reject(name, message));
         }
         let counts = parts.iter().map(|part| self.phonemes(part));
-        let count = counts.sum::<Result<usize, _>>()?;
-        self.name_length(name, count)
+        let counts = counts.collect::<Result<Vec<_>, _>>()?;
+        let count = counts.into_iter().sum::<Option<usize>>();
+        count.map_or(Ok(()), |count| self.name_length(name, count))
     }
 
     fn name_length<T>(&self, name: &Spanned<T>, count: usize) -> Result<(), LoadError> {

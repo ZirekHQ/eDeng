@@ -284,6 +284,25 @@ impl Phonemizer {
         Self::with_data(&manifest, (name, source), pack)
     }
 
+    /// The faults that keep `pack` from loading, at most 100, and none when
+    /// [`Phonemizer::from_pack`] loads it. The first is the error that
+    /// `from_pack` gives, and the rest come by line. A fault that hides other
+    /// parts of the pack comes alone. The faults of the data files come only
+    /// when the manifest has none.
+    pub fn check_pack(pack: &Pack<'_>) -> Vec<LoadError> {
+        let Err(first) = Self::from_pack(pack) else {
+            return Vec::new();
+        };
+        let text = pack.manifest_text();
+        let found = text.map(|(name, source)| load::manifest_faults(name, source));
+        let found = found.unwrap_or_default();
+        // The manifest has no fault when the fault is in a data file.
+        if found.is_empty() {
+            return vec![first];
+        }
+        found
+    }
+
     /// The engine of `pack` before it reads a data file, and its manifest.
     /// Errors when the manifest does not load, or declares a data file the
     /// engine does not read.

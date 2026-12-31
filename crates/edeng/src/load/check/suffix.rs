@@ -11,15 +11,23 @@ use crate::load::LoadError;
 const SECTIONS: usize = 64;
 
 impl Checker<'_, '_> {
-    pub(super) fn endings(&self, manifest: &Manifest) -> Result<(), LoadError> {
+    /// A list over its limit is not read further.
+    pub(super) fn endings(&self, manifest: &Manifest) -> Vec<LoadError> {
+        if let Err(fault) = self.ending_limits(manifest) {
+            return vec![fault];
+        }
+        let stress = std::iter::once_with(|| self.stress_allows_suffixes(manifest));
+        let repairs = manifest.repairs.values().flatten();
+        let repairs = repairs.map(|repair| self.repair(repair));
+        let suffixes = manifest.suffixes.iter();
+        let suffixes = suffixes.map(|suffix| self.ending(manifest, suffix));
+        self.source.faults(stress.chain(repairs).chain(suffixes))
+    }
+
+    fn ending_limits(&self, manifest: &Manifest) -> Result<(), LoadError> {
         let mut lists = manifest.repairs.values();
         lists.try_for_each(|list| self.within(list, "repairs"))?;
-        self.within(&manifest.suffixes, "suffixes")?;
-        self.stress_allows_suffixes(manifest)?;
-        let mut repairs = manifest.repairs.values().flatten();
-        repairs.try_for_each(|repair| self.repair(repair))?;
-        let mut suffixes = manifest.suffixes.iter();
-        suffixes.try_for_each(|suffix| self.ending(manifest, suffix))
+        self.within(&manifest.suffixes, "suffixes")
     }
 
     fn within<T>(&self, list: &[Spanned<T>], kind: &str) -> Result<(), LoadError> {
@@ -102,8 +110,9 @@ impl Checker<'_, '_> {
     /// last sound without stress.
     fn last_sound(&self, sound: &Spanned<String>) -> Result<(), LoadError> {
         let fault = match self.phonemes(sound)? {
-            1 if !sound.get_ref().contains(['ˈ', 'ˌ']) => return Ok(()),
-            1 => "has a stress mark",
+            None => return Ok(()),
+            Some(1) if !sound.get_ref().contains(['ˈ', 'ˌ']) => return Ok(()),
+            Some(1) => "has a stress mark",
             _ => "is not one sound",
         };
         let message = format!("`{}` {fault}", sound.get_ref());

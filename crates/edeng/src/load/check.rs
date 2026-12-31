@@ -20,66 +20,100 @@ use crate::fold::lower;
 use crate::LoadError;
 
 const CONTEXT_MARKS: [char; 4] = ['!', '@', '^', '$'];
+const SYMBOL_MARKS: [char; 3] = ['ˈ', 'ˌ', '#'];
 
 struct Checker<'a, 's> {
     source: &'a Source<'s>,
     sounds: &'a Sounds<'a>,
+    /// The symbols of the inventory that cannot be read.
+    faulty: &'a [&'a str],
     classes: Option<&'a BTreeMap<String, List>>,
     sound_classes: Option<&'a BTreeMap<String, List>>,
     context_boundary: bool,
 }
 
+/// The first faults of each section, one for each part that stands alone, in
+/// the order the sections are checked. `faulty` holds the symbols of the
+/// inventory that cannot be read, see [`Checker::holds_faulty`].
 pub(super) fn sections(
     source: &Source<'_>,
     manifest: &Manifest,
     sounds: &Sounds<'_>,
-) -> Result<(), LoadError> {
+    faulty: &[&str],
+) -> Vec<LoadError> {
     let boundary = manifest.boundary.as_ref();
-    Checker {
+    let checker = Checker {
         source,
         sounds,
+        faulty,
         classes: manifest.classes.as_ref(),
         sound_classes: manifest.sound_classes.as_ref(),
         context_boundary: boundary.is_some_and(|b| b.context.is_some()),
-    }
-    .manifest(manifest)
+    };
+    [
+        checker.declarations(manifest),
+        checker.rule_sections(manifest),
+        checker.readings(manifest),
+    ]
+    .concat()
 }
 
 impl Checker<'_, '_> {
-    fn manifest(&self, manifest: &Manifest) -> Result<(), LoadError> {
-        self.notations(manifest)?;
-        self.letters(manifest)?;
-        self.sound_class_members()?;
-        self.boundaries(manifest)?;
-        self.passes(manifest)?;
-        self.endings(manifest)?;
-        self.spelling(manifest)?;
-        self.acronym(manifest)?;
-        self.numbers(manifest)?;
-        self.chain_examples(&manifest.examples)?;
-        self.data(&manifest.data)
+    fn declarations(&self, manifest: &Manifest) -> Vec<LoadError> {
+        // A notation is checked against the symbols, so its faults would follow.
+        let readable = self.faulty.is_empty();
+        let notations = readable.then(|| self.notations(manifest));
+        let classes = self.classes.into_iter().flatten();
+        let classes = classes.map(|(name, members)| self.class(name, members));
+        let tokens = self.token_marks(manifest);
+        let fold = std::iter::once_with(|| self.folding(manifest));
+        let first = notations.into_iter().chain(fold).chain(classes);
+        self.source.faults(first.chain([tokens]))
     }
 
-    fn chain_examples(&self, examples: &[Spanned<format::Example>]) -> Result<(), LoadError> {
-        examples.iter().try_for_each(|example| {
+    fn rule_sections(&self, manifest: &Manifest) -> Vec<LoadError> {
+        [
+            self.sound_class_members(),
+            self.boundaries(manifest),
+            self.passes(manifest),
+            self.endings(manifest),
+        ]
+        .concat()
+    }
+
+    fn readings(&self, manifest: &Manifest) -> Vec<LoadError> {
+        // These read the fold table and the marks, so a fault there would follow.
+        let spelling = self.folding(manifest).is_ok();
+        let spelling = spelling.then(|| self.spelling(manifest));
+        let numbers = self.token_marks(manifest).is_ok();
+        let numbers = numbers.then(|| self.numbers(manifest));
+        let sections = spelling.into_iter().chain([self.acronym(manifest)]);
+        let mut found = self.source.faults(sections.chain(numbers));
+        found.extend(self.chain_examples(&manifest.examples));
+        found.extend(self.data(&manifest.data));
+        found
+    }
+
+    fn chain_examples(&self, examples: &[Spanned<format::Example>]) -> Vec<LoadError> {
+        self.source.faults(examples.iter().map(|example| {
             self.filled(&example.get_ref().text, "text")?;
             self.filled(&example.get_ref().out, "out")
-        })
+        }))
     }
 
-    fn letters(&self, manifest: &Manifest) -> Result<(), LoadError> {
-        if let Some(fold) = &manifest.fold {
-            self.filled(&fold.alphabet, "alphabet")?;
-            self.words(&fold.map, "map")?;
-            self.map_keys(&fold.map)?;
-            self.map_values(&fold.map)?;
-        }
-        let mut classes = self.classes.into_iter().flatten();
-        classes.try_for_each(|(name, members)| self.class(name, members))?;
-        manifest
-            .tokens
-            .as_ref()
-            .map_or(Ok(()), |tokens| self.tokens(tokens))
+    fn folding(&self, manifest: &Manifest) -> Result<(), LoadError> {
+        let Some(fold) = &manifest.fold else {
+            return Ok(());
+        };
+        self.filled(&fold.alphabet, "alphabet")?;
+        self.words(&fold.map, "map")?;
+        self.map_keys(&fold.map)?;
+        self.map_values(&fold.map)
+    }
+
+    fn token_marks(&self, manifest: &Manifest) -> Result<(), LoadError> {
+        let tokens = manifest.tokens.as_ref();
+        tokens.map_or(Ok(()), |tokens| self.tokens(tokens))
     }
 
     fn map_keys(&self, map: &Words) -> Result<(), LoadError> {
@@ -116,14 +150,11 @@ impl Checker<'_, '_> {
         })
     }
 
-    fn boundaries(&self, manifest: &Manifest) -> Result<(), LoadError> {
-        let Some(boundaries) = &manifest.boundary else {
-            return Ok(());
-        };
-        [&boundaries.context, &boundaries.stress]
-            .into_iter()
-            .flatten()
-            .try_for_each(|boundary| self.suffixes(boundary))
+    fn boundaries(&self, manifest: &Manifest) -> Vec<LoadError> {
+        let all = manifest.boundary.iter();
+        let all = all.flat_map(|one| [&one.context, &one.stress]).flatten();
+        self.source
+            .faults(all.map(|boundary| self.suffixes(boundary)))
     }
 
     fn suffixes(&self, boundary: &Boundary) -> Result<(), LoadError> {
@@ -149,28 +180,46 @@ impl Checker<'_, '_> {
             .is_some_and(|classes| classes.contains_key(name))
     }
 
-    fn passes(&self, manifest: &Manifest) -> Result<(), LoadError> {
-        self.pass_order(&manifest.passes)?;
-        let mut passes = manifest.passes.iter();
-        passes.try_for_each(|pass| self.pass(manifest, pass))?;
-        self.sounds_growth(&manifest.passes)
+    fn passes(&self, manifest: &Manifest) -> Vec<LoadError> {
+        let order = std::iter::once_with(|| self.pass_order(&manifest.passes));
+        let each = manifest.passes.iter();
+        let each = each.flat_map(|pass| self.pass(manifest, pass));
+        let found = self.source.faults(order).into_iter().chain(each);
+        let found: Vec<_> = found.take(self.source.limit).collect();
+        // The growth of a faulty rule is unknown.
+        if found.is_empty() {
+            return self.source.faults([self.sounds_growth(&manifest.passes)]);
+        }
+        found
     }
 
-    fn pass(&self, manifest: &Manifest, pass: &Pass) -> Result<(), LoadError> {
-        self.pass_scope(pass)?;
-        match pass.kind.get_ref() {
-            PassKind::Letters if pass.rules.is_empty() => Err(self
-                .source
-                .reject(&pass.kind, "a letters pass has no rules")),
-            PassKind::Letters => {
-                self.letters_keys(pass)?;
-                self.rules(&pass.rules)
-            }
-            PassKind::Stress => self.stress(manifest, pass),
-            PassKind::Sounds => {
-                self.letters_keys(pass)?;
-                self.sound_rules(pass)
-            }
+    fn pass(&self, manifest: &Manifest, pass: &Pass) -> Vec<LoadError> {
+        let head = self.pass_scope(pass);
+        let head = head.and_then(|()| self.pass_head(pass));
+        let body = match pass.kind.get_ref() {
+            PassKind::Letters => self.rules(&pass.rules),
+            PassKind::Stress => self.source.faults([self.stress(manifest, pass)]),
+            PassKind::Sounds => self.sound_rules(pass),
+        };
+        let head = self.source.faults([head]);
+        head.into_iter().chain(body).collect()
+    }
+
+    /// The faults of a pass that are not in one of its rules.
+    fn pass_head(&self, pass: &Pass) -> Result<(), LoadError> {
+        let kind = pass.kind.get_ref();
+        let no_rules = |message| Err(self.source.reject(&pass.kind, message));
+        match kind {
+            PassKind::Letters if pass.rules.is_empty() => no_rules("a letters pass has no rules"),
+            PassKind::Letters => self.letters_keys(pass),
+            PassKind::Stress => Ok(()),
+            PassKind::Sounds => self.letters_keys(pass).and_then(|()| {
+                if pass.rules.is_empty() {
+                    no_rules("a sounds pass has no rules")
+                } else {
+                    Ok(())
+                }
+            }),
         }
     }
 
@@ -186,10 +235,24 @@ impl Checker<'_, '_> {
         self.clause_passes_last(passes)
     }
 
-    fn rules(&self, rules: &[Spanned<Rule>]) -> Result<(), LoadError> {
-        let mut each = rules.iter();
-        each.try_for_each(|rule| self.rule(rule).map_err(|e| at_fault(e, rule)))?;
-        self.context_budget(rules, "letter")
+    fn rules(&self, rules: &[Spanned<Rule>]) -> Vec<LoadError> {
+        let each = rules.iter();
+        let each = each.map(|rule| self.rule(rule).map_err(|e| at_fault(e, rule)));
+        let found = self.source.faults(each);
+        self.or_over_budget(found, rules, "letter")
+    }
+
+    /// `found`, or the budget fault of rules that have no fault of their own.
+    fn or_over_budget(
+        &self,
+        found: Vec<LoadError>,
+        rules: &[Spanned<Rule>],
+        unit: &str,
+    ) -> Vec<LoadError> {
+        if found.is_empty() {
+            return self.source.faults([self.context_budget(rules, unit)]);
+        }
+        found
     }
 
     /// Charges each repeated condition once. The rules whose match starts with
@@ -271,7 +334,11 @@ impl Checker<'_, '_> {
     /// list reading or a camel-case word has several parts.
     fn example_output(&self, out: &Spanned<String>) -> Result<(), LoadError> {
         let text = out.get_ref();
-        text.split(' ').try_for_each(|part| {
+        if self.holds_faulty(text) {
+            return Ok(());
+        }
+        let mut parts = text.split(' ').filter(|part| !self.holds_faulty(part));
+        parts.try_for_each(|part| {
             let segmented = self.sounds.segment(part).map(drop);
             segmented.map_err(|e| self.source.reject(out, format!("bad sounds `{text}`: {e}")))
         })
@@ -361,13 +428,13 @@ impl Checker<'_, '_> {
         Err(self.source.error(at, format!("unknown class `@{name}`")))
     }
 
-    fn data(&self, data: &[DataFile]) -> Result<(), LoadError> {
+    fn data(&self, data: &[DataFile]) -> Vec<LoadError> {
         let mut seen = HashSet::new();
-        data.iter().try_for_each(|entry| {
+        self.source.faults(data.iter().map(|entry| {
             self.filled(&entry.licence, "licence")?;
             self.filled(&entry.source, "source")?;
             self.data_file(&entry.file, &mut seen)
-        })
+        }))
     }
 
     fn data_file<'d>(
@@ -402,7 +469,7 @@ impl Checker<'_, '_> {
 
     fn rule_sounds(&self, value: &Spanned<String>) -> Result<(), LoadError> {
         let limit = Self::RULE_PHONEMES;
-        if self.phonemes(value)? <= limit {
+        if self.phonemes(value)?.is_none_or(|count| count <= limit) {
             return Ok(());
         }
         let message = format!("more than {limit} phonemes in `sounds`");
@@ -413,11 +480,25 @@ impl Checker<'_, '_> {
         self.phonemes(value).map(drop)
     }
 
-    /// How many phonemes `value` holds.
-    fn phonemes(&self, value: &Spanned<String>) -> Result<usize, LoadError> {
+    /// Whether `text` holds a symbol that cannot be read. A symbol of marks
+    /// alone counts only when it is the whole text.
+    fn holds_faulty(&self, text: &str) -> bool {
+        let mut faulty = self.faulty.iter().filter(|symbol| !symbol.is_empty());
+        faulty.any(|symbol| match symbol.trim_matches(SYMBOL_MARKS) {
+            "" => text == *symbol,
+            _ => text.contains(symbol),
+        })
+    }
+
+    /// How many phonemes `value` holds, or `None` when it holds a symbol that
+    /// cannot be read.
+    fn phonemes(&self, value: &Spanned<String>) -> Result<Option<usize>, LoadError> {
         let ipa = value.get_ref();
+        if self.holds_faulty(ipa) {
+            return Ok(None);
+        }
         let segmented = self.sounds.segment(ipa);
-        segmented.map(|phonemes| phonemes.len()).map_err(|e| {
+        segmented.map(|phonemes| Some(phonemes.len())).map_err(|e| {
             self.source
                 .reject(value, format!("bad sounds `{ipa}`: {e}"))
         })

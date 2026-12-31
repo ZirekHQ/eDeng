@@ -18,6 +18,8 @@ use crate::{Inventory, Phoneme, Stress};
 
 const SCHEMA: u32 = 1;
 const MAX_SYMBOL_BYTES: usize = 16;
+/// Most faults of one pack. A fault costs a count of the lines before it.
+pub(crate) const MAX_FAULTS: usize = 100;
 pub(crate) const PACK_MANIFEST: &str = "language.toml";
 
 /// The files of a language pack, held in memory.
@@ -55,9 +57,17 @@ impl<'a> Pack<'a> {
 struct Source<'a> {
     name: &'a str,
     text: &'a str,
+    /// Most faults to look for in one list of checks.
+    limit: usize,
 }
 
 impl Source<'_> {
+    /// The faults among `results`, as far as the limit.
+    fn faults(&self, results: impl IntoIterator<Item = Result<(), LoadError>>) -> Vec<LoadError> {
+        let found = results.into_iter().filter_map(Result::err);
+        found.take(self.limit).collect()
+    }
+
     fn parse<T: DeserializeOwned>(&self) -> Result<T, LoadError> {
         toml::from_str(self.text).map_err(|e| {
             let start = e.span().map_or(0, |span| span.start);
@@ -94,16 +104,48 @@ impl Lines {
 }
 
 pub(crate) fn manifest(name: &str, text: &str) -> Result<Manifest, LoadError> {
-    let source = Source { name, text };
+    let limit = 1;
+    let source = Source { name, text, limit };
+    let manifest = versioned(&source)?;
+    let first = faults_of(&source, &manifest).into_iter().next();
+    first.map_or(Ok(manifest), Err)
+}
+
+/// Every fault of the manifest `text`, the one [`manifest`] reports first and
+/// the rest by line. A fault that hides the rest of the file comes alone.
+pub(crate) fn manifest_faults(name: &str, text: &str) -> Vec<LoadError> {
+    let limit = MAX_FAULTS;
+    let source = Source { name, text, limit };
+    let found = versioned(&source).map(|manifest| faults_of(&source, &manifest));
+    let mut found = found.unwrap_or_else(|hiding| vec![hiding]);
+    if let Some((_, rest)) = found.split_first_mut() {
+        rest.sort_by_key(|fault| fault.line);
+    }
+    found.truncate(MAX_FAULTS);
+    found
+}
+
+/// The manifest, if it parses and this engine reads its versions.
+fn versioned(source: &Source<'_>) -> Result<Manifest, LoadError> {
     let manifest = source.parse::<Manifest>().map_err(|strict| {
         let head = source.parse::<Head>().ok();
-        head.and_then(|head| version_finding(&source, &head))
+        head.and_then(|head| version_finding(source, &head))
             .unwrap_or(strict)
     })?;
-    check_versions(&source, &manifest.schema, &manifest.min_engine)?;
-    check_provenance(&source, &manifest)?;
-    check_content(&source, &manifest)?;
+    check_versions(source, &manifest.schema, &manifest.min_engine)?;
     Ok(manifest)
+}
+
+/// The faults in the order they are checked. The sections are not checked when
+/// the faults before them reach the limit.
+fn faults_of(source: &Source<'_>, manifest: &Manifest) -> Vec<LoadError> {
+    let mut found = provenance_faults(source, manifest);
+    let (symbols, faulty) = inventory_faults(source, &manifest.inventory);
+    found.extend(symbols);
+    if found.len() < source.limit {
+        found.extend(section_faults(source, manifest, &faulty));
+    }
+    found
 }
 
 /// Fails when the manifest declares a data file that the engine does not read.
@@ -115,20 +157,47 @@ pub(crate) fn check_data_read(
     let unread = files.find(|file| !WORD_LISTS.contains(&file.get_ref().as_str()));
     unread.map_or(Ok(()), |file| {
         let message = format!("`{}` is not a data file the engine reads", file.get_ref());
-        Err(Source { name, text }.reject(file, message))
+        let limit = 1;
+        Err(Source { name, text, limit }.reject(file, message))
     })
 }
 
-fn check_content(source: &Source<'_>, manifest: &Manifest) -> Result<(), LoadError> {
-    let vowels = plain(&manifest.inventory.vowels);
-    let consonants = plain(&manifest.inventory.consonants);
-    let sounds = Sounds::new(&Inventory {
+/// The faults of the symbols, and the symbols that cannot be read.
+fn inventory_faults<'m>(
+    source: &Source<'_>,
+    symbols: &'m Symbols,
+) -> (Vec<LoadError>, Vec<&'m str>) {
+    let (vowels, consonants) = (plain(&symbols.vowels), plain(&symbols.consonants));
+    let sounds = Sounds::new(&unversioned(&vowels, &consonants));
+    let found = symbol_faults(source, symbols, &sounds);
+    if found.is_empty() {
+        return (found, Vec::new());
+    }
+    let all = symbols.vowels.iter().chain(&symbols.consonants);
+    let all = all.map(|symbol| symbol.get_ref().as_str());
+    let faulty = all.filter(|text| symbol_fault(text, &sounds).is_some());
+    (found, faulty.collect())
+}
+
+fn section_faults(source: &Source<'_>, manifest: &Manifest, faulty: &[&str]) -> Vec<LoadError> {
+    // A rule that writes a faulty symbol without its mark is not at fault.
+    let vowels = unstressed(&manifest.inventory.vowels);
+    let consonants = unstressed(&manifest.inventory.consonants);
+    let sounds = Sounds::new(&unversioned(&vowels, &consonants));
+    check::sections(source, manifest, &sounds, faulty)
+}
+
+fn unversioned<'a>(vowels: &'a [String], consonants: &'a [String]) -> Inventory<'a> {
+    Inventory {
         version: 0,
-        vowels: &vowels,
-        consonants: &consonants,
-    });
-    check_symbols(source, &manifest.inventory, &sounds)?;
-    check::sections(source, manifest, &sounds)
+        vowels,
+        consonants,
+    }
+}
+
+fn unstressed(symbols: &[Spanned<String>]) -> Vec<String> {
+    let texts = symbols.iter().map(|symbol| symbol.get_ref());
+    texts.map(|text| text.replace(['ˈ', 'ˌ'], "")).collect()
 }
 
 /// The JSON schema of `language.toml`.
@@ -216,28 +285,21 @@ fn are_identifiers(suffix: &str) -> bool {
     identifiers.all(|one| !one.is_empty() && one.chars().all(allowed))
 }
 
-fn check_provenance(source: &Source<'_>, manifest: &Manifest) -> Result<(), LoadError> {
+fn provenance_faults(source: &Source<'_>, manifest: &Manifest) -> Vec<LoadError> {
     let fields = [
         ("language", &manifest.language),
         ("licence", &manifest.licence),
         ("source", &manifest.source),
     ];
-    match fields.iter().find(|(_, v)| v.get_ref().trim().is_empty()) {
-        Some((key, value)) => Err(source.reject(value, format!("`{key}` is empty"))),
-        None => Ok(()),
-    }
+    let empty = fields.iter().filter(|(_, v)| v.get_ref().trim().is_empty());
+    source.faults(empty.map(|(key, value)| Err(source.reject(value, format!("`{key}` is empty")))))
 }
 
 /// Each symbol is listed once and reads back as itself.
-fn check_symbols(
-    source: &Source<'_>,
-    symbols: &Symbols,
-    sounds: &Sounds<'_>,
-) -> Result<(), LoadError> {
+fn symbol_faults(source: &Source<'_>, symbols: &Symbols, sounds: &Sounds<'_>) -> Vec<LoadError> {
     let mut seen = HashSet::new();
-    in_file_order(symbols)
-        .into_iter()
-        .try_for_each(|symbol| check_symbol(source, symbol, sounds, &mut seen))
+    let all = in_file_order(symbols).into_iter();
+    source.faults(all.map(|symbol| check_symbol(source, symbol, sounds, &mut seen)))
 }
 
 fn check_symbol<'a>(
@@ -250,7 +312,8 @@ fn check_symbol<'a>(
     let repeat = || (!seen.insert(text)).then(|| "it is listed twice".to_string());
     let fault = symbol_fault(text, sounds).or_else(repeat);
     fault.map_or(Ok(()), |fault| {
-        Err(source.reject(symbol, format!("bad symbol `{text}`: {fault}")))
+        let error = source.reject(symbol, format!("bad symbol `{text}`: {fault}"));
+        Err(error.of_sound(text))
     })
 }
 
@@ -281,22 +344,27 @@ pub(crate) fn plain(symbols: &[Spanned<String>]) -> Vec<String> {
     symbols.iter().map(|s| s.get_ref().clone()).collect()
 }
 
-/// The inventory, indexed by symbol. The value is `true` for a vowel.
-pub(crate) struct Sounds<'a>(HashMap<&'a str, bool>);
+/// The inventory, indexed by symbol. The value is `true` for a vowel, also when
+/// the symbol is listed as a consonant too.
+pub(crate) struct Sounds<'a> {
+    vowel: HashMap<&'a str, bool>,
+}
 
 impl<'a> Sounds<'a> {
     pub(crate) fn new(inventory: &Inventory<'a>) -> Self {
         let vowels = inventory.vowels.iter().map(|s| (s.as_str(), true));
         let consonants = inventory.consonants.iter().map(|s| (s.as_str(), false));
-        Self(vowels.chain(consonants).collect())
+        Self {
+            vowel: consonants.chain(vowels).collect(),
+        }
     }
 
     pub(crate) fn has(&self, symbol: &str) -> bool {
-        self.0.contains_key(symbol)
+        self.vowel.contains_key(symbol)
     }
 
     pub(crate) fn is_vowel(&self, symbol: &str) -> bool {
-        self.0.get(symbol).copied().unwrap_or(false)
+        self.vowel.get(symbol).copied().unwrap_or(false)
     }
 
     /// Splits IPA into the inventory's symbols, longest symbol first.
@@ -331,7 +399,7 @@ impl<'a> Sounds<'a> {
         (1..=text.len().min(MAX_SYMBOL_BYTES))
             .rev()
             .filter_map(|end| text.get(..end))
-            .find_map(|prefix| self.0.get(prefix).map(|vowel| (prefix, *vowel)))
+            .find_map(|prefix| self.vowel.get(prefix).map(|vowel| (prefix, *vowel)))
     }
 }
 

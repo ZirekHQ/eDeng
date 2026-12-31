@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::error::Error;
+use std::{fs, io};
 
 use edeng::{Input, Phonemizer, Sentence};
 
@@ -37,14 +38,34 @@ fn entry(row: &str) -> Option<(&str, &str)> {
         .then_some((*word, say.trim_matches('/')))
 }
 
+/// The volunteer list of the pack, or nothing without the file.
+fn volunteers() -> io::Result<String> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/pack/volunteers.tsv");
+    match fs::read_to_string(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        read => read,
+    }
+}
+
+/// Each filled row of `list` after its header, with its place in `file`.
+fn rows<'a>(file: &'a str, list: &'a str) -> impl Iterator<Item = (String, &'a str)> {
+    let numbered = list.lines().enumerate().skip(1);
+    let filled = numbered.filter(|(_, row)| !row.is_empty());
+    filled.map(move |(at, row)| (format!("{file}:{}", at + 1), row))
+}
+
 #[test]
 fn every_listed_word_says_its_entry() -> Result<(), Box<dyn Error>> {
     let engine = edeng_eng_gb::phonemizer()?;
-    let entries: Vec<_> = LIST.lines().skip(1).filter_map(entry).collect();
+    let volunteered = volunteers()?;
+    let listed = rows("words.tsv", LIST).chain(rows("volunteers.tsv", &volunteered));
+    let entries: Vec<_> = listed
+        .filter_map(|(place, row)| Some((place, entry(row)?)))
+        .collect();
     assert!(entries.len() > 100_000, "{}", entries.len());
     let said = entries
         .iter()
-        .map(|(word, say)| (word, read(&engine, word), dropped(say)));
+        .map(|(place, (word, say))| (place, read(&engine, word), dropped(say)));
     let differs: Vec<_> = said.filter(|(_, got, want)| got != want).take(20).collect();
     assert_eq!(differs, []);
     Ok(())

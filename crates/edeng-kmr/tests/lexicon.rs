@@ -79,13 +79,21 @@ fn every_entry_changes_how_its_word_is_said() -> Outcome {
     let manifest = std::str::from_utf8(MANIFEST)?;
     let rules_only = Phonemizer::from_toml_named("language.toml", manifest)?;
     let engine = edeng_kmr::phonemizer()?;
-    let rows = WORDS.lines().skip(1).filter_map(|row| row.split_once('\t'));
-    let unchanged: Vec<_> = rows
-        .filter(|(written, _)| read(&engine, written) == read(&rules_only, written))
+    let volunteered = String::from_utf8(volunteers()?.unwrap_or_default())?;
+    let listed = rows("words.tsv", WORDS).chain(rows("volunteers.tsv", &volunteered));
+    let unchanged: Vec<_> = listed
+        .filter_map(|(place, row)| Some((place, row.split_once('\t')?.0)))
+        .filter(|(_, written)| read(&engine, written) == read(&rules_only, written))
         .collect();
     assert_eq!(unchanged, []);
     assert!(WORDS.lines().count() > 1);
     Ok(())
+}
+
+/// Each row of `list` after its header, with its place in `file`.
+fn rows<'a>(file: &'a str, list: &'a str) -> impl Iterator<Item = (String, &'a str)> {
+    let numbered = list.lines().enumerate().skip(1);
+    numbered.map(move |(at, row)| (format!("{file}:{}", at + 1), row))
 }
 
 /// The volunteer list of the pack, or `None` without the file.

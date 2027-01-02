@@ -22,7 +22,7 @@ Run this command with the ISO 639-3 code of the language, three lowercase letter
 
     cargo xtask new-pack tur
 
-It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it while `pack/language.toml` or `NOTICE` still holds a `REPLACE:` text. The check cannot tell whether the new texts name real sources, or whether the rules and tests are still the template's, so finish every step under <<_fill_the_pack>>.
+It copies `crates/edeng-template` to `crates/edeng-tur`, renames it and adds it to `Cargo.lock`. The new crate builds and has one placeholder rule. `cargo xtask check` fails on it while `pack/language.toml` or `NOTICE` still holds a `REPLACE:` text. The check cannot tell whether the new texts name real sources, or whether the rules and tests are still the template's, so finish every step under <<Fill the pack>>.
 
 === From a draft
 
@@ -32,7 +32,7 @@ It creates the crate as `new-pack` does. Then it moves `drafts/tur/language.toml
 
 The command changes nothing and fails when the draft does not pass the draft checks, or when both `crates/edeng-tur` and `drafts/tur/` exist. It changes nothing and succeeds when only the crate exists. It also fails when an interrupted run left `drafts/tur.moving`, and says what to do with that folder.
 
-`cargo xtask check` fails on the new crate until you finish the steps under <<_fill_the_pack>>. The pack of a draft is already written, so check those steps against it. `NOTICE`, the golden words and the held-out list are still the template's. A draft under `CC0-1.0` keeps that licence in `language.toml`, while the crate itself is MPL-2.0. Name both in `NOTICE`.
+`cargo xtask check` fails on the new crate until you finish the steps under <<Fill the pack>>. The pack of a draft is already written, so check those steps against it. `NOTICE`, the golden words and the held-out list are still the template's. A draft under `CC0-1.0` keeps that licence in `language.toml`, while the crate itself is MPL-2.0. Name both in `NOTICE`.
 
 == Crate layout
 
@@ -71,7 +71,7 @@ When the rules cannot settle how a word is said, ask native speakers. https://gi
 . Open an issue titled `[Task] Volunteers: tell us how you say <language> words`, with the labels `help wanted` and `area/language-data`.
 . Ask each question as a choice about the speaker's own speech. For example: does the "a" in "dance" sound like "father" or like "cat"?
 . Post the words in batches of 20.
-. Link the xref:volunteer.adoc#_data_terms[data terms], and ask each volunteer to agree to them in their first answer.
+. Link the xref:volunteer.adoc#data-terms[data terms], and ask each volunteer to agree to them in their first answer.
 . Mention the volunteers for the language who signed up in https://github.com/ZirekHQ/ZirekHQ.github.io/discussions/categories/language-volunteers[Language volunteers].
 . Accept a word when two or three answers agree. Leave it open when they disagree.
 . Put the accepted words in `pack/volunteers.tsv`, which has the format of `words.tsv`. In its `[[data]]` entry, set `licence = "CC0-1.0"` and name the issue in `source`. The second list keeps rows from volunteers under their own source and licence; `dengjen-werger` writes it. A crate that lists its files in `FILES` in `src/lib.rs` also needs the new file there. `edeng-kmr` and `edeng-eng-gb` compile their lists, so they need only the file and its `[[data]]` entry.

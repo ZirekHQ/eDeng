@@ -16,6 +16,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `check` of `edeng-wasm` returns every problem at its own place, at most 100, in place of the first one only. The first problem stays the one that stops loading, and the rest come by line. There is one problem for each rule, class or section at fault. A check that depends on a faulty part is left out, so more problems can appear after that part is fixed. The problems of the data files show only when the manifest has none (#235).
 - The error about a word that is twice in the English word list gives both line numbers of their files (#235).
 
+### Fixed
+
+- On the docs site, the links to "Licence", "Fill the pack" and "Data terms" show their titles and lead to their sections (NO_ISSUE).
+
 ## [0.2.0-alpha.1] - 2026-12-31
 
 ### Added

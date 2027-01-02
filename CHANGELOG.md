@@ -12,6 +12,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The docs menu starts with the overview and "Help with your language". The pages on language packs and on working on eDeng are in groups, and every page keeps its address (NO_ISSUE).
 - `check` of `edeng-wasm` returns every problem at its own place, at most 100, in place of the first one only. The first problem stays the one that stops loading, and the rest come by line. There is one problem for each rule, class or section at fault. A check that depends on a faulty part is left out, so more problems can appear after that part is fixed. The problems of the data files show only when the manifest has none (#235).
 - The error about a word that is twice in the English word list gives both line numbers of their files (#235).
 
